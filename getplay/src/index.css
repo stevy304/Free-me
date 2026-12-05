@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Brand colours as variables, so one edit re-themes everything. */
+:root {
+  --gp-base: #0a0a0f;
+  --gp-lime: #c6ff3d;
+  --gp-pink: #ff3d81;
+  --gp-blue: #3d5bff;
+  --glass-bg: rgba(255, 255, 255, 0.12);
+  --glass-border: rgba(255, 255, 255, 0.22);
+  --glass-glow: 0 0 24px rgba(198, 255, 61, 0.35);
+}
+
+@theme {
+  --color-base: var(--gp-base);
+  --color-lime: var(--gp-lime);
+  --color-pink: var(--gp-pink);
+  --color-blue: var(--gp-blue);
+  --font-display: "Unbounded", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--gp-base);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+/* In the base layer, so Tailwind's colour and font utilities on buttons still win. */
+@layer base {
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  input { font: inherit; color: inherit; }
+}
+
+/* The frosted glass surface used by every panel (see GlassCard). */
+.glass {
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+/* Browsers without backdrop-filter get a solid, still readable panel. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgba(20, 20, 28, 0.85); }
+}
+
+.glass-interactive {
+  transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
+}
+.glass-interactive:hover,
+.glass-interactive:focus-visible {
+  border-color: rgba(255, 255, 255, 0.5);
+  background-color: rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35), var(--glass-glow);
+}
+:focus-visible { outline: 2px solid var(--gp-lime); outline-offset: 2px; }
+
+.text-shadow { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7), 0 2px 14px rgba(0, 0, 0, 0.45); }
+.scrollbar-none { scrollbar-width: none; }
+.scrollbar-none::-webkit-scrollbar { display: none; }
+
+/* A video's progress along the thin lime line above the nav. */
+@keyframes gp-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.gp-progress { transform-origin: left; animation: gp-progress 18s linear infinite; }
+
+@keyframes gp-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.8); } }
+.gp-live-dot { animation: gp-pulse 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-progress, .gp-live-dot { animation: none; }
+  .gp-progress { transform: scaleX(0.35); }
+}
