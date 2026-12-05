@@ -127,6 +127,13 @@ export interface AppConfig {
   workerMetricsHost: string;
   media: MediaConfig;
   safety: SafetyConfig;
+  /** Uploading needs an invitation or an application an administrator approved (CREATOR_APPROVAL, on unless set to 'off'). */
+  creatorApprovalRequired: boolean;
+  /**
+   * Google video ads (Ad Manager / AdSense for video, played in our own player with Google's IMA SDK). `vastTagUrl` is
+   * the ad tag Google gives you; slots that no business campaign fills are offered to Google. null: Google ads are off.
+   */
+  googleAds: { vastTagUrl: string | null };
   /** To join monetisation: watch hours in the last 365 days and followers (0: not required). */
   monetisation: { minWatchHours: number; minFollowers: number; minMomentViews: number };
   /**
@@ -266,6 +273,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const s3 = driver === 's3'
     ? { endpoint: need('S3_ENDPOINT'), region: env.S3_REGION?.trim() || 'us-east-1', bucket: need('S3_BUCKET'), accessKeyId: need('S3_ACCESS_KEY'), secretAccessKey: need('S3_SECRET_KEY'), forcePathStyle: env.S3_FORCE_PATH_STYLE !== 'false' }
     : null;
+  const vastTagUrl = env.GOOGLE_VAST_TAG_URL?.trim() || null;
+  if (vastTagUrl) {
+    let u: URL | null = null;
+    try { u = new URL(vastTagUrl); } catch { /* reported below */ }
+    // Only Google's ad servers: a mistyped or hostile address must not put someone else's ads in the player.
+    if (!u || u.protocol !== 'https:' || !/^(pubads\.g\.doubleclick\.net|googleads\.g\.doubleclick\.net)$/.test(u.hostname)) problems.push('GOOGLE_VAST_TAG_URL must be an https address on pubads.g.doubleclick.net or googleads.g.doubleclick.net (the ad tag from Google Ad Manager).');
+  }
   const mib = (k: string, d: number) => Math.round((Number(env[k]) > 0 ? Number(env[k]) : d) * 1024 * 1024);
   const partBytes = mib('UPLOAD_PART_MB', 16);
   if (partBytes < 5 * 1024 * 1024) problems.push('UPLOAD_PART_MB must be at least 5.');
@@ -397,6 +411,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       allowAutomated: env.VIEWS_ALLOW_AUTOMATED === 'true' && nodeEnv !== 'production',
     },
     monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 4000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 1000), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 10_000_000) },
+    googleAds: { vastTagUrl },
+    creatorApprovalRequired: env.CREATOR_APPROVAL?.trim().toLowerCase() !== 'off',
     safety: {
       scanUrl: env.SAFETY_SCAN_URL?.trim() || null, scanToken: env.SAFETY_SCAN_TOKEN?.trim() || null,
       timeoutMs: Math.max(1000, Number(env.SAFETY_SCAN_TIMEOUT_MS) || 60_000), failClosed: env.SAFETY_SCAN_FAIL_CLOSED === 'true',

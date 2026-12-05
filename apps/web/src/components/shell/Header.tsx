@@ -70,8 +70,8 @@ export function Header() {
           </button>
           {viewer ? (
             <>
-              <span className="hidden sm:block">{viewer.channel ? <CreateMenu /> : (
-                <Link href="/channel/create" className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />{t('header.create')}</Link>
+              <span className="hidden sm:block">{viewer.channel && viewer.user.roles.includes('CREATOR') ? <CreateMenu /> : (
+                <Link href={viewer.user.roles.includes('CREATOR') ? '/channel/create' : '/apply'} className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />{t('header.create')}</Link>
               )}</span>
               {viewer.premium?.active ? (
                 <Link href="/plans" aria-label={t('header.plans')} title={t('header.plans')} className="hidden h-10 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold text-muted hover:bg-surface hover:text-ink sm:flex"><VerifiedBadge size={20} kind="premium" /><span className="hidden lg:inline">{t('header.plans')}</span></Link>

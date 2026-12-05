@@ -74,6 +74,8 @@ jobs:
         run: npm run lint
       - name: Capacity calculator checks
         run: npm run test:capacity
+      - name: Long-video storage estimator checks
+        run: npm run test:storage
       - name: Unit and API tests (PostgreSQL, Redis, FFmpeg, S3 driver)
         run: npm test
         env:

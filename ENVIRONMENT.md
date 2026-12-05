@@ -23,6 +23,11 @@ Values for local development are in [.env.example](.env.example). In production 
 | `MAIL_FROM` | production | | Sender, e.g. `Free Me <no-reply@freeme.example>` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | with smtp | port 587 | Mail provider credentials (`SMTP_SECURE=true` or port 465 for implicit TLS) |
 | `ADMIN_EMAILS` | | | Addresses that get the administrator role when they sign in |
+| `CREATOR_APPROVAL` | | `on` | Uploading needs an invitation code or an application an administrator approved (Administration, Creators tab). `off`: making a Space is enough, as before |
+| `GOOGLE_VAST_TAG_URL` | | | Google Ad Manager video ad tag (https, on `pubads.g.doubleclick.net` or `googleads.g.doubleclick.net`). Slots no business campaign fills play Google's ad in our player with the IMA SDK; never on videos made for children or for Plus members. Empty: Google video ads off |
+| `ADSENSE_CLIENT` | | | Web app only. Your AdSense publisher ID (`ca-pub-…`), for the banner under the video. Needs `ADSENSE_SLOT_WATCH` too |
+| `ADSENSE_SLOT_WATCH` | | | Web app only. The numeric ad unit ID of the banner under the video |
+| `ADS_TXT` | | | Web app only. The line(s) Google gives you for `/ads.txt`, separated by `\|` (e.g. `google.com, pub-123, DIRECT, f08c47fec0942fa0`) |
 | `LEGAL_OPERATOR_NAME` | | `Free Me` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
 | `LEGAL_CONTACT_EMAIL` | | | Contact address shown on the legal pages (privacy requests, account closure) |
 | `COPYRIGHT_EMAIL` | | `LEGAL_CONTACT_EMAIL` | Where copyright notices and counter-notices can also be sent; named in counter-notice emails |
