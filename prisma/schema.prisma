@@ -147,6 +147,7 @@ model User {
   messagesSent          DirectMessage[]
   blocking              UserBlock[]       @relation("Blocker")
   blockedBy             UserBlock[]       @relation("Blocked")
+  creatorApplication    CreatorApplication?
 
   @@index([status])
 
@@ -1320,4 +1321,51 @@ model Series {
   videos                Video[]
 
   @@index([channelId])
+}
+
+// -------------------------------------------------------------
+// CREATOR ACCESS (creators/creators.controller.ts): uploading needs the CREATOR role, which comes from an invitation
+// code or from an application an administrator approves (when CREATOR_APPROVAL is on, the default).
+// -------------------------------------------------------------
+
+enum CreatorApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A person asks to upload videos: what they make and where to see it. One per account; a rejected one can be sent again.
+model CreatorApplication {
+  id                    String                    @id @default(uuid())
+  userId                String                    @unique
+  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  about                 String
+  links                 String?
+  country               String?
+  status                CreatorApplicationStatus  @default(PENDING)
+  /// Set when the person joined with an invitation code instead of waiting for review.
+  inviteId              String?
+  reviewNote            String?
+  reviewedById          String?
+  reviewedAt            DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// An invitation to upload, made by an administrator. Only the SHA-256 of the code is stored; the code is shown once.
+/// With an email, only that address can use it.
+model CreatorInvite {
+  id                    String            @id @default(uuid())
+  codeHash              String            @unique
+  email                 String?
+  note                  String?
+  createdById           String
+  usedById              String?
+  usedAt                DateTime?
+  expiresAt             DateTime
+  createdAt             DateTime          @default(now())
+
+  @@index([createdAt])
 }

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import { languageName } from '@free-me/shared';
 import { AdBreak, type AdSlot } from './AdBreak';
+import { GoogleAdBreak } from './GoogleAdBreak';
 import { DATA_SAVER_MAX, dataSaverActive } from '@/lib/datasaver';
 import { av1Preferred, codecFamily } from '@/lib/codecs';
 import { QoeSession } from '@/lib/qoe';
@@ -506,7 +507,7 @@ export function VideoPlayer({ src, poster: fullPoster, posterSmall, videoId, dur
           <span className="relative rounded-full bg-black/60 px-4 py-2 text-[14px] font-semibold text-white">Sound only · saving data</span>
         </div>
       )}
-      {ad && videoId && <AdBreak slot={ad} videoId={videoId} muted={muted} onDone={adDone} />}
+      {ad && videoId && ('google' in ad ? <GoogleAdBreak key={ad.at} tagUrl={ad.google.tagUrl} muted={muted} onDone={adDone} /> : <AdBreak slot={ad} videoId={videoId} muted={muted} onDone={adDone} />)}
       {waiting && !error && !ad && !recoveryCard && <Icon.Spinner className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/90" />}
       {flash && <div className="pointer-events-none absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 animate-ping place-items-center rounded-full bg-[rgb(34_173_162/0.6)] text-white [animation-iteration-count:1]">{flash === 'play' ? <Icon.Play size={30} /> : <Icon.Pause size={30} />}</div>}
       {!playing && !waiting && !error && !recoveryCard && showUi && (

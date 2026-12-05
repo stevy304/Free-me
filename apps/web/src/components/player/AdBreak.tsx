@@ -5,10 +5,14 @@ import type Hls from 'hls.js';
 import * as Icon from '@/components/icons';
 import { hlsSettings } from '@/lib/network';
 
-export interface AdSlot {
+/** A business's campaign, played from our own storage. */
+export interface HouseSlot {
   at: number;
   ad: { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds: number };
 }
+/** A slot no campaign filled: Google's ad tag, played with Google's IMA SDK (GoogleAdBreak). */
+export interface GoogleSlot { at: number; google: { tagUrl: string } }
+export type AdSlot = HouseSlot | GoogleSlot;
 
 const post = (path: string, body: object) => fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -19,7 +23,7 @@ const host = (url: string) => { try { return new URL(url).hostname.replace(/^www
  * "Sponsored" label, the business card and "Visit" bottom-left, and "Skip" bottom-right once allowed.
  * Reports that it was shown and how it ended, so businesses see results and creators are paid by ads shown.
  */
-export function AdBreak({ slot, videoId, muted, onDone }: { slot: AdSlot; videoId: string; muted: boolean; onDone: () => void }) {
+export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; videoId: string; muted: boolean; onDone: () => void }) {
   const el = useRef<HTMLVideoElement>(null);
   const imp = useRef<Promise<string | null> | null>(null);
   const [t, setT] = useState(0);

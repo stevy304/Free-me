@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Query, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsIn, IsString } from 'class-validator';
 import type { Role, UserStatus } from '@prisma/client';
 import { ROLES } from '@free-me/shared';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -17,7 +18,7 @@ class SetStatusDto { @ApiProperty({ enum: ['ACTIVE', 'SUSPENDED'] }) @IsString()
 @Controller('admin')
 @RequireAuth('ADMIN')
 export class AdminController {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly sessions: SessionService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly sessions: SessionService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   @Get('users')
   @ApiOperation({ summary: 'Find accounts (administrators only)' })
@@ -39,7 +40,8 @@ export class AdminController {
     if (!user) throw new NotFoundException('Account not found.');
     const roles = [...new Set<Role>(['VIEWER', ...body.roles])];
     if (id === auth.user.id && !roles.includes('ADMIN')) throw new BadRequestException('You cannot remove your own administrator role.');
-    if (user.channel && !roles.includes('CREATOR')) roles.push('CREATOR');
+    // Without approval a Space makes a creator; with approval, administrators can also take uploading away.
+    if (!this.config.creatorApprovalRequired && user.channel && !roles.includes('CREATOR')) roles.push('CREATOR');
     const updated = await this.prisma.user.update({ where: { id }, data: { roles: { set: roles } } });
     authChanged(id);
     await this.audit.record({ userId: auth.user.id, action: 'ROLES_CHANGED', entityType: 'User', entityId: id, req, details: { before: user.roles, after: updated.roles } });

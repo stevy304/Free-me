@@ -25,7 +25,9 @@
     "make-admin": "node --import tsx apps/api/src/tools/make-admin.ts",
     "bench:video": "node scripts/benchmark-video.mjs",
     "plan:capacity": "node scripts/capacity.mjs",
-    "test:capacity": "node --test scripts/capacity.test.mjs"
+    "test:capacity": "node --test scripts/capacity.test.mjs",
+    "plan:storage": "node --import tsx scripts/storage-estimate.mjs",
+    "test:storage": "node --import tsx --test scripts/storage-estimate.test.mjs"
   },
   "prisma": {
     "schema": "prisma/schema.prisma"

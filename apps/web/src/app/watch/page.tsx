@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { apiFetch, apiGet } from '@/lib/server-api';
 import type { VideoPage } from '@/lib/types';
 import { WatchView, type WatchVideo, type WatchViewer } from './WatchView';
+import { SponsoredBanner } from '@/components/ads/SponsoredBanner';
 
 type Loaded = Awaited<ReturnType<typeof apiFetch<{ video: WatchVideo; viewer: WatchViewer }>>>;
 const load = (id?: string): Promise<Loaded | null> => (id && /^[0-9a-f-]{36}$/i.test(id) ? apiFetch<{ video: WatchVideo; viewer: WatchViewer }>(`/videos/${id}`) : Promise.resolve(null));
@@ -45,7 +46,13 @@ export default async function Watch({ searchParams }: { searchParams: Promise<{ 
   const d = r.data;
   // ?t=90 (or 1m30s) starts at that moment, e.g. from a shared link or a report.
   const t = parseStart(sp.t);
-  return <WatchView v={d.video} viewer={t ? { ...d.viewer, resumeAt: t } : d.viewer} more={(more?.videos ?? []).filter((x) => x.id !== d.video.id)} />;
+  const adsense = process.env.ADSENSE_CLIENT?.trim(); const adsenseSlot = process.env.ADSENSE_SLOT_WATCH?.trim();
+  return (
+    <>
+      <WatchView v={d.video} viewer={t ? { ...d.viewer, resumeAt: t } : d.viewer} more={(more?.videos ?? []).filter((x) => x.id !== d.video.id)} />
+      {adsense && adsenseSlot && /^ca-pub-\d+$/.test(adsense) && /^\d+$/.test(adsenseSlot) && d.video.status === 'READY' && <SponsoredBanner client={adsense} slot={adsenseSlot} videoId={d.video.id} />}
+    </>
+  );
 }
 
 function parseStart(t?: string): number {

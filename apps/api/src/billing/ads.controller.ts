@@ -1,9 +1,10 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, Min } from 'class-validator';
 import type { Advertiser, BusinessVerification, Campaign, Video } from '@prisma/client';
 import { isCountryCode } from '@free-me/shared';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { RedisService } from '../database/redis.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -76,7 +77,7 @@ const campaignView = (c: Campaign & { advertiser: Advertiser; video?: Pick<Video
 @ApiTags('ads')
 @Controller()
 export class AdsController {
-  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, private readonly urls: MediaUrls, private readonly redis: RedisService, private readonly limits: RateLimitService) {}
+  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, private readonly urls: MediaUrls, private readonly redis: RedisService, private readonly limits: RateLimitService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   private async withVideos<T extends Campaign>(rows: T[]) {
     const ids = rows.map((r) => r.videoId).filter((x): x is string => !!x);
@@ -268,11 +269,17 @@ export class AdsController {
     const open = candidates.filter((c, i) => { const l = adViewLimits(c); return running(c, now) && (!l || today[i] < l.perDay); });
     const usable = open.filter((c) => c.videoId && byId.has(c.videoId)).sort(() => Math.random() - 0.5);
     const at = [0, ...(v.durationSeconds >= MID_ROLL_MIN_SECONDS ? [Math.floor(v.durationSeconds / 2)] : [])].slice(0, MAX_ADS_PER_VIDEO);
+    const google = !v.madeForKids ? this.config.googleAds.vastTagUrl : null;
     return {
-      slots: at.slice(0, usable.length).map((t, i) => {
-        const c = usable[i]; const a = byId.get(c.videoId!)!;
+      // A banner (AdSense) may show beside the video: same rules as the video ads, so Plus members and children's videos never get one.
+      banner: !v.madeForKids,
+      slots: at.map((t, i) => {
+        const c = usable[i];
+        // No business campaign for this slot: Google may fill it (never on videos made for children).
+        if (!c) return google ? { at: t, google: { tagUrl: google } } : null;
+         const a = byId.get(c.videoId!)!;
         return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, destinationUrl: c.destinationUrl, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
-      }),
+      }).filter((x) => x !== null),
     };
   }
 
