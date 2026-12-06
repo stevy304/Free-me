@@ -11,7 +11,7 @@ import type { Video, Visibility } from '@prisma/client';
 import { isLanguageCode } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
-import { CurrentAuth, RequireAuth, requireCreatorUnlessAd } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, requireCreatorUnless } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { mediaPrefix, wantedLocation } from '../media/keys';
 import { MediaQueue, STORAGE } from '../media/queue';
@@ -39,7 +39,7 @@ const IMAGE: Array<[string, number[], string]> = [['image/jpeg', [0xff, 0xd8, 0x
 /** Creator Hub: the creator's own videos in every status and visibility; editing, thumbnails, deletion. */
 @ApiTags('creator hub')
 @Controller('hub/videos')
-// Signed in; creators for everything except ad videos (checked per video in mine(), and on the list below).
+// Signed in; creators for everything except a Space's own Moments and ads (checked per video in mine()).
 @RequireAuth()
 export class HubController {
   constructor(
@@ -50,8 +50,9 @@ export class HubController {
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } }, include: { category: true, tags: { include: { tag: true } }, renditions: true } });
     // Someone who is not a creator only reaches their own ad videos; anything else is refused before saying whether it exists.
-    if (!v) { requireCreatorUnlessAd(auth, false); throw new NotFoundException('Video not found.'); }
-    requireCreatorUnlessAd(auth, v.isAd);
+    if (!v) { requireCreatorUnless(auth, false); throw new NotFoundException('Video not found.'); }
+    // Their own Moments and ads: every Space; anything else: creators.
+    requireCreatorUnless(auth, v.isAd || v.isShort);
     return v;
   }
 
@@ -79,7 +80,6 @@ export class HubController {
   @Get()
   @ApiOperation({ summary: 'My videos, newest first' })
   async list(@CurrentAuth() auth: AuthContext, @Query('cursor') cursor?: string, @Query('status') status?: string, @Query('ads') ads?: string) {
-    requireCreatorUnlessAd(auth, ads === 'true');
     const rows = await this.prisma.video.findMany({
       // Ads live in Ad Studio (?ads=true), not with the Space's videos.
       where: { channel: { userId: auth.user.id }, isAd: ads === 'true', ...(status === 'UPLOADING' ? { status: 'UPLOADING' } : {}) },

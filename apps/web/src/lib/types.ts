@@ -11,6 +11,8 @@ export interface Viewer {
   profile: Profile | null;
   channel: ChannelInfo | null;
   premium: { active: boolean; until: string | null; admin?: boolean };
+  /** Longer videos and Creator Hub (invited, approved or upgraded); Moments are free for every Space. */
+  canUploadLong?: boolean;
 }
 
 export interface PayAccount { label: string; number: string; name: string }

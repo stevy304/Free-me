@@ -12,7 +12,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { RateLimitService } from '../common/rate-limit.service';
-import { CurrentAuth, RequireAuth, requireCreatorUnlessAd } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, requireCreatorUnless } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { VIDEO_TYPES, sourceKey } from '../media/keys';
 import { MediaQueue, STORAGE } from '../media/queue';
@@ -22,6 +22,7 @@ class StartUploadDto {
   @ApiProperty({ example: 'my-trip.mp4' }) @IsString() @MaxLength(255) fileName!: string;
   @ApiProperty({ example: 734003200 }) @IsInt() @Min(1) sizeBytes!: number;
   @ApiPropertyOptional({ description: 'An ad for Ad Studio (Premium): unlisted, kept out of feeds and the Space' }) @IsOptional() @IsBoolean() ad?: boolean;
+  @ApiPropertyOptional({ description: 'A Moment (vertical, up to 3 minutes): free for every Space and not counted; a file that turns out not to be one is refused when processed, unless the account may post longer videos' }) @IsOptional() @IsBoolean() moment?: boolean;
 }
 class PartNumbersDto { @ApiProperty({ example: [1, 2, 3] }) @IsArray() @ArrayMaxSize(100) @IsInt({ each: true }) @Min(1, { each: true }) @Max(10_000, { each: true }) partNumbers!: number[] }
 class PartDto { @IsInt() @Min(1) @Max(10_000) partNumber!: number; @IsString() @MaxLength(200) etag!: string }
@@ -43,7 +44,7 @@ class CompleteDto {
  */
 @ApiTags('uploads')
 @Controller('uploads')
-// Signed in; creators for everything except ad videos, which any account with a Space can upload (Ad Studio).
+// Signed in; creators for everything except Moments and ads, which any account with a Space can upload.
 @RequireAuth()
 export class UploadsController {
   private readonly log = new Logger(UploadsController.name);
@@ -55,15 +56,17 @@ export class UploadsController {
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } } });
     // Someone who is not a creator only reaches their own ad videos; anything else is refused before saying whether it exists.
-    if (!v) { requireCreatorUnlessAd(auth, false); throw new NotFoundException('Upload not found.'); }
-    requireCreatorUnlessAd(auth, v.isAd);
+    if (!v) { requireCreatorUnless(auth, false); throw new NotFoundException('Upload not found.'); }
+    requireCreatorUnless(auth, v.isAd || v.isShort);
     return v;
   }
 
   @Post()
   @ApiOperation({ summary: 'Start an upload: creates a private draft video and a multipart upload' })
   async start(@CurrentAuth() auth: AuthContext, @Body() body: StartUploadDto, @Req() req: AppRequest) {
-    requireCreatorUnlessAd(auth, !!body.ad);
+    // A Moment (checked when it is processed) or an ad: any Space. A longer video: creators (invited, approved or upgraded).
+    const free = !!body.ad || !!body.moment;
+    requireCreatorUnless(auth, free);
     const channel = await this.prisma.channel.findUnique({ where: { userId: auth.user.id } });
     if (!channel) throw new BadRequestException('Create your channel before uploading.');
     const ext = extname(body.fileName).toLowerCase();
@@ -77,7 +80,7 @@ export class UploadsController {
       ? Math.max(this.config.media.partBytes, 64 * 1024 ** 2)
       : this.config.media.partBytes;
     // Every channel can try Getplay with a few free uploads; after that, uploading needs the Creator pass (or Premium).
-    if (!body.ad) {
+    if (!free) {
       // The prices in force: the environment, overridden by what administrators saved (as BillingService reads them).
       const prices = effective(this.config, await loadStored(this.prisma, this.config));
       const access = uploadAccess(auth.user, channel.uploadCount, await uploadsLastYear(this.prisma, channel.id), prices);
@@ -95,8 +98,11 @@ export class UploadsController {
       const n = this.config.safety.newAccountDailyUploads;
       await this.limits.consume(`upload:new:${auth.user.id}`, n, 24 * 3600, `New accounts can upload up to ${n} videos a day during their first week.`);
     }
-    if (!body.ad) await this.prisma.channel.update({ where: { id: channel.id }, data: { uploadCount: { increment: 1 } } });
-    const video = await this.prisma.video.create({ data: { channelId: channel.id, title, safetyCheckedAt: null, status: 'UPLOADING', visibility: body.ad ? 'UNLISTED' : 'PRIVATE', isAd: !!body.ad, sourceSizeBytes: BigInt(body.sizeBytes), uploadPartBytes: BigInt(partSize), processingStage: 'Uploading' } });
+    // Moments and ads use none of the free uploads or the Creator pass's yearly number.
+    if (!free) await this.prisma.channel.update({ where: { id: channel.id }, data: { uploadCount: { increment: 1 } } });
+    const video = await this.prisma.video.create({ data: { channelId: channel.id, title, safetyCheckedAt: null, status: 'UPLOADING', visibility: body.ad ? 'UNLISTED' : 'PRIVATE', isAd: !!body.ad,
+      // Declared a Moment: kept as one only if processing finds it is (vertical, up to 3 minutes).
+      isShort: !body.ad && !!body.moment, sourceSizeBytes: BigInt(body.sizeBytes), uploadPartBytes: BigInt(partSize), processingStage: 'Uploading' } });
     const key = sourceKey(video.id, ext);
     let uploadId: string | undefined;
     try {

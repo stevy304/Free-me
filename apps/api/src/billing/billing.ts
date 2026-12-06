@@ -89,9 +89,9 @@ export function uploadAccess(u: Pick<User, 'premiumUntil' | 'roles' | 'creatorPa
   return { allowed, pro, pass, freeLeft, passLeft, reason };
 }
 
-/** A channel's uploads (not ads) of the last 365 days, for the Creator pass's yearly number. */
+/** A channel's longer uploads (not ads, not Moments) of the last 365 days, for the Creator pass's yearly number. */
 export const uploadsLastYear = (prisma: Pick<PrismaClient, 'video'>, channelId: string, now = new Date()) =>
-  prisma.video.count({ where: { channelId, isAd: false, createdAt: { gt: new Date(now.getTime() - 365 * DAY) } } });
+  prisma.video.count({ where: { channelId, isAd: false, isShort: false, createdAt: { gt: new Date(now.getTime() - 365 * DAY) } } });
 
 /** The paid plans (Premium is the "Pro" plan for creators). */
 export type PlanKey = 'premium' | 'plus' | 'family' | 'creator_pass';

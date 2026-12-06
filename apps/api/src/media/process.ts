@@ -1,3 +1,4 @@
+import { LONG_VIDEO_RULE, hasRole } from '../common/auth.guard';
 import { fingerprintFile } from './content-id';
 import { blockedReason, claimUpload } from '../rights/claims';
 import { Logger } from '@nestjs/common';
@@ -83,7 +84,7 @@ export class VideoProcessor {
    * is watched enough (see MediaJobs.popularUpgrades). A `rest` job only encodes rungs that are not published yet.
    */
   async process(videoId: string, signal?: AbortSignal, part: 'playable' | 'rest' = 'playable'): Promise<{ speech: string | null; more: boolean }> {
-    const video = await this.prisma.video.findUnique({ where: { id: videoId }, include: { channel: { select: { user: { select: { premiumUntil: true, roles: true } } } } } });
+    const video = await this.prisma.video.findUnique({ where: { id: videoId }, include: { channel: { select: { user: { select: { premiumUntil: true, roles: true, creatorPassUntil: true } } } } } });
     if (!video?.sourceFileS3Key) return { speech: null, more: false }; // deleted, or never uploaded
     if (part === 'rest' && !video.hlsMasterKey) part = 'playable'; // nothing playable yet: start from the beginning
     const started = performance.now();
@@ -115,6 +116,10 @@ export class VideoProcessor {
         info = await probe(this.config.media.ffprobePath, source2);
       }
       const isShort = info.durationSeconds <= 180 && info.height >= info.width;
+      // Uploaded as a free Moment (any Space) but it is not one: only accounts that may post longer videos keep it.
+      if (part === 'playable' && video.isShort && !video.isAd && !(isShort && !podcast) && !hasRole(video.channel.user, 'CREATOR')) {
+        throw new MediaError(`This is not a Moment: ${info.width > info.height ? 'it is landscape' : `it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long`}. ${LONG_VIDEO_RULE}`);
+      }
       const ladder = planLadder(info.width, info.height, info.fps);
       const first = ladder.filter((r) => r.short <= 360).at(-1) ?? ladder[0];
       const fast = [first];

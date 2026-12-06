@@ -13,6 +13,7 @@ import { MessagesButton } from './MessagesButton';
 import { NotificationBell } from './NotificationBell';
 import { useShell } from './ShellContext';
 import { LanguageMenu } from './LanguageMenu';
+import { canUploadLong } from '@/lib/creator';
 
 export const TABS = [
   { href: '/', label: 'nav.current' },
@@ -70,8 +71,8 @@ export function Header() {
           </button>
           {viewer ? (
             <>
-              <span className="hidden sm:block">{viewer.channel && viewer.user.roles.some((r) => r === 'CREATOR' || r === 'ADMIN') ? <CreateMenu /> : (
-                <Link href={viewer.user.roles.some((r) => r === 'CREATOR' || r === 'ADMIN') ? '/channel/create' : '/apply'} className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />{t('header.create')}</Link>
+              <span className="hidden sm:block">{viewer.channel && canUploadLong(viewer) ? <CreateMenu /> : (
+                <Link href={viewer.channel ? '/moments/new' : '/channel/create'} className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />{t('header.create')}</Link>
               )}</span>
               {viewer.premium?.active ? (
                 <Link href="/plans" aria-label={t('header.plans')} title={t('header.plans')} className="hidden h-10 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold text-muted hover:bg-surface hover:text-ink sm:flex"><VerifiedBadge size={20} kind="premium" /><span className="hidden lg:inline">{t('header.plans')}</span></Link>
