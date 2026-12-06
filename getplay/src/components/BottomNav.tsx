@@ -1,11 +1,13 @@
-import { motion } from 'framer-motion';
+import { motion, type MotionValue } from 'framer-motion';
 import { GlassCard } from './GlassCard';
 import { CreateButton } from './CreateButton';
 import { NAV, type Screen } from './nav';
 
 /** Floats above the video with margin on all sides; the centre button is Create. The thin lime line above it is the video's progress. */
-export function BottomNav({ screen, onScreen, onCreate, progressKey, showProgress }: {
-  screen: Screen; onScreen: (s: Screen) => void; onCreate: () => void; progressKey: number; showProgress: boolean;
+export function BottomNav({ screen, onScreen, onCreate, progress, progressKey, showProgress }: {
+  screen: Screen; onScreen: (s: Screen) => void; onCreate: () => void;
+  /** The real playback position; null for demo scenes, which get a timed line instead. */
+  progress: MotionValue<number> | null; progressKey: string; showProgress: boolean;
 }) {
   const item = (n: (typeof NAV)[number]) => {
     const on = screen === n.id; const Icon = n.icon;
@@ -21,15 +23,24 @@ export function BottomNav({ screen, onScreen, onCreate, progressKey, showProgres
   return (
     <div className="absolute inset-x-4 bottom-4 z-20 pb-[env(safe-area-inset-bottom)] lg:hidden">
       {showProgress && (
-        <div className="mx-3 mb-2 h-[3px] overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Video progress">
-          <div key={progressKey} className="gp-progress h-full w-full rounded-full bg-lime shadow-[0_0_8px_var(--gp-lime)]" />
-        </div>
+        <ProgressLine progress={progress} progressKey={progressKey} className="mx-3 mb-2" />
       )}
       <GlassCard className="flex items-center justify-between gap-1 rounded-[28px] px-2 py-2">
         {item(NAV[0])}{item(NAV[1])}
         <div className="flex flex-1 justify-center"><CreateButton onClick={onCreate} /></div>
         {item(NAV[2])}{item(NAV[3])}
       </GlassCard>
+    </div>
+  );
+}
+
+/** The thin lime line: how far into the video on screen. */
+export function ProgressLine({ progress, progressKey, className = '' }: { progress: MotionValue<number> | null; progressKey: string; className?: string }) {
+  return (
+    <div className={`h-[3px] overflow-hidden rounded-full bg-white/20 ${className}`} aria-hidden>
+      {progress
+        ? <motion.div className="h-full w-full origin-left rounded-full bg-lime shadow-[0_0_8px_var(--gp-lime)]" style={{ scaleX: progress }} />
+        : <div key={progressKey} className="gp-progress h-full w-full rounded-full bg-lime shadow-[0_0_8px_var(--gp-lime)]" />}
     </div>
   );
 }

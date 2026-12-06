@@ -1,94 +1,171 @@
-import { useCallback, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { CLIPS, type Comment } from './data';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion, useMotionValue } from 'framer-motion';
+import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
+import type { Clip } from './data';
+import { useFeed, useLive, useSession, type Intent } from './hooks';
 import { useMedia } from './lib';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, ProgressLine } from './components/BottomNav';
 import { CommentsPanel } from './components/CommentsPanel';
 import { Feed } from './components/Feed';
-import { GlassCard } from './components/GlassCard';
+import { GlassButton, GlassCard } from './components/GlassCard';
 import { MeshBackground } from './components/MeshBackground';
-import { Explore, Soon } from './components/Screens';
+import { Explore, Profile, Soon } from './components/Screens';
 import { Sidebar } from './components/Sidebar';
+import { SignIn } from './components/SignIn';
 import { TopBar, type FeedTab } from './components/TopBar';
-import type { RailState } from './components/ActionRail';
 import type { Screen } from './components/nav';
 
-const fresh = (): Record<string, RailState> => Object.fromEntries(CLIPS.map((c) => [c.id, { liked: false, saved: false, followed: false }]));
+/** A shared link (?v=<id>) opens For You on that video. */
+const linked = new URLSearchParams(location.search).get('v') ?? undefined;
+const noop = () => undefined;
 
 export function App() {
+  const { session, refresh, signOut } = useSession();
+  const signedIn = session.status === 'signed-in';
   const [screen, setScreen] = useState<Screen>('home');
   const [tab, setTab] = useState<FeedTab>('foryou');
+  const feed = useFeed(tab, session, linked);
+  // Videos opened from Explore play as their own list, with a way back.
+  const [picked, setPicked] = useState<{ clips: Clip[]; index: number } | null>(null);
+  const clips = picked?.clips ?? feed.clips;
   const [active, setActive] = useState(0);
-  const [opened, setOpened] = useState(0);
-  const [states, setStates] = useState(fresh);
-  const [extra, setExtra] = useState<Record<string, Comment[]>>({});
+  const [muted, setMuted] = useState(true);
+  const progress = useMotionValue(0);
   const [sheet, setSheet] = useState(false);
+  const [signIn, setSignIn] = useState<{ reason: string | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<number>(0);
   const search = useRef<HTMLInputElement>(null);
   const wide = useMedia('(min-width: 1280px)');
 
-  const say = useCallback((text: string) => { setToast(text); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 2200); }, []);
-  const flip = (id: string, key: keyof RailState) => setStates((s) => ({ ...s, [id]: { ...s[id], [key]: !s[id][key] } }));
+  const say = useCallback((text: string) => { setToast(text); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 2400); }, []);
+  // What the viewer was doing when asked to sign in: done for them once they are in.
+  const intent = useRef<Intent | null>(null);
+  const needSignIn = useCallback((reason: string | null, then?: Intent) => { intent.current = then ?? null; setSheet(false); setSignIn({ reason }); }, []);
+  const live = useLive(signedIn, needSignIn, say);
 
-  const clips = tab === 'following' ? CLIPS.filter((c) => states[c.id].followed) : CLIPS;
-  const clip = clips[Math.min(active, clips.length - 1)];
+  const clip = clips.length ? clips[Math.min(active, clips.length - 1)] : undefined;
+  // Counts for the video on screen and the next one, so a swipe shows them at once.
+  useEffect(() => { if (clip) live.load(clip); const next = clips[active + 1]; if (next) live.load(next); }, [clip?.id, signedIn]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!clip) setSheet(false); }, [clip]);
+  // Escape closes the comments sheet (the sign-in sheet closes itself).
+  useEffect(() => {
+    if (!sheet) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheet(false); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [sheet]);
 
-  const share = async (id: string) => {
-    const c = CLIPS.find((x) => x.id === id)!;
+  const share = async (c: Clip) => {
+    const url = `${location.origin}${location.pathname}?v=${c.id}`;
     try {
-      if (navigator.share) await navigator.share({ title: `@${c.handle} on Getplay`, url: location.href });
-      else { await navigator.clipboard.writeText(location.href); say('Link copied'); }
+      if (navigator.share) await navigator.share({ title: c.title, text: `@${c.channel.handle} on Getplay`, url });
+      else { await navigator.clipboard.writeText(url); say('Link copied'); }
     } catch { /* the person closed the share sheet */ }
   };
-  const go = (s: Screen) => { setScreen(s); setSheet(false); };
-  const changeTab = (t: FeedTab) => { setTab(t); setActive(0); setOpened(0); };
+  const go = (s: Screen) => { setScreen(s); setSheet(false); if (s !== 'home') setPicked(null); };
+  const changeTab = (t: FeedTab) => { setPicked(null); setTab(t); setActive(0); };
   const openSearch = () => { go('explore'); window.setTimeout(() => search.current?.focus(), 60); };
-  const openClip = (i: number) => { setTab('foryou'); setActive(i); setOpened(i); go('home'); };
-  const addComment = (c: Comment) => clip && setExtra((e) => ({ ...e, [clip.id]: [c, ...(e[clip.id] ?? [])] }));
+  const openPicked = (list: Clip[], index: number) => { setPicked({ clips: list, index }); setActive(index); setScreen('home'); };
+  const back = () => { setPicked(null); setActive(0); setScreen('explore'); };
+  const comment = (c: Clip) => { if (!live.get(c).commentsOpen) { say('Comments are turned off for this video'); return; } if (!wide) setSheet(true); };
+  const create = () => say(signedIn ? 'Posting from the app is coming next. For now, upload from Creator Hub on the web.' : 'Sign in to post videos');
+  const signedInNow = async () => {
+    setSignIn(null); await refresh(); say('You are signed in');
+    const then = intent.current; intent.current = null;
+    if (then) await live.resume(then);
+  };
+
+  const playing = screen === 'home' && !!clip;
+  const realProgress = clip?.playbackUrl ? progress : null;
+  const lime = 'mt-5 min-h-12 w-full rounded-full bg-lime font-semibold text-base shadow-[0_0_24px_rgba(198,255,61,0.35)]';
+
+  const home = () => {
+    if (tab === 'following' && !picked && session.status === 'signed-out') {
+      return <Soon title="See who you follow" text="Sign in, follow creators with the + on their picture, and their videos land here."><button type="button" onClick={() => needSignIn('Sign in to see who you follow')} className={lime}>Sign in</button></Soon>;
+    }
+    if (!clips.length) {
+      if (feed.loading || session.status === 'loading') return <div className="grid h-full place-items-center"><span className="gp-spinner h-12 w-12 rounded-full border-[3px] border-white/25 border-t-lime" role="status" aria-label="Loading videos" /></div>;
+      if (feed.error) return <Soon title="Videos did not load" text={feed.error}><button type="button" onClick={feed.retry} className={lime}>Try again</button></Soon>;
+      return tab === 'following'
+        ? <Soon title="Nobody here yet" text="Follow creators with the + on their picture in For You, and their videos will show up here." />
+        : <Soon title="No videos yet" text="Be the first: post a short vertical video and it will show up here." />;
+    }
+    return (
+      <Feed key={picked ? `picked-${picked.clips[0]?.id}` : tab} clips={clips} initial={picked?.index ?? 0} active={active} onActive={setActive} live={live.get}
+        muted={muted} onMutedChange={setMuted} progress={progress}
+        loading={picked ? false : feed.loading} error={picked ? null : feed.error} done={picked ? true : feed.done} onMore={picked ? noop : feed.more} onRetry={feed.retry}
+        onLike={(c) => void live.like(c)} onDoubleTapLike={(c, at) => { if (live.get(c).reaction !== 'like') void live.like(c, at); }}
+        onSave={(c) => void live.save(c)} onFollow={(c) => void live.follow(c, clips)} onComment={comment} onShare={(c) => void share(c)} />
+    );
+  };
 
   return (
     <MotionConfig reducedMotion="user">
       <MeshBackground />
       <div className="mx-auto flex h-dvh items-center justify-center gap-6 lg:p-4">
-        <Sidebar screen={screen} onScreen={go} onCreate={() => say('Uploading is not connected yet')} />
+        <Sidebar screen={screen} onScreen={go} onCreate={create} />
 
-        <main className="relative h-dvh w-full overflow-hidden lg:h-[calc(100dvh-2rem)] lg:w-[calc((100dvh-2rem)*9/16)] lg:rounded-[32px] lg:border lg:border-white/20 lg:shadow-[0_24px_80px_rgba(0,0,0,0.5)]">
+        <main className="relative h-dvh w-full overflow-clip lg:h-[calc(100dvh-2rem)] lg:w-[calc((100dvh-2rem)*9/16)] lg:rounded-[32px] lg:border lg:border-white/20 lg:shadow-[0_24px_80px_rgba(0,0,0,0.5)]">
           {screen === 'home' && (
             <>
-              {clips.length ? (
-                <Feed key={tab} clips={clips} initial={opened} active={active} onActive={setActive} states={states}
-                  onLike={(id) => flip(id, 'liked')} onSave={(id) => flip(id, 'saved')} onFollow={(id) => flip(id, 'followed')}
-                  onComment={() => (wide ? undefined : setSheet(true))} onShare={share} />
-              ) : (
-                <Soon title="Nobody here yet" text="Follow a creator with the + on their picture in For You, and their videos will show up here." />
+              {home()}
+              {picked
+                ? <div className="absolute left-4 top-4 z-20 pt-[env(safe-area-inset-top)]"><GlassButton label="Back to Explore" onClick={back} className="rounded-full"><ArrowLeft size={20} /></GlassButton></div>
+                : <TopBar tab={tab} onTab={changeTab} onSearch={openSearch} />}
+              {playing && clip?.playbackUrl && (
+                <div className="absolute right-4 top-[84px] z-20 pt-[env(safe-area-inset-top)]">
+                  <GlassButton label={muted ? 'Turn sound on' : 'Mute'} aria-pressed={!muted} onClick={() => setMuted(!muted)} className="rounded-full">
+                    {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                  </GlassButton>
+                </div>
               )}
-              <TopBar tab={tab} onTab={changeTab} onSearch={openSearch} />
+              {feed.demo && !picked && (
+                <div className="pointer-events-none absolute inset-x-0 top-[84px] z-20 flex justify-center pt-[env(safe-area-inset-top)]">
+                  <GlassCard className="rounded-full px-3.5 py-1.5 text-[12px] font-semibold" role="status">Demo · the Getplay API is not reachable</GlassCard>
+                </div>
+              )}
+              {playing && <ProgressLine progress={realProgress} progressKey={clip!.id} className="absolute inset-x-6 bottom-3 z-20 hidden lg:block" />}
             </>
           )}
-          {screen === 'explore' && <Explore ref={search} onOpen={openClip} />}
-          {screen === 'inbox' && <Soon title="Inbox" text="Messages and activity from the people you follow will land here." />}
-          {screen === 'profile' && <Soon title="Your profile" text="Your videos, your followers and your saved clips will live here." />}
+          {screen === 'explore' && <Explore ref={search} demo={session.status === 'offline'} onOpen={openPicked} />}
+          {screen === 'inbox' && (signedIn
+            ? <Soon title="Inbox" text="Messages and activity from the people you follow will land here." />
+            : <Soon title="Inbox" text="Sign in to see messages and activity."><button type="button" onClick={() => needSignIn('Sign in to see your inbox')} className={lime}>Sign in</button></Soon>)}
+          {screen === 'profile' && <Profile session={session} onSignIn={() => needSignIn(null)} onSignOut={() => { void signOut(); say('Signed out'); }} />}
 
-          <BottomNav screen={screen} onScreen={go} onCreate={() => say('Uploading is not connected yet')} progressKey={active} showProgress={screen === 'home' && clips.length > 0} />
+          <BottomNav screen={screen} onScreen={go} onCreate={create} progress={realProgress} progressKey={clip?.id ?? ''} showProgress={playing} />
 
           <AnimatePresence>
             {sheet && !wide && clip && (
               <>
                 <motion.button type="button" aria-label="Close comments" className="absolute inset-0 z-30 bg-black/40" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSheet(false)} />
-                <motion.div role="dialog" aria-label="Comments" className="glass absolute inset-x-2 bottom-2 z-40 h-[68%] overflow-hidden rounded-[28px]"
-                  initial={{ y: '105%' }} animate={{ y: 0 }} exit={{ y: '105%' }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}>
-                  <CommentsPanel clip={clip} extra={extra[clip.id] ?? []} onAdd={addComment} onClose={() => setSheet(false)} />
+                <motion.div role="dialog" aria-modal="true" aria-label="Comments" className="glass glass-reading absolute inset-x-2 bottom-2 z-40 flex h-[68%] flex-col overflow-hidden rounded-[28px]"
+                  initial={{ y: '105%' }} animate={{ y: 0 }} exit={{ y: '105%' }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}
+                  drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0, bottom: 0.6 }} onDragEnd={(_e, info) => { if (info.offset.y > 120 || info.velocity.y > 600) setSheet(false); }}>
+                  <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-white/40" />
+                  <div className="min-h-0 flex-1">
+                    <CommentsPanel clip={clip} total={live.get(clip).comments} signedIn={signedIn} onNeedSignIn={needSignIn} onCount={(d) => live.commented(clip, d)} onClose={() => setSheet(false)} />
+                  </div>
                 </motion.div>
               </>
             )}
           </AnimatePresence>
 
           <AnimatePresence>
+            {signIn && (
+              <>
+                <motion.button type="button" aria-label="Close sign in" className="absolute inset-0 z-40 bg-black/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => { intent.current = null; setSignIn(null); }} />
+                <SignIn reason={signIn.reason} onDone={() => void signedInNow()} onClose={() => { intent.current = null; setSignIn(null); }} />
+              </>
+            )}
+          </AnimatePresence>
+
+          <AnimatePresence>
             {toast && (
-              <motion.div key={toast} role="status" className="pointer-events-none absolute inset-x-0 top-20 z-40 flex justify-center px-4"
+              <motion.div key={toast} role="status" aria-live="polite" className="pointer-events-none absolute inset-x-0 top-20 z-[60] flex justify-center px-4"
                 initial={{ opacity: 0, y: -12, scale: 0.96 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -8 }} transition={{ type: 'spring', stiffness: 500, damping: 30 }}>
-                <GlassCard className="rounded-full px-5 py-2.5 text-[14px] font-semibold">{toast}</GlassCard>
+                <GlassCard className="max-w-sm rounded-full px-5 py-2.5 text-center text-[14px] font-semibold">{toast}</GlassCard>
               </motion.div>
             )}
           </AnimatePresence>
@@ -96,7 +173,7 @@ export function App() {
 
         {wide && screen === 'home' && clip && (
           <GlassCard className="h-[calc(100dvh-2rem)] w-[360px] shrink-0 overflow-hidden" role="complementary" aria-label="Comments">
-            <CommentsPanel clip={clip} extra={extra[clip.id] ?? []} onAdd={addComment} />
+            <CommentsPanel clip={clip} total={live.get(clip).comments} signedIn={signedIn} onNeedSignIn={needSignIn} onCount={(d) => live.commented(clip, d)} />
           </GlassCard>
         )}
       </div>
