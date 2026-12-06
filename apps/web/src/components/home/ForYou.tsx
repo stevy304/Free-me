@@ -47,7 +47,7 @@ export function ForYou({ initial, signedIn }: { initial: ForYouPage; signedIn: b
   const list = videos.slice(0, shown);
   const canMore = shown < videos.length || next !== null;
   return (
-    <section aria-labelledby="foryou-heading" className="mt-9">
+    <section aria-labelledby="foryou-heading" className="mt-9" data-src="for-you">
       <div className="sm:flex sm:items-baseline sm:gap-2.5">
         <h2 id="foryou-heading" className="text-[22px] font-bold leading-tight">{t('foryou.title')}</h2>
         <p className="text-[13px] font-medium text-muted max-sm:hidden">{t(signedIn ? 'foryou.note' : 'foryou.noteVisitor')}</p>
@@ -57,7 +57,7 @@ export function ForYou({ initial, signedIn }: { initial: ForYouPage; signedIn: b
           const I = ICON[v.reason.kind];
           return (
             <div key={v.id}>
-              <VideoCard v={v} locale={locale} bleed />
+              <VideoCard v={v} locale={locale} reason={v.reason.kind} bleed />
               <p className="mt-1.5 flex items-center gap-1 text-[12px] font-medium text-muted"><I size={13} className="shrink-0" /><span className="truncate">{reasonText(t, v.reason)}</span></p>
             </div>
           );

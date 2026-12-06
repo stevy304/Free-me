@@ -9,6 +9,7 @@ import { api } from '@/lib/client-api';
 import { timeAgo } from '@/lib/format';
 import { useShell } from './ShellContext';
 import { useRealtime, useReconnect } from '@/lib/realtime';
+import { rememberSource } from '@/lib/reach';
 
 interface Item {
   id: string; type: 'NEW_VIDEO' | 'COMMENT' | 'REPLY' | 'SPARK' | 'LIVE'; count: number; read: boolean; at: string; text: string; href: string;
@@ -50,7 +51,7 @@ export function NotificationBell() {
     if (r) setUnread(r.unread);
     setItems((list) => list?.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)) ?? list);
   };
-  const go = (n: Item) => { setOpen(false); if (!n.read) void markRead([n.id]); router.push(n.href); };
+  const go = (n: Item) => { setOpen(false); if (!n.read) void markRead([n.id]); if (n.video) rememberSource(n.video.id, { source: 'notifications' }); router.push(n.href); };
 
   return (
     <div ref={box} className="relative">

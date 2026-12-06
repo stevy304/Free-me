@@ -59,8 +59,11 @@ export interface QualityLimits { maxPerNetworkPerVideo: number; maxPerAccountPer
  *   because many people in Rwanda share an address through their mobile operator);
  * - signed in, more than `maxPerAccountPerDay` views by one account in a day.
  */
+/** True for automated browsers, crawlers and scripts (unless allowed, for browser tests). */
+export const isAutomated = (userAgent: string | null, allowAutomated: boolean) => !allowAutomated && (!userAgent || AUTOMATED.test(userAgent));
+
 export async function invalidReason(redis: Redis | null, v: { videoId: string; userId: string | null; ip: string | null; userAgent: string | null }, limits: QualityLimits, now = Date.now()): Promise<string | null> {
-  if (!limits.allowAutomated && (!v.userAgent || AUTOMATED.test(v.userAgent))) return 'automated';
+  if (isAutomated(v.userAgent, limits.allowAutomated)) return 'automated';
   if (!redis) return null;
   const day = new Date(now).toISOString().slice(0, 10);
   const key = v.userId ? `fm:vq:acct:${v.userId}:${day}` : `fm:vq:net:${v.videoId}:${v.ip ?? 'unknown'}:${day}`;

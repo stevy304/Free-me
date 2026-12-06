@@ -1,6 +1,7 @@
 'use client';
 
 import { PlaybackCounts } from '@/lib/playback-counts';
+import { sourceFor } from '@/lib/reach';
 
 import * as Icon from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -119,7 +120,7 @@ export function VideoPlayer({ src, poster: fullPoster, posterSmall, videoId, dur
   useEffect(() => { if (error) qoe.current?.failed(); }, [error]);
   const counts = useRef<PlaybackCounts | null>(null);
   useEffect(() => {
-    const tracker = videoId ? new PlaybackCounts(videoId) : null;
+    const tracker = videoId ? new PlaybackCounts(videoId, sourceFor(videoId)) : null;
     counts.current = tracker;
     const leave = () => { void tracker?.flush(); };
     window.addEventListener('pagehide', leave);

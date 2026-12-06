@@ -4,6 +4,8 @@ import { PrismaService } from '../database/prisma.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
 import type { AuthContext } from '../common/request';
 import { MediaUrls } from './media-urls';
+import { Prisma } from '@prisma/client';
+import { CARD_SOURCES, type TrafficSource } from '../media/sources';
 
 const PERIODS = [7, 28, 90, 365];
 const DAY = 86_400_000;
@@ -14,6 +16,35 @@ function window(days: number) {
   const end = new Date(`${iso(new Date())}T00:00:00Z`);
   const start = new Date(end.getTime() - (days - 1) * DAY);
   return { start, prevStart: new Date(start.getTime() - days * DAY), list: Array.from({ length: days }, (_, i) => iso(new Date(start.getTime() + i * DAY))) };
+}
+
+/** Percent with one decimal, or null with nothing to divide by. */
+const pct = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : null);
+
+/**
+ * Reach, like YouTube Studio: impressions (cards seen on screen), the impressions click-through rate (views from those
+ * cards ÷ impressions), and views and watch time per traffic source (media/sources.ts). Views counted before sources
+ * were recorded, or from apps that do not send one, are "other".
+ */
+async function reach(prisma: PrismaService, filter: Prisma.Sql, start: Date, totalViews: number, totalWatch: number) {
+  const rows = await prisma.$queryRaw<Array<{ source: TrafficSource; impressions: bigint; views: bigint; watch: bigint }>>`
+    SELECT s."source", SUM(s."impressions")::bigint AS impressions, SUM(s."views")::bigint AS views, SUM(s."watchSeconds")::bigint AS watch
+    FROM "VideoSourceStat" s JOIN "Video" v ON v."id" = s."videoId" WHERE ${filter} AND s."day" >= ${iso(start)}::date GROUP BY s."source"`;
+  const sources = rows.map((r) => ({ source: r.source as TrafficSource | 'other', impressions: Number(r.impressions), views: Number(r.views), watchSeconds: Number(r.watch) }));
+  const known = sources.reduce((a, r) => ({ v: a.v + r.views, w: a.w + r.watchSeconds }), { v: 0, w: 0 });
+  if (totalViews > known.v || totalWatch > known.w) sources.push({ source: 'other', impressions: 0, views: Math.max(0, totalViews - known.v), watchSeconds: Math.max(0, totalWatch - known.w) });
+  const cards = sources.filter((r) => (CARD_SOURCES as readonly string[]).includes(r.source));
+  const impressions = cards.reduce((a, r) => a + r.impressions, 0);
+  const fromImpressions = cards.reduce((a, r) => a + r.views, 0);
+  return {
+    impressions,
+    viewsFromImpressions: fromImpressions,
+    clickThroughRate: pct(fromImpressions, impressions),
+    sources: sources.filter((r) => r.views || r.impressions || r.watchSeconds).sort((a, b) => b.views - a.views || b.impressions - a.impressions).map((r) => ({
+      ...r, averageViewSeconds: r.views ? Math.round(r.watchSeconds / r.views) : 0,
+      clickThroughRate: (CARD_SOURCES as readonly string[]).includes(r.source) ? pct(r.views, r.impressions) : null,
+    })),
+  };
 }
 
 /** Creator Hub stats: how the Space and each video are doing, from the daily view counts and follows. */
@@ -56,6 +87,7 @@ export class StatsController {
     const series = list.map((day) => ({ day, views: Number(byDay.get(day)?.views ?? 0), watchSeconds: Number(byDay.get(day)?.watch ?? 0), newFollowers: followsByDay.get(day) ?? 0 }));
     const sum = (k: 'views' | 'watchSeconds' | 'newFollowers') => series.reduce((a, d) => a + d[k], 0);
     const videos = top.length ? await this.prisma.video.findMany({ where: { id: { in: top.map((t) => t.videoId) } } }) : [];
+    const reachNow = await reach(this.prisma, Prisma.sql`v."channelId" = ${channel.id}`, start, sum('views'), sum('watchSeconds'));
     const vById = new Map(videos.map((v) => [v.id, v]));
     return {
       days, from: list[0], to: list.at(-1),
@@ -66,10 +98,13 @@ export class StatsController {
         previous: { views: Number(prev[0]?.views ?? 0), watchSeconds: Number(prev[0]?.watch ?? 0), newFollowers: prevFollows },
       },
       series,
+      reach: reachNow,
       topVideos: await Promise.all(top.filter((t) => vById.has(t.videoId)).map(async (t) => {
         const v = vById.get(t.videoId)!;
         const views = Number(t.views);
-        return { id: v.id, title: v.title, thumbnailUrl: await this.urls.thumb(v), durationSeconds: v.durationSeconds, views, watchSeconds: Number(t.watch), averageViewSeconds: views ? Math.round(Number(t.watch) / views) : 0 };
+        const averageViewSeconds = views ? Math.round(Number(t.watch) / views) : 0;
+        return { id: v.id, title: v.title, thumbnailUrl: await this.urls.thumb(v), durationSeconds: v.durationSeconds, views, watchSeconds: Number(t.watch), averageViewSeconds,
+          averagePercentViewed: v.durationSeconds ? Math.min(100, pct(averageViewSeconds, v.durationSeconds) ?? 0) : null };
       })),
     };
   }
@@ -93,12 +128,19 @@ export class StatsController {
     const series = list.map((day) => ({ day, views: byDay.get(day)?.views ?? 0, watchSeconds: Number(byDay.get(day)?.watchSeconds ?? 0n) }));
     const viewers = Number(retention[0]?.total ?? 0);
     const viewCount = Number(v.viewCount);
+    const periodViews = series.reduce((a, d) => a + d.views, 0);
+    const periodWatch = series.reduce((a, d) => a + d.watchSeconds, 0);
+    const avg = (watch: number, n: number) => (n ? Math.round(watch / n) : 0);
+    // Average percentage viewed, as in YouTube Studio: average view duration ÷ length (a rewatch can pass 100%: capped).
+    const avgPct = (watch: number, n: number) => (v.durationSeconds && n ? Math.min(100, pct(watch / n, v.durationSeconds) ?? 0) : null);
     return {
       days, from: list[0], to: list.at(-1),
       video: { id: v.id, title: v.title, durationSeconds: v.durationSeconds, publishedAt: v.publishedAt },
-      lifetime: { views: viewCount, watchSeconds: Number(v.watchTimeSeconds), likes: v.likeCount, comments: v.commentCount, averageViewSeconds: viewCount ? Math.round(Number(v.watchTimeSeconds) / viewCount) : 0 },
-      period: { views: series.reduce((a, d) => a + d.views, 0), watchSeconds: series.reduce((a, d) => a + d.watchSeconds, 0) },
+      lifetime: { views: viewCount, watchSeconds: Number(v.watchTimeSeconds), likes: v.likeCount, comments: v.commentCount, averageViewSeconds: avg(Number(v.watchTimeSeconds), viewCount),
+        averagePercentViewed: avgPct(Number(v.watchTimeSeconds), viewCount) },
+      period: { views: periodViews, watchSeconds: periodWatch, averageViewSeconds: avg(periodWatch, periodViews), averagePercentViewed: avgPct(periodWatch, periodViews) },
       series,
+      reach: await reach(this.prisma, Prisma.sql`v."id" = ${id}`, start, periodViews, periodWatch),
       // Too few viewers make a misleading curve: shown from 5 signed-in viewers.
       retention: viewers >= 5 ? { viewers, points: retention.map((r) => ({ at: r.b * 5, percent: Math.round((Number(r.n) / viewers) * 1000) / 10 })) } : { viewers, points: null },
     };

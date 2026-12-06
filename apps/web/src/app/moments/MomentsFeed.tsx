@@ -1,6 +1,7 @@
 'use client';
 
 import { PlaybackCounts } from '@/lib/playback-counts';
+import { sourceFor } from '@/lib/reach';
 import * as Icon from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +24,9 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
   const [progress, setProgress] = useState(0);
   const counts = useRef<PlaybackCounts | null>(null);
   useEffect(() => {
-    const tracker = new PlaybackCounts(v.id); counts.current = tracker;
+    // Opened from a card (a Space's Moments, search…): that source; swiped to in the feed: Moments.
+    const from = sourceFor(v.id);
+    const tracker = new PlaybackCounts(v.id, from.source === 'direct' || from.source === 'external' ? { source: 'moments' } : from); counts.current = tracker;
     const leave = () => { void tracker.flush(); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);
@@ -97,7 +100,7 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
   const action = 'flex w-full flex-col items-center gap-0.5 sm:gap-1 transition-transform hover:scale-105 [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] sm:[text-shadow:none]';
 
   return (
-    <section className="relative flex h-full snap-start snap-always items-center justify-center gap-4 sm:py-3" aria-label={v.title}>
+    <section className="relative flex h-full snap-start snap-always items-center justify-center gap-4 sm:py-3" aria-label={v.title} data-vid={v.id} data-src="moments">
       <div className="relative h-full w-full overflow-hidden bg-black sm:aspect-[9/16] sm:w-auto sm:max-h-[calc(100dvh-6.5rem)] sm:facet-lg">
         <video ref={el} loop playsInline poster={v.thumbnailUrl ?? undefined} className="h-full w-full object-cover"
           onClick={() => { const x = el.current!; if (x.paused) x.play().catch(() => undefined); else x.pause(); }} onPlay={() => setPaused(false)} onPause={() => { setPaused(true); void counts.current?.flush(); }} onTimeUpdate={onTime} />

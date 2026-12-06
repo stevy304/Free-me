@@ -44,7 +44,7 @@ export default async function Current() {
       </header>
       <LiveStrip streams={liveNow} label={t('home.liveNow')} />
       {unfinished.length > 0 && (
-        <section aria-labelledby="continue-heading" className="mb-8 rounded-3xl border border-line bg-elevated p-4 sm:p-5">
+        <section aria-labelledby="continue-heading" data-src="history" className="mb-8 rounded-3xl border border-line bg-elevated p-4 sm:p-5">
           <div className="mb-4 flex items-baseline justify-between gap-3">
             <h2 id="continue-heading" className="text-xl font-bold">{t('home.continue')}</h2>
             <Link href="/trail" className="text-sm font-semibold text-brand">{t('home.yourTrail')}</Link>
@@ -84,7 +84,7 @@ export default async function Current() {
       {forYou && forYou.videos.length >= 4 && <ForYou initial={forYou} signedIn={!!viewer} />}
 
       {feed.fromCreators.length > 0 && (
-        <section aria-labelledby="following-heading" className="mt-9">
+        <section aria-labelledby="following-heading" className="mt-9" data-src="subscriptions">
           <SectionHead id="following-heading" title={t('home.fromCreators')} note={t('home.fromCreatorsNote')} href="/following" link={t('home.seeAll')} />
           <div className="mt-3 grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
             {feed.fromCreators.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}

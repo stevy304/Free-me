@@ -1,3 +1,5 @@
+import type { Attribution } from './reach';
+
 /** One playback's counting state. Position jumps, pauses and ads never add watch time. */
 export class PlaybackCounts {
   private ticket: Promise<string | null> | null = null;
@@ -11,7 +13,8 @@ export class PlaybackCounts {
   private sampledAt = 0;
   private lastBeat = 0;
   private viewSeconds = 0;
-  constructor(private readonly id: string) {}
+  /** `from`: where the viewer found the video (lib/reach.ts), sent with the view. */
+  constructor(private readonly id: string, private readonly from?: Attribution) {}
 
   sample(position: number, duration: number, playing: boolean, rate = 1) {
     const now = performance.now();
@@ -45,7 +48,7 @@ export class PlaybackCounts {
       const ticket = await this.ticket;
       if (!ticket) { this.ticket = null; return; }
       const r = await fetch(`/api/videos/${this.id}/views`, { method: 'POST', credentials: 'same-origin', keepalive: true,
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, watchedSeconds: this.viewSeconds }) });
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, watchedSeconds: this.viewSeconds, ...this.from }) });
       if (!r.ok) return;
       const d = await r.json();
       if (d.counted || d.reason === 'duplicate' || d.reason === 'ticket-used') {
