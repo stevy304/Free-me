@@ -46,7 +46,7 @@ test('settlement pays each campaign’s own hosts at its rate; free house ads ne
   const query = jest.fn()
     .mockResolvedValueOnce([{ campaignId: 'cheap', before: 0n, today: 1000n }, { campaignId: 'premium', before: 0n, today: 1000n }])
     .mockResolvedValueOnce([{ campaignId: 'cheap', all: 1000n, moments: 0n }, { campaignId: 'premium', all: 1000n, moments: 0n }])
-    .mockResolvedValueOnce([{ campaignId: 'cheap', channelId: 'alice', n: 1000n }, { campaignId: 'premium', channelId: 'bob', n: 1000n }]);
+    .mockResolvedValueOnce([{ campaignId: 'cheap', channelId: 'alice', n: 1000n, paid: true }, { campaignId: 'premium', channelId: 'bob', n: 1000n, paid: true }]);
   const prisma = { campaign: { findMany: jest.fn().mockResolvedValue([campaign('cheap'), campaign('premium', 200), campaign('house', 0, 0)]) }, $queryRaw: query };
   const result = await new Billing(prisma as never, config()).adDayShares(day);
   expect(result.gross).toBe(300n);
@@ -55,11 +55,24 @@ test('settlement pays each campaign’s own hosts at its rate; free house ads ne
   expect(query.mock.calls.flat(2)).not.toContain('house');
 });
 
+test('an ad shown on unmonetised videos weighs in, but only monetised hosts are paid: the rest stays with Getplay', async () => {
+  const query = jest.fn()
+    .mockResolvedValueOnce([{ campaignId: 'shop', before: 0n, today: 1000n }])
+    .mockResolvedValueOnce([{ campaignId: 'shop', all: 1000n, moments: 0n }])
+    .mockResolvedValueOnce([{ campaignId: 'shop', channelId: 'alice', n: 250n, paid: true }, { campaignId: 'shop', channelId: 'dave', n: 750n, paid: false }]);
+  const prisma = { campaign: { findMany: jest.fn().mockResolvedValue([campaign('shop', 400)]) }, $queryRaw: query };
+  const r = await new Billing(prisma as never, config()).adDayShares(day);
+  // $4.00 earned, 70% ($2.80) for hosts by views: alice showed a quarter of them, so $0.70; dave's $2.10 is not paid.
+  expect(r.split.creatorPool).toBe(280n);
+  expect(r.shares).toEqual({ alice: 70n });
+  expect(r.rows).toEqual([{ channelId: 'alice', n: 250n }]);
+});
+
 test('Moments gets 60% of its own campaign revenue, rather than a share diluted by other CPMs', async () => {
   const query = jest.fn()
     .mockResolvedValueOnce([{ campaignId: 'long', before: 0n, today: 1000n }, { campaignId: 'moments', before: 0n, today: 1000n }])
     .mockResolvedValueOnce([{ campaignId: 'long', all: 1000n, moments: 0n }, { campaignId: 'moments', all: 1000n, moments: 1000n }])
-    .mockResolvedValueOnce([{ campaignId: 'long', channelId: 'alice', n: 1000n }])
+    .mockResolvedValueOnce([{ campaignId: 'long', channelId: 'alice', n: 1000n, paid: true }])
     .mockResolvedValueOnce([{ channelId: 'bob', views: 3n }, { channelId: 'carol', views: 1n }]);
   const prisma = { campaign: { findMany: jest.fn().mockResolvedValue([campaign('long'), campaign('moments', 200)]) }, $queryRaw: query };
   const r = await new Billing(prisma as never, config()).adDayShares(day);

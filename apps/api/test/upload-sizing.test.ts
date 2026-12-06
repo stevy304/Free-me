@@ -26,7 +26,7 @@ test('large S3 uploads keep the negotiated part size when the server configurati
     partUrl: async () => 'https://storage.test/part',
   };
   const uploads = new UploadsController(prisma as never, { record: jest.fn() } as never, { consume: jest.fn() } as never, {} as never, storage as never, config);
-  const auth = { user: { id: 'creator', createdAt: new Date(0), roles: [] } } as unknown as AuthContext;
+  const auth = { user: { id: 'creator', createdAt: new Date(0), roles: ['CREATOR'] } } as unknown as AuthContext;
   const start = await uploads.start(auth, { fileName: 'video.mp4', sizeBytes }, {} as AppRequest);
   expect(start).toMatchObject({ partSize: 64 * MiB, partCount: 1600 });
 
@@ -48,7 +48,7 @@ test('finalization leaves incorrectly sized parts available for retry', async ()
     completeMultipart: jest.fn(),
   };
   const uploads = new UploadsController(prisma as never, {} as never, {} as never, {} as never, storage as never, {} as AppConfig);
-  const auth = { user: { id: 'creator' } } as AuthContext;
+  const auth = { user: { id: 'creator', roles: ['CREATOR'] } } as unknown as AuthContext;
   await expect(uploads.complete(auth, video.id, {}, {} as AppRequest)).rejects.toThrow('Upload all 2 parts first.');
   expect(storage.completeMultipart).not.toHaveBeenCalled();
   expect(prisma.$transaction).not.toHaveBeenCalled();
