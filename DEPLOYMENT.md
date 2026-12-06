@@ -87,6 +87,30 @@ Services run as the unprivileged `freeme` user with systemd hardening (read-only
 4. Server 4: `sudo FREEME_REF=v0.2.0 ./release.sh`. Interrupted transcodes are retried automatically.
 5. Roll back by releasing the previous tag (and a written down-migration if the schema changed).
 
+### Automatic releases (every merge goes live)
+
+`.github/workflows/deploy.yml` does the steps above by itself: when "Verify Getplay" passes on a commit merged into `main`,
+it connects to each server over SSH and runs `release.sh` for that commit, in the order of `DEPLOY_HOSTS` (the first
+server applies migrations). It does nothing until these are set in GitHub → Settings → Environments → `production`:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `DEPLOY_HOSTS` | variable | public server names in release order, e.g. `app-b.example.com app-a.example.com media.example.com` |
+| `DEPLOY_USER` | variable | an SSH account on every server, e.g. `deploy` |
+| `DEPLOY_SSH_KEY` | secret | that account's private key (a key made only for this) |
+| `DEPLOY_KNOWN_HOSTS` | secret | the servers' host keys: `ssh-keyscan app-b.example.com app-a.example.com media.example.com` |
+
+On each server, the account may run only the release script as root:
+
+```
+sudo adduser --disabled-password --gecos "" deploy
+echo 'deploy ALL=(root) NOPASSWD:SETENV: /opt/freeme/app/deploy/ubuntu/release.sh' | sudo tee /etc/sudoers.d/freeme-deploy
+sudo -u deploy mkdir -p ~deploy/.ssh && sudo -u deploy tee -a ~deploy/.ssh/authorized_keys < deploy.pub
+```
+
+Add required reviewers to the `production` environment if a person should press "Approve" before each release. To
+release `main` again by hand: Actions → Deploy → Run workflow.
+
 ## Live streaming
 
 Creators with a Space can broadcast for free at **Go Live** (`/go-live`). Premium members can also use **Live Studio** (`/studio/live`) for encoder keys, stream history, and integrated chat.
