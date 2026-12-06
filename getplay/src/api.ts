@@ -73,6 +73,18 @@ export interface Account {
 export interface MomentAd { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number }
 export type AdEnd = 'COMPLETE' | 'SKIP' | 'CLICK';
 
+/** Home: shelves of videos like a video site (from GET /feed/home). */
+export interface HomeFeed {
+  spotlight: (VideoCard & { category: { slug: string; name: string } | null; channelFollowers: number }) | null;
+  interests: Array<{ slug: string; name: string; picked: boolean }>;
+  shelves: Array<{ category: { slug: string; name: string }; reason: 'picked' | 'popular'; videos: VideoCard[] }>;
+  continueWatching?: Array<{ video: VideoCard; progressSeconds: number }>;
+  fromCreators: VideoCard[];
+  trending?: { country: string | null; videos: VideoCard[] };
+  moments: VideoCard[];
+  latest: VideoCard[];
+}
+
 export interface SearchResult { query: string; channels: Array<ChannelRef & { followerCount?: number }>; videos: VideoCard[]; nextCursor: string | null }
 
 // ---- Calls --------------------------------------------------------------------------------------------------------
@@ -106,6 +118,12 @@ export const api = {
 
   comments: (id: string, cursor?: string | null) => request<CommentPage>(`/videos/${id}/comments${q({ cursor })}`),
   postComment: (id: string, content: string) => request<{ comment: CommentItem }>(`/videos/${id}/comments`, { method: 'POST', json: { content } }),
+  home: () => request<HomeFeed>('/feed/home'),
+  /** A Space (channel) of one's own: needed before posting. */
+  createSpace: (name: string, handle: string) => request<{ channel: { handle: string; name: string } }>('/channels', { method: 'POST', json: { name, handle } }),
+  /** Publishes an uploaded video with its caption (a Moment once processed, if vertical and up to 3 minutes). */
+  publish: (id: string, title: string, description: string) => request<unknown>(`/hub/videos/${id}`, { method: 'PATCH', json: { title, description, visibility: 'PUBLIC' } }),
+
   /** Ads: one to show between Moments; that it started playing (after the Moment `after`); how it ended. */
   momentAd: () => request<{ ad: MomentAd | null }>('/moments/ads'),
   adShown: (campaignId: string, after: string) => request<{ impressionId: string | null }>('/ads/impressions', { method: 'POST', json: { campaignId, videoId: after, placement: 'MOMENTS' } }),
