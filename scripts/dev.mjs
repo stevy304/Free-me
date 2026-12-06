@@ -9,7 +9,7 @@
  */
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,9 +26,13 @@ const sudo = process.getuid?.() === 0 ? '' : 'sudo -n ';
 
 // 1. Configuration.
 // After a `git pull` that added packages (package-lock.json is newer than the last install), install them first,
-// or the app fails with "Module not found".
+// or the app fails with "Module not found". Also when a workspace package is not linked under its current name
+// (after a rename such as @free-me/* -> @getplay/*), since the lock file alone may not show it.
 const installed = existsSync('node_modules/.package-lock.json') ? statSync('node_modules/.package-lock.json').mtimeMs : 0;
-if (!installed || statSync('package-lock.json').mtimeMs > installed) { say('Installing packages (npm install)…'); run('npm install'); }
+const unlinked = ['packages', 'apps'].flatMap((dir) => existsSync(dir) ? readdirSync(dir).map((ws) => join(dir, ws, 'package.json')) : [])
+  .filter(existsSync).map((f) => JSON.parse(readFileSync(f, 'utf8')).name)
+  .filter((name) => name && !existsSync(join('node_modules', name, 'package.json')));
+if (!installed || statSync('package-lock.json').mtimeMs > installed || unlinked.length) { say(`Installing packages (npm install)${unlinked.length ? `: ${unlinked.join(', ')} not linked` : ''}…`); run('npm install'); }
 if (!existsSync('.env')) {
   copyFileSync('.env.example', '.env');
   const env = readFileSync('.env', 'utf8').replace(/^SESSION_SECRET=.*$/m, `SESSION_SECRET=${randomBytes(36).toString('base64url')}`);
