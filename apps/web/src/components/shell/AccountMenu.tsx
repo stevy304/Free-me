@@ -39,7 +39,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
         <Avatar name={name} src={viewer.profile?.avatarUrl ?? viewer.channel?.avatarUrl} size={38} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[300px] overflow-y-auto rounded-2xl border border-line bg-elevated px-1.5 py-2 shadow-[var(--shadow)]">
+        <div role="menu" className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[300px] overflow-y-auto rounded-2xl border border-line glass-menu px-1.5 py-2 shadow-[var(--shadow)]">
           {view === 'main' ? (
             <>
               <div className="flex gap-3 px-4 pb-3 pt-2">

@@ -49,8 +49,9 @@ export function Header() {
   }, []);
   useEffect(() => { setFind(false); }, [path]);
 
+  // The frosted backdrop lives on ::before, not the header: a backdrop-filter on the header would stop the menus inside it from blurring the page.
   return (
-    <header className={`top-0 z-40 border-b border-transparent bg-bg/85 backdrop-blur-md supports-[backdrop-filter]:bg-bg/75 ${path === '/watch' ? 'relative sm:sticky' : 'sticky'}`}>
+    <header className={`top-0 z-40 border-b border-transparent before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-bg/85 before:backdrop-blur-md supports-[backdrop-filter]:before:bg-bg/75 ${path === '/watch' ? 'relative sm:sticky' : 'sticky'}`}>
       {/* Moments on phones: no bar, the video takes the screen; the feed shows "Moments" and a search button instead. */}
       <div className={`mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6 ${path === '/moments' ? 'max-md:hidden' : ''}`}>
         <Logo />

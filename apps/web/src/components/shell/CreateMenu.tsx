@@ -31,7 +31,7 @@ export function CreateMenu() {
         <Icon.Plus size={20} /><span className="hidden sm:inline">{t('header.create')}</span>
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-50 w-60 overflow-hidden rounded-2xl border border-line bg-elevated py-2 shadow-[var(--shadow)]">
+        <div role="menu" className="absolute right-0 top-12 z-50 w-60 overflow-hidden rounded-2xl border border-line glass-menu py-2 shadow-[var(--shadow)]">
           <button role="menuitem" type="button" onClick={() => { setOpen(false); openDialog(null, 'video'); }} className="flex w-full items-center gap-4 px-4 py-2.5 text-[14px] hover:bg-surface"><Icon.Upload size={20} strokeWidth={1.6} />{t('create.uploadVideo')}</button>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); openDialog(null, 'moment'); }} className="flex w-full items-center gap-4 px-4 py-2.5 text-[14px] hover:bg-surface"><Icon.Moments size={20} />{t('create.postMoment')}</button>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); openDialog(null, 'podcast'); }} className="flex w-full items-center gap-4 px-4 py-2.5 text-[14px] hover:bg-surface"><Icon.Mic size={20} />{t('create.uploadPodcast')}</button>
