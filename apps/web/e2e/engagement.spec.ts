@@ -79,7 +79,10 @@ test('like, save, comment, history, report; a moderator removes the video; the c
   await creatorPhone.getByRole('button', { name: 'Create' }).click();
   await expect(creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('menuitem', { name: 'Upload video' })).toBeVisible();
   await onScreen(creatorPhone, 'phone-create');
-  await creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('button', { name: 'Close' }).click();
+  // Upload video opens the Launchpad over the page, frosted (the page behind must not read through it).
+  await creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('menuitem', { name: 'Upload video' }).click();
+  await expect(creatorPhone.getByRole('dialog', { name: 'Launchpad' })).toBeVisible();
+  await creatorPhone.screenshot({ path: test.info().outputPath('phone-launchpad.png') });
   await fanPhone.context().close(); await creatorPhone.context().close();
   await viewer.getByRole('button', { name: /^Spark/ }).click();
   await expect(viewer.getByRole('button', { name: 'Spark (1)' })).toHaveAttribute('aria-pressed', 'true');
