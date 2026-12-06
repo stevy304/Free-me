@@ -50,14 +50,14 @@ export function ForYou({ initial, signedIn }: { initial: ForYouPage; signedIn: b
     <section aria-labelledby="foryou-heading" className="mt-9" data-src="for-you">
       <div className="sm:flex sm:items-baseline sm:gap-2.5">
         <h2 id="foryou-heading" className="text-[22px] font-bold leading-tight">{t('foryou.title')}</h2>
-        <p className="text-[13px] font-medium text-muted">{t(signedIn ? 'foryou.note' : 'foryou.noteVisitor')}</p>
+        <p className="text-[13px] font-medium text-muted max-sm:hidden">{t(signedIn ? 'foryou.note' : 'foryou.noteVisitor')}</p>
       </div>
       <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
         {list.map((v) => {
           const I = ICON[v.reason.kind];
           return (
             <div key={v.id}>
-              <VideoCard v={v} locale={locale} reason={v.reason.kind} />
+              <VideoCard v={v} locale={locale} reason={v.reason.kind} bleed />
               <p className="mt-1.5 flex items-center gap-1 text-[12px] font-medium text-muted"><I size={13} className="shrink-0" /><span className="truncate">{reasonText(t, v.reason)}</span></p>
             </div>
           );

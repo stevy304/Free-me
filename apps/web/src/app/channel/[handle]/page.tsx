@@ -66,7 +66,7 @@ export default async function Channel({ params, searchParams }: { params: Promis
       </nav>
       {tab === 'videos' ? (
         videos.length ? (
-          <div className="grid grid-cols-1 gap-x-5 gap-y-7 py-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{videos.map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}</div>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-7 py-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{videos.map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}</div>
         ) : (
           <EmptyState icon={<Icon.Moments size={36} strokeWidth={1.4} />} title={viewer.isOwner ? 'Your Space is ready' : 'No videos yet'}>
             {viewer.isOwner ? 'Your videos will appear here once you publish them.' : 'This Space has not published any videos yet.'}

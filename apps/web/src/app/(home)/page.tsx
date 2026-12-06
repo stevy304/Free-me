@@ -39,7 +39,7 @@ export default async function Current() {
   const unfinished = feed.continueWatching ?? [];
   return (
     <div className="mx-auto max-w-[1600px] px-4 pt-3 sm:px-6">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 max-sm:hidden">
         <div><h1 className="font-display text-[30px] font-extrabold sm:text-[34px]">{viewer ? t('home.welcome', { name: (viewer.profile?.displayName ?? viewer.channel?.name ?? '').split(' ')[0] || viewer.user.email.split('@')[0] }) : t('home.title')}</h1><p className="text-sm text-muted">{t('home.subtitle')}</p></div>
       </header>
       <LiveStrip streams={liveNow} label={t('home.liveNow')} />
@@ -61,7 +61,7 @@ export default async function Current() {
       )}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         {s ? (
-          <Link href={`/watch?v=${s.id}`} className="facet-lg group relative block min-h-[300px] overflow-hidden bg-surface sm:min-h-[380px]">
+          <Link href={`/watch?v=${s.id}`} className="facet-lg group relative block min-h-[300px] overflow-hidden bg-surface max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 sm:min-h-[380px]">
             {s.thumbnailUrl && <img src={s.thumbnailUrl} srcSet={s.thumbnailSmallUrl ? `${s.thumbnailSmallUrl} 480w, ${s.thumbnailUrl} 1280w` : undefined} sizes="(max-width: 1024px) 100vw, 70vw" alt="" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" />}
             <div className="absolute inset-0 bg-gradient-to-t from-[rgb(20_17_15/0.9)] via-[rgb(20_17_15/0.35)] to-transparent" />
             <span className="facet-sm absolute left-4 top-4 bg-[rgb(20_17_15/0.82)] px-2.5 py-0.5 text-[12px] font-semibold text-[#f4ede3]">{duration(s.durationSeconds)}</span>
@@ -87,7 +87,7 @@ export default async function Current() {
         <section aria-labelledby="following-heading" className="mt-9" data-src="subscriptions">
           <SectionHead id="following-heading" title={t('home.fromCreators')} note={t('home.fromCreatorsNote')} href="/following" link={t('home.seeAll')} />
           <div className="mt-3 grid gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {feed.fromCreators.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}
+            {feed.fromCreators.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}
           </div>
         </section>
       )}
@@ -96,7 +96,7 @@ export default async function Current() {
         <section aria-labelledby="trending-heading" className="mt-9">
           <SectionHead id="trending-heading" title={feed.trending!.country ? t('home.trendingIn', { country: regionName(feed.trending!.country, locale) }) : t('home.trending')} note={t('home.trendingNote')} href="/explore" link="Explore" />
           <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {feed.trending!.videos.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}
+            {feed.trending!.videos.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}
           </div>
         </section>
       )}
@@ -115,7 +115,7 @@ export default async function Current() {
         <section key={shelf.category.slug} className="mt-9">
           <SectionHead title={topicName(t, shelf.category.slug, shelf.category.name)} note={shelf.reason === 'picked' ? t('home.picked') : t('home.popular')} href={`/explore?topic=${shelf.category.slug}`} link={t('home.seeAll')} />
           <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {shelf.videos.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}
+            {shelf.videos.slice(0, 4).map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}
           </div>
         </section>
       ))}
@@ -124,7 +124,7 @@ export default async function Current() {
         <section className="mt-9">
           <SectionHead title={t('home.latest')} note={t('home.latestNote')} href="/explore" link={t('home.explore')} />
           <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
-            {feed.latest.slice(0, 8).map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}
+            {feed.latest.slice(0, 8).map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}
           </div>
         </section>
       )}

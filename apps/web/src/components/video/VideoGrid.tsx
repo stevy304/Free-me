@@ -37,7 +37,7 @@ export function VideoGrid({ first, endpoint }: { first: VideoPage; endpoint: str
   return (
     <>
       <div className="grid grid-cols-1 gap-x-5 gap-y-7 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 min-[2200px]:grid-cols-5">
-        {videos.map((v) => <VideoCard key={v.id} v={v} locale={locale} />)}
+        {videos.map((v) => <VideoCard key={v.id} v={v} locale={locale} bleed />)}
       </div>
       <div ref={end} className="flex justify-center py-8">
         {loading && <Icon.Spinner className="animate-spin text-muted" />}
