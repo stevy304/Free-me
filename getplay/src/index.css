@@ -6,6 +6,11 @@
   --gp-lime: #c6ff3d;
   --gp-pink: #ff3d81;
   --gp-blue: #3d5bff;
+  /* Imigongo, Rwanda's cow-dung relief art (as on Freeme): red clay, kaolin white and black, with sorghum gold. */
+  --gp-clay: #d65f36;
+  --gp-kaolin: #f4ede3;
+  --gp-ink: #14110f;
+  --gp-gold: #e8b04a;
   --glass-bg: rgba(255, 255, 255, 0.12);
   --glass-border: rgba(255, 255, 255, 0.22);
   --glass-glow: 0 0 24px rgba(198, 255, 61, 0.35);
@@ -16,6 +21,10 @@
   --color-lime: var(--gp-lime);
   --color-pink: var(--gp-pink);
   --color-blue: var(--gp-blue);
+  --color-clay: var(--gp-clay);
+  --color-kaolin: var(--gp-kaolin);
+  --color-ink: var(--gp-ink);
+  --color-gold: var(--gp-gold);
   --font-display: "Unbounded", "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -93,3 +102,21 @@ body {
 @keyframes gp-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
 .gp-shimmer { background: linear-gradient(90deg, rgba(255,255,255,0.08) 25%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 75%); background-size: 200% 100%; animation: gp-shimmer 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .gp-spinner { animation-duration: 2.4s; } .gp-shimmer { animation: none; } }
+
+/* ---- Imigongo: the geometric relief art of Rwanda, Getplay's own accent (the same pieces as Freeme). ---------- */
+/* The diamond: Imigongo's basic shape, used for Create. */
+@utility diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+/* The band: clay and kaolin zigzags on black, along the top of the bottom bar and the sheets. */
+.imigongo-band {
+  height: 10px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Crect width='20' height='10' fill='%2314110f'/%3E%3Cpath d='M0 10 5 0 10 10 15 0 20 10' fill='none' stroke='%23d65f36' stroke-width='2.4'/%3E%3Cpath d='M0 0 5 10 10 0 15 10 20 0' fill='none' stroke='%23f4ede3' stroke-width='1'/%3E%3C/svg%3E") repeat-x left center / 20px 10px;
+}
+/* The zigzag: a clay line under headings. */
+.zigzag {
+  height: 6px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='6'%3E%3Cpath d='M0 5.5 3 .8 6 5.5 9 .8 12 5.5' fill='none' stroke='%23d65f36' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x left center / 12px 6px;
+}
+/* The wall: rows of clay and kaolin triangles on black, for a banner with no picture. */
+.imigongo-wall {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%2314110f'/%3E%3Cpath d='M0 20 10 2 20 20zm20 0L30 2l10 18z' fill='%23d65f36'/%3E%3Cpath d='M10 38 20 20l10 18zm-20 0L0 20l10 18zm40 0 10-18 10 18z' fill='%23f4ede3'/%3E%3C/svg%3E") 0 0 / 40px 40px;
+}

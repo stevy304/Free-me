@@ -31,7 +31,7 @@ export function VideoCard({ clip, index, active, near, live, muted, onMutedChang
       {/* Darkens the bottom so the caption stays readable on any picture. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
       <ActionRail clip={clip} live={live} onLike={onLike} onComment={onComment} onSave={onSave} onShare={onShare} onFollow={onFollow} />
-      <div className="absolute bottom-[104px] left-3 right-16 z-10 sm:bottom-[132px] sm:left-4 sm:right-20 lg:bottom-6" onClick={(e) => e.stopPropagation()}>
+      <div className="absolute bottom-[96px] left-3 right-16 z-10 sm:bottom-[108px] sm:left-4 sm:right-20 lg:bottom-6" onClick={(e) => e.stopPropagation()}>
         <p className="flex items-center gap-1.5 font-semibold text-shadow">@{clip.channel.handle}<Verified badge={clip.channel.badge} /></p>
         <p ref={box} className={`mt-1 whitespace-pre-line text-[15px] leading-snug text-shadow ${more ? 'max-h-[40dvh] overflow-y-auto' : 'line-clamp-2'}`}>{text}</p>
         {clip.moment?.tags.length ? <p className="mt-1 line-clamp-1 text-[14px] font-semibold text-white/90 text-shadow">{clip.moment.tags.slice(0, 4).map((t) => `#${t}`).join(' ')}</p> : null}

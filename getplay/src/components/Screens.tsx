@@ -94,7 +94,7 @@ export const Explore = forwardRef<HTMLInputElement, { demo: boolean; onOpen: (cl
 export function Profile({ session, onSignIn, onSignOut }: { session: SessionState; onSignIn: () => void; onSignOut: () => void }) {
   if (session.status !== 'signed-in') {
     return (
-      <Soon title={session.status === 'offline' ? 'Getplay is offline' : 'Your profile'} text={session.status === 'offline' ? 'The Getplay API cannot be reached, so you are seeing a demo. Start the API and reload.' : 'Sign in to like, save, follow and comment. No password: we email you a code.'}>
+      <Soon title={session.status === 'offline' ? 'Getplay is offline' : 'Your profile'} text={session.status === 'offline' ? 'The Getplay API cannot be reached, so you are seeing a demo. Start the API and reload.' : 'Sign in to like, save, tune in and comment. No password: we email you a code.'}>
         {session.status === 'signed-out' && <button type="button" onClick={onSignIn} className="mt-5 min-h-12 w-full rounded-full bg-lime font-semibold text-base shadow-[0_0_24px_rgba(198,255,61,0.35)]">Sign in</button>}
       </Soon>
     );
@@ -103,11 +103,13 @@ export function Profile({ session, onSignIn, onSignOut }: { session: SessionStat
   const name = account.channel?.name ?? account.profile?.displayName ?? account.user.email.split('@')[0];
   return (
     <div className="scrollbar-none h-full overflow-y-auto px-4 pb-32 pt-[max(1.5rem,env(safe-area-inset-top))] lg:pb-6">
-      <GlassCard className="flex flex-col items-center p-6 text-center">
-        <Avatar name={name} url={account.channel?.avatarUrl ?? account.profile?.avatarUrl ?? null} size={88} className="border-2 border-white/70" />
+      <GlassCard className="flex flex-col items-center overflow-hidden p-6 pt-0 text-center">
+        {/* An Imigongo wall as the banner, as on a Freeme Space without its own picture. */}
+        <div aria-hidden className="imigongo-wall -mx-6 h-24 w-[calc(100%+3rem)] opacity-80" />
+        <Avatar name={name} url={account.channel?.avatarUrl ?? account.profile?.avatarUrl ?? null} size={88} className="-mt-11 border-[3px] border-kaolin shadow-lg" />
         <h2 className="mt-4 font-display text-[22px] font-bold">{name}</h2>
         <p className="mt-1 text-[14px] text-white/85">{account.channel ? `@${account.channel.handle}` : account.user.email}</p>
-        {account.channel && <p className="mt-3 text-[14px]"><span className="font-semibold">{count(account.channel.followerCount ?? 0)}</span> <span className="text-white/80">followers</span></p>}
+        {account.channel && <p className="mt-3 text-[14px]"><span className="font-semibold">{count(account.channel.followerCount ?? 0)}</span> <span className="text-white/80">tuned in</span></p>}
         {!account.channel && <p className="mt-4 text-[14px] text-white/85">Create your Space on Getplay to post videos.</p>}
         <button type="button" onClick={onSignOut} className="glass glass-interactive mt-6 flex min-h-11 items-center gap-2 rounded-full px-5 font-semibold"><LogOut size={18} aria-hidden /> Sign out</button>
       </GlassCard>
@@ -121,6 +123,7 @@ export function Soon({ title, text, children }: { title: string; text: string; c
     <div className="grid h-full place-items-center p-6 pb-32 lg:pb-6">
       <GlassCard className="max-w-sm p-8 text-center">
         <h2 className="font-display text-[20px] font-bold">{title}</h2>
+        <div aria-hidden className="zigzag mx-auto mt-3 w-24" />
         <p className="mt-3 text-[15px] leading-relaxed text-white/85">{text}</p>
         {children}
       </GlassCard>
