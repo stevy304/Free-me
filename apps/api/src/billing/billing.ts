@@ -294,6 +294,51 @@ export class Billing {
     await this.prisma.$transaction((tx) => this.extendCreatorPass(tx, userId, months));
   }
 
+  /**
+   * Ad credit (administrators): US cents an account can spend on its own ads instead of paying. It is money Getplay
+   * puts in, so an ad paid with it is a real paid ad: it is delivered and counted like any other, and the creators
+   * whose videos show it get their share. A negative amount takes unspent credit back (never below zero).
+   */
+  async grantAdCredit(userId: string, usdCents: number, defaults: { businessName: string; country: string }) {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      const adv = await tx.advertiser.upsert({
+        where: { userId }, update: {},
+        create: { userId, businessName: defaults.businessName, country: defaults.country, businessType: 'business', currency: EARNINGS_CURRENCY },
+      });
+      if (adv.currency !== EARNINGS_CURRENCY) throw new BillingError('This advertiser account uses another currency.');
+      const changed = await tx.advertiser.updateMany({ where: { id: adv.id, ...(usdCents < 0 ? { creditBalanceCents: { gte: BigInt(-usdCents) } } : {}) }, data: { creditBalanceCents: { increment: BigInt(usdCents) } } });
+      if (!changed.count) throw new BillingError(`Only $${(Number(adv.creditBalanceCents) / 100).toFixed(2)} of ad credit is left to take back.`);
+      if (!user.roles.includes('ADVERTISER')) { await tx.user.update({ where: { id: userId }, data: { roles: { set: [...user.roles, 'ADVERTISER'] } } }); authChanged(userId); }
+      return tx.advertiser.findUniqueOrThrow({ where: { id: adv.id } });
+    });
+  }
+
+  /**
+   * Pays for an ad (its first payment, or Add funds) from the account's ad credit: the credit goes down and a paid
+   * payment is recorded at once, all or nothing. Two payments at the same moment can never spend the same credit.
+   */
+  async payWithCredit(userId: string, campaignId: string, usdCents: number, draft: boolean): Promise<Payment> {
+    const payment = await this.prisma.$transaction(async (tx) => {
+      // The first payment sends a draft to review, only while it is still a draft (a second tap never pays twice);
+      // any later one adds to a paid ad's budget, as a payment from a provider would (see fulfil).
+      const c = draft
+        ? await tx.campaign.updateMany({ where: { id: campaignId, status: 'DRAFT' }, data: { status: 'PENDING_REVIEW' } })
+        : await tx.campaign.count({ where: { id: campaignId, status: { notIn: ['DRAFT', 'REJECTED'] } } });
+      if (!(typeof c === 'number' ? c : c.count)) throw new BillingError(draft ? 'This campaign is already paid.' : 'This ad cannot take more funds.');
+      const taken = await tx.advertiser.updateMany({ where: { userId, currency: EARNINGS_CURRENCY, creditBalanceCents: { gte: BigInt(usdCents) } }, data: { creditBalanceCents: { decrement: BigInt(usdCents) } } });
+      if (!taken.count) throw new BillingError('Not enough ad credit for this amount.');
+      const p = await tx.payment.create({ data: {
+        userId, purpose: 'AD_CAMPAIGN', provider: 'credit', providerRef: `credit-${randomUUID()}`, amountMinor: BigInt(usdCents), currency: EARNINGS_CURRENCY,
+        usdCents, campaignId, status: 'SUCCEEDED', paidAt: new Date(),
+      } });
+      if (!draft) await addAdFunds(tx, campaignId, BigInt(usdCents));
+      return p;
+    });
+    publish(room.user(userId), 'payment', { id: payment.id });
+    return payment;
+  }
+
   private extendCreatorPass(tx: Prisma.TransactionClient, userId: string, months: number) {
     return this.extendPlan(tx, userId, 'creatorPassUntil', months);
   }

@@ -23,6 +23,7 @@
     "build": "npm run build --workspaces --if-present",
     "postinstall": "prisma generate && npm run build -w @getplay/shared",
     "make-admin": "node --import tsx apps/api/src/tools/make-admin.ts",
+    "grant-ad-credit": "node --import tsx apps/api/src/tools/grant-ad-credit.ts",
     "bench:video": "node scripts/benchmark-video.mjs",
     "plan:capacity": "node scripts/capacity.mjs",
     "test:capacity": "node --test scripts/capacity.test.mjs",

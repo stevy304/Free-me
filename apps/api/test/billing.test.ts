@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
-import { adRevenuePolicy } from '@free-me/shared';
+import { adRevenuePolicy } from '@getplay/shared';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
 import { Billing } from '../src/billing/billing';
 import { BillingService } from '../src/billing/billing.controller';
