@@ -59,7 +59,12 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
 
   const loadVideos = useCallback(async () => {
     if (!viewer.channel) return;
-    const [ads, space] = await Promise.all([api<{ videos: HubVideo[] }>('/hub/videos?ads=true'), api<{ videos: HubVideo[] }>('/hub/videos')]);
+    // Ad videos work for every account; the Space's own videos (to promote one) only for creators, so an account
+    // that only advertises still gets Ad Studio, just without that list.
+    const [ads, space] = await Promise.all([
+      api<{ videos: HubVideo[] }>('/hub/videos?ads=true'),
+      api<{ videos: HubVideo[] }>('/hub/videos').catch(() => ({ videos: [] as HubVideo[] })),
+    ]);
     setAdVideos(ads.videos); setSpaceVideos(space.videos.filter(usableVideo));
   }, [viewer.channel]);
   const load = useCallback(async () => {

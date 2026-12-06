@@ -8,7 +8,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { RateLimitService } from '../common/rate-limit.service';
-import { CurrentAuth, RequireAuth } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, hasRole } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { authChanged } from '../auth/session-cache';
 
@@ -55,7 +55,7 @@ export class CreatorsController {
   @ApiOperation({ summary: 'Can I upload yet? My application, and whether approval is needed' })
   async mine(@CurrentAuth() auth: AuthContext) {
     const a = await this.prisma.creatorApplication.findUnique({ where: { userId: auth.user.id } });
-    return { approvalRequired: this.config.creatorApprovalRequired, canUpload: auth.user.roles.includes('CREATOR'), application: view(a) };
+    return { approvalRequired: this.config.creatorApprovalRequired, canUpload: hasRole(auth.user.roles, 'CREATOR'), application: view(a) };
   }
 
   @Post('application')
@@ -63,7 +63,7 @@ export class CreatorsController {
   @ApiOperation({ summary: 'Ask to upload videos; an administrator reviews it' })
   async apply(@CurrentAuth() auth: AuthContext, @Body() body: ApplyDto, @Req() req: AppRequest) {
     await this.limits.consume(`creator:apply:${auth.user.id}`, 5, 86_400, 'You sent several applications today. Try again tomorrow.');
-    if (auth.user.roles.includes('CREATOR')) throw new ConflictException('You can already upload videos.');
+    if (hasRole(auth.user.roles, 'CREATOR')) throw new ConflictException('You can already upload videos.');
     if (body.country && !isCountryCode(body.country)) throw new BadRequestException('Choose a country from the list.');
     const current = await this.prisma.creatorApplication.findUnique({ where: { userId: auth.user.id } });
     if (current?.status === 'PENDING') throw new ConflictException('Your application is waiting for review.');
