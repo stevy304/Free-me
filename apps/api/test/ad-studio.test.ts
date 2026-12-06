@@ -74,6 +74,17 @@ test('before payments are switched on, an administrator approves an ad without p
   expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).expect(200)).body).toMatchObject({ banner: false, slots: [{ at: 0, ad: expect.objectContaining({ campaignId: camp.id, skipAfterSeconds: 10 }) }] });
   expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: plain.id }).expect(201)).body.impressionId).toBeTruthy();
 
+  // Administrators see ads too (to check the ones they approve): their role is not an ad-free plan.
+  expect((await admin.get(`/api/videos/${plain.id}/ads`).expect(200)).body.slots).toHaveLength(1);
+
+  // Aimed at Rwanda: shown in Rwanda and to viewers whose country is unknown, never in another known country.
+  await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { targetCountries: ['RW'] } });
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).expect(200)).body.slots).toHaveLength(1);
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).set('cf-ipcountry', 'RW').expect(200)).body.slots).toHaveLength(1);
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).set('cf-ipcountry', 'KE').expect(200)).body.slots).toEqual([]);
+  expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).set('cf-ipcountry', 'KE').send({ campaignId: camp.id, videoId: plain.id }).expect(201)).body.impressionId).toBeNull();
+  await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { targetCountries: [] } });
+
   // The day it ran is settled with $0: creators are not paid for money that never came in.
   await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { startDate: new Date(Date.now() - 2 * 86_400_000) } });
   await new Billing(ctx.prisma as never, ctx.config).settleAds();
