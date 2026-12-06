@@ -53,7 +53,7 @@ export function Header() {
   return (
     <header className={`top-0 z-40 border-b border-transparent before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-bg/85 before:backdrop-blur-md supports-[backdrop-filter]:before:bg-bg/75 ${path === '/watch' ? 'relative sm:sticky' : 'sticky'}`}>
       {/* Moments on phones: no bar, the video takes the screen; the feed shows "Moments" and a search button instead. */}
-      <div className={`mx-auto flex h-16 max-w-[1600px] items-center gap-3 px-4 sm:px-6 ${path === '/moments' ? 'max-md:hidden' : ''}`}>
+      <div className={`mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-3 sm:h-16 sm:gap-3 sm:px-6 ${path === '/moments' ? 'max-md:hidden' : ''}`}>
         <Logo />
         <nav aria-label={t('nav.main')} className="facet-sm mx-auto hidden gap-0.5 bg-surface p-1 md:flex">
           {TABS.map((tab) => {
@@ -64,9 +64,9 @@ export function Header() {
             );
           })}
         </nav>
-        <div className="ml-auto flex items-center gap-2 md:ml-0">
+        <div className="ml-auto flex items-center gap-1 sm:gap-2 md:ml-0">
           <button type="button" onClick={() => setFind(true)} aria-label={t('header.findShortcut')}
-            className="facet-sm flex h-10 items-center gap-2.5 bg-surface px-3 text-[14px] text-muted hover:bg-surface-hover lg:w-56">
+            className="flex h-10 w-10 items-center justify-center gap-2.5 rounded-full text-ink hover:bg-surface sm:facet-sm sm:w-auto sm:justify-start sm:bg-surface sm:px-3 sm:text-[14px] sm:text-muted sm:hover:bg-surface-hover lg:w-56">
             <Icon.Search size={20} /><span className="hidden lg:inline">{t('header.find')}</span>
             <kbd className="ml-auto hidden rounded-md border border-line bg-elevated px-1.5 font-sans text-[11px] font-semibold lg:inline">/</kbd>
           </button>
@@ -78,7 +78,7 @@ export function Header() {
               {viewer.premium?.active ? (
                 <Link href="/plans" aria-label={t('header.plans')} title={t('header.plans')} className="hidden h-10 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold text-muted hover:bg-surface hover:text-ink sm:flex"><VerifiedBadge size={20} kind="premium" /><span className="hidden lg:inline">{t('header.plans')}</span></Link>
               ) : (
-                <Link href="/premium" className="facet-sm flex h-10 items-center gap-1.5 bg-gradient-to-r from-[#e8b04a] to-[#d9962e] px-3 text-[14px] font-bold text-[#2a1a02] shadow-[0_2px_10px_rgb(227_154_42/0.35)] hover:brightness-105 sm:px-4"><Icon.PremiumStar size={18} filled /><span className="hidden min-[400px]:inline">{t('header.upgrade')}</span></Link>
+                <Link href="/premium" className="facet-sm hidden h-10 items-center gap-1.5 bg-gradient-to-r from-[#e8b04a] to-[#d9962e] px-3 text-[14px] font-bold text-[#2a1a02] shadow-[0_2px_10px_rgb(227_154_42/0.35)] hover:brightness-105 sm:flex sm:px-4"><Icon.PremiumStar size={18} filled /><span>{t('header.upgrade')}</span></Link>
               )}
               <MessagesButton />
               <NotificationBell />

@@ -119,6 +119,8 @@ body { -webkit-font-smoothing: antialiased; }
 /* The glow behind everything, as in Getplay: blue and pink light on the dark base. */
 .dark body { background: radial-gradient(60rem 40rem at 8% -10%, rgb(61 91 255 / 0.28), transparent 60%), radial-gradient(50rem 36rem at 100% 0%, rgb(255 61 129 / 0.2), transparent 60%), #0a0a0f; background-attachment: fixed; }
 html.dark { background: #0a0a0f; }
+/* Nothing may make a phone page wider than the screen (Chrome then zooms the whole page out). */
+html, body { overflow-x: clip; }
 .dark .facet:focus-visible, .dark .facet-sm:focus-visible { box-shadow: 0 0 24px rgb(198 255 61 / 0.35); }
 
 /* The Imigongo zigzag: a clay line under headings and as the played part of progress bars. */
