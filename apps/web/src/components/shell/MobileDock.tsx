@@ -35,7 +35,7 @@ export function MobileDock() {
   const item = (href: string, label: string, I: typeof Icon.Home) => {
     const on = tabActive(href, path);
     return (
-      <Link href={href} aria-current={on ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${on ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>
+      <Link href={href} prefetch aria-current={on ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${on ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>
         <I size={23} filled={on} className={on ? 'text-[#d65f36]' : undefined} />{label}
       </Link>
     );
@@ -51,7 +51,7 @@ export function MobileDock() {
         ? <button type="button" onClick={() => setSheet(true)} aria-label={t('header.create')} aria-haspopup="menu" aria-expanded={sheet} className="diamond mx-1 grid h-[52px] w-[52px] shrink-0 place-items-center bg-[#d65f36] text-[#fffaf3]"><Icon.Plus size={24} strokeWidth={2.4} /></button>
         : <Link href={create} aria-label={t('header.create')} className="diamond mx-1 grid h-[52px] w-[52px] shrink-0 place-items-center bg-[#d65f36] text-[#fffaf3]"><Icon.Plus size={24} strokeWidth={2.4} /></Link>}
       {item('/following', t('nav.following'), Icon.Following)}
-      <Link href="/you" aria-current={meOn ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${meOn ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>
+      <Link href="/you" prefetch aria-current={meOn ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${meOn ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>
         {viewer ? <span className={`rounded-full ${meOn ? 'ring-2 ring-[#d65f36] ring-offset-1 ring-offset-[#14110f]' : ''}`}><Avatar {...me(viewer)} size={23} /></span> : <Icon.PersonCircle size={23} className={meOn ? 'text-[#d65f36]' : undefined} />}{t('nav.me')}
       </Link>
     </nav>

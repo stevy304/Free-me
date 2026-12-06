@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { currentTheme, setTheme } from './theme';
 import { setupPwa } from '@/lib/pwa';
 import type { Viewer } from '@/lib/types';
@@ -23,6 +24,20 @@ export function AppShell({ viewer, locale, lang, children }: { viewer: Viewer | 
     return () => mq.removeEventListener('change', follow);
   }, []);
   useEffect(() => { setupPwa(); }, []);
+  // Like a chat app: pages open at once from memory, and when the app comes back after a minute or more away, what is
+  // on screen stays while fresh data replaces it quietly (no loading screen).
+  const router = useRouter();
+  useEffect(() => {
+    let hiddenAt = 0;
+    const onVisible = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      if (hiddenAt && Date.now() - hiddenAt > 60_000) router.refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    // Opened from the kept copy (public/sw.js): shown at once, then brought up to date the same way.
+    const opened = window.setTimeout(() => { if (navigator.serviceWorker?.controller) router.refresh(); }, 300);
+    return () => { window.clearTimeout(opened); document.removeEventListener('visibilitychange', onVisible); };
+  }, [router]);
   // Impressions and traffic sources for Creator Hub (lib/reach.ts).
   useEffect(() => startReach(), []);
   // An image that cannot load (a removed or moved file) is hidden instead of showing a broken icon: the tinted box
