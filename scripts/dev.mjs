@@ -5,7 +5,11 @@
  *   2. starts PostgreSQL and Redis if they are installed but stopped (installs them with apt on Ubuntu if missing);
  *   3. creates the database user and database from DATABASE_URL, applies migrations, seeds categories;
  *   4. runs the API (http://localhost:4000, rebuilt on change), the media worker and the web app (http://localhost:3000).
- * Ctrl+C stops all three. In GitHub Codespaces the web address is the forwarded https address.
+ * Ctrl+C stops all three.
+ *
+ * `npm run fast` (--fast): the web app as in production, for using Getplay rather than changing it: built once
+ * (again only after the code changed), then every page opens instantly, prefetched and kept like the real site.
+ * `npm run dev` instead rebuilds a page when it is opened, so edits show at once but each first visit waits. In GitHub Codespaces the web address is the forwarded https address.
  */
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -46,6 +50,7 @@ env.API_INTERNAL_URL ||= `http://localhost:${env.PORT || 4000}`;
 // Codespaces: the browser reaches the app at a forwarded https address; cookies, redirects and the
 // request-origin check must use it. Plain http://localhost:3000 still works for requests made inside.
 const localMode = process.argv.includes('--local');
+const fastMode = process.argv.includes('--fast');
 if (localMode) {
   env.APP_URL = 'http://localhost:3000';
   env.API_INTERNAL_URL = `http://127.0.0.1:${env.PORT || 4000}`;
@@ -144,9 +149,9 @@ try { run('node dist/tools/repair-media.js --apply', { cwd: 'apps/api', stdio: [
 /** A package's command, from the workspace's own node_modules first (npm may install it there), then the root. */
 const bin = (name, ws) => [join(root, ws, 'node_modules', '.bin', name), join(root, 'node_modules', '.bin', name)].find(existsSync) ?? fail(`${name} is not installed: run npm install.`);
 const children = [];
-function start(name, cmd, args, cwd) {
+function start(name, cmd, args, cwd, extra = {}) {
   // Own process group, so stopping it also stops what it started (Next.js runs its server as a child).
-  const p = spawn(cmd, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  const p = spawn(cmd, args, { cwd, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
   const tag = `${C[name] ?? ''}[${name}]${C.off} `;
   const pipe = (stream, out) => { let buf = ''; stream.on('data', (d) => { buf += d; const lines = buf.split('\n'); buf = lines.pop(); for (const l of lines) out.write(tag + l + '\n'); }); };
   pipe(p.stdout, process.stdout); pipe(p.stderr, process.stderr);
@@ -168,7 +173,20 @@ process.on('SIGINT', () => stop(0)); process.on('SIGTERM', () => stop(0));
 start('swc', bin('swc', 'apps/api'), [ 'src', '-d', 'dist', '--strip-leading-paths', '--copy-files', '-w', '-q'], 'apps/api');
 start('api', process.execPath, ['--watch', 'dist/main.js'], 'apps/api');
 start('worker', process.execPath, ['--watch', 'dist/worker.js'], 'apps/api');
-start('web', bin('next', 'apps/web'), ['dev', '-p', '3000', ...(localMode ? ['--hostname', '127.0.0.1'] : [])], 'apps/web');
+if (fastMode) {
+  // Built as in production; built again only when the code changed since the last build (git commit or edits).
+  const stamp = 'apps/web/.next/getplay-build';
+  const version = spawnSync('sh', ['-c', 'git rev-parse HEAD && git status --porcelain apps/web packages'], { encoding: 'utf8' }).stdout;
+  if (!existsSync('apps/web/.next/standalone') || !existsSync(stamp) || readFileSync(stamp, 'utf8') !== version) {
+    say('Building the web app as in production (a few minutes the first time; skipped next time if nothing changed)…');
+    run('npm run -s build -w @getplay/web', { env: { ...env, NODE_ENV: 'production' } });
+    writeFileSync(stamp, version);
+  }
+  start('web', process.execPath, ['.next/standalone/apps/web/server.js'], 'apps/web', { NODE_ENV: 'production', PORT: '3000', HOSTNAME: localMode ? '127.0.0.1' : '0.0.0.0' });
+} else {
+  // Turbopack compiles a page in about 2 seconds instead of 7 to 20 (measured).
+  start('web', bin('next', 'apps/web'), ['dev', '--turbopack', '-p', '3000', ...(localMode ? ['--hostname', '127.0.0.1'] : [])], 'apps/web');
+}
 
 const apiHealth = `http://127.0.0.1:${env.PORT || 4000}/api/health`;
 const [apiReady, webReady] = await Promise.all([
@@ -182,4 +200,14 @@ if (!stopping && (!apiReady || !webReady)) {
   say(`Getplay is running: ${C.web}${env.APP_URL}${C.off}  (API ${env.API_INTERNAL_URL}/api, docs ${env.API_INTERNAL_URL}/api/docs)`);
   if (env.MAIL_TRANSPORT === 'console') say('Sign-in codes are printed in the [api] lines below.');
   say('Press Ctrl+C to stop everything.');
+  if (!fastMode) {
+    // The main pages are compiled now, in the background, so the first visit to each does not wait.
+    void (async () => {
+      for (const p of ['/', '/moments', '/following', '/explore', '/you', '/trail', '/watch', '/hub', '/settings']) {
+        if (stopping) return;
+        try { const r = await fetch(`http://127.0.0.1:3000${p}`, { signal: AbortSignal.timeout(120_000) }); await r.body?.cancel(); } catch { /* compiled on first visit instead */ }
+      }
+      say('Main pages are ready. (For an instant app like the real site, run npm run fast instead.)');
+    })();
+  }
 }

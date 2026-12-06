@@ -28,7 +28,12 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
   }, [open]);
 
   const name = viewer.profile?.displayName ?? viewer.user.email;
-  const signOut = async () => { await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); window.location.href = '/'; };
+  const signOut = async () => {
+    await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined);
+    // Pages kept for instant opening (public/sw.js) were this person's own.
+    await caches?.keys().then((keys) => Promise.all(keys.filter((k) => k.endsWith('-pages')).map((k) => caches.delete(k)))).catch(() => undefined);
+    window.location.href = '/';
+  };
   const item = 'flex w-full items-center gap-3.5 rounded-xl px-3 py-2 text-left text-[14px] hover:bg-surface';
   const close = () => setOpen(false);
   const themes: Array<[ThemeChoice, string, string, typeof Icon.Sun]> = [['system', t('theme.device'), t('theme.deviceShort'), Icon.Monitor], ['dark', t('theme.dark'), t('theme.darkShort'), Icon.Moon], ['light', t('theme.light'), t('theme.lightShort'), Icon.Sun]];

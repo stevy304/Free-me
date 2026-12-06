@@ -59,7 +59,7 @@ export function Header() {
           {TABS.map((tab) => {
             const on = tabActive(tab.href, path);
             return (
-              <Link key={tab.href} href={tab.href} aria-current={on ? 'page' : undefined}
+              <Link key={tab.href} href={tab.href} prefetch aria-current={on ? 'page' : undefined}
                 className={`rounded-xl px-4 py-2 text-[14px] font-semibold transition-colors lg:px-5 ${on ? 'bg-elevated text-ink shadow-[0_1px_4px_rgb(40_24_12/0.12)]' : 'text-muted hover:text-ink'}`}>{t(tab.label)}</Link>
             );
           })}

@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:local": "node scripts/dev.mjs --local",
+    "fast": "node scripts/dev.mjs --fast",
     "setup": "bash scripts/dev-setup.sh",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",

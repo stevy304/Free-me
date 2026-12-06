@@ -1,8 +1,14 @@
-/* Getplay service worker: lets the app be installed, shows a friendly page offline, keeps the app's own files
-   (scripts, styles, fonts, icons) for faster starts, and shows push notifications. Videos are never cached here. */
-const VERSION = 'fm-v1';
+/* Getplay service worker: lets the app be installed, opens it instantly (like a chat app: the last copy of a page at
+   once, then the fresh one), shows a friendly page offline, keeps the app's own files (scripts, styles, fonts, icons)
+   and shows push notifications. Videos and the API are never cached here. */
+const VERSION = 'fm-v2';
 const OFFLINE = '/offline';
 const STATIC = `${VERSION}-static`;
+const PAGES = `${VERSION}-pages`;
+/* Pages opened from the cache: the main ones people come back to. Sign-in, admin and moderation are always fresh. */
+const INSTANT = /^\/(|moments|following|explore|trail|you|collections|hub|messages|premium|settings)$/;
+/* A cached page older than this is not shown (it would look out of date): the network answers instead. */
+const MAX_AGE_MS = 7 * 86400 * 1000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(STATIC).then((c) => c.addAll([OFFLINE, '/free-me.svg', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
@@ -12,13 +18,44 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+/** Fetches a page and keeps a copy (with when it was fetched) for next time. */
+async function fetchAndKeep(req) {
+  const res = await fetch(req);
+  if (res.ok && res.type === 'basic' && (res.headers.get('content-type') || '').includes('text/html')) {
+    const headers = new Headers(res.headers);
+    headers.set('x-fm-cached-at', String(Date.now()));
+    const copy = new Response(await res.clone().blob(), { status: res.status, statusText: res.statusText, headers });
+    const c = await caches.open(PAGES);
+    await c.put(req.url, copy);
+  }
+  return res;
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // Signing out or in: the kept pages were someone's own; they are dropped.
+  if (req.method === 'POST' && url.origin === self.location.origin && /^\/api\/auth\/(logout|email\/verify)/.test(url.pathname)) {
+    event.waitUntil(caches.delete(PAGES));
+    return;
+  }
+  if (req.method !== 'GET') return;
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return; // API, media and other sites: straight to the network
-  // Pages: always fresh from the network; the offline page when there is none.
   if (req.mode === 'navigate') {
+    // The main pages: the kept copy at once, refreshed in the background (the app then updates what is on screen).
+    if (INSTANT.test(url.pathname) && !url.search) {
+      event.respondWith(caches.open(PAGES).then(async (c) => {
+        const hit = await c.match(req.url);
+        const fresh = fetchAndKeep(req);
+        if (hit && Date.now() - Number(hit.headers.get('x-fm-cached-at') || 0) < MAX_AGE_MS) {
+          event.waitUntil(fresh.catch(() => undefined));
+          return hit;
+        }
+        return fresh.catch(async () => (await c.match(req.url)) || caches.match(OFFLINE));
+      }));
+      return;
+    }
+    // Other pages: fresh from the network; the offline page when there is none.
     event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
     return;
   }
