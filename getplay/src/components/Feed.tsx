@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api, type MomentAd } from '../api';
+import { AdCard } from './AdCard';
 import type { MotionValue } from 'framer-motion';
 import { RotateCw } from 'lucide-react';
 import type { Clip } from '../data';
@@ -6,18 +8,47 @@ import type { Live } from '../hooks';
 import { GlassCard } from './GlassCard';
 import { VideoCard } from './VideoCard';
 
+/** One ad after this many videos (as on the web app's Moments). */
+const AD_EVERY = 6;
+type Row = { kind: 'clip'; clip: Clip; i: number } | { kind: 'ad'; ad: MomentAd; after: string; slot: number };
+
 /**
- * A full-height, snap-scrolling column: one video per screen. Arrow keys move between videos; the next page loads
+ * A full-height, snap-scrolling column: one video per screen, with a paid ad after every AD_EVERY videos when `ads`
+ * is on (asked for just before it is reached; none for Plus members or when no campaign can show). Arrow keys move between videos; the next page loads
  * while three videos are still left, so scrolling never waits.
  */
 export function Feed({ clips, initial = 0, active, onActive, live, muted, onMutedChange, progress, loading, error, done, onMore, onRetry,
-  onLike, onDoubleTapLike, onSave, onFollow, onComment, onShare }: {
-  clips: Clip[]; initial?: number; active: number; onActive: (i: number) => void; live: (c: Clip) => Live;
+  onLike, onDoubleTapLike, onSave, onFollow, onComment, onShare, ads: showAds = false }: {
+  ads?: boolean; clips: Clip[]; initial?: number; active: number; onActive: (i: number) => void; live: (c: Clip) => Live;
   muted: boolean; onMutedChange: (m: boolean) => void; progress: MotionValue<number>;
   loading: boolean; error: string | null; done: boolean; onMore: () => void; onRetry: () => void;
   onLike: (c: Clip) => void; onDoubleTapLike: (c: Clip, at: number) => void; onSave: (c: Clip) => void; onFollow: (c: Clip) => void; onComment: (c: Clip) => void; onShare: (c: Clip) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  // The screen on view (a video or an ad); `active` stays the last video, for the rest of the app.
+  const [pos, setPos] = useState(initial);
+  const [ads, setAds] = useState<Record<number, MomentAd | null>>({});
+  const rows = useMemo(() => {
+    const out: Row[] = [];
+    clips.forEach((clip, i) => {
+      out.push({ kind: 'clip', clip, i });
+      const slot = (i + 1) / AD_EVERY;
+      if (Number.isInteger(slot) && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: clip.id, slot });
+    });
+    return out;
+  }, [clips, ads]);
+  const onActiveRef = useRef(onActive); onActiveRef.current = onActive;
+  const rowsRef = useRef(rows); rowsRef.current = rows;
+
+  // The next ad is asked for three videos before its place.
+  useEffect(() => {
+    if (!showAds) return;
+    const seen = active + 1;
+    const slot = Math.floor(seen / AD_EVERY) + 1;
+    if (seen < slot * AD_EVERY - 3 || slot in ads || clips.length < slot * AD_EVERY) return;
+    setAds((a) => ({ ...a, [slot]: null }));
+    api.momentAd().then((r) => { if (r.ad?.playbackUrl) setAds((a) => ({ ...a, [slot]: r.ad })); }).catch(() => undefined);
+  }, [showAds, active, ads, clips.length]);
 
   // Opens on a chosen video (from Explore) without animating there.
   useEffect(() => { const root = box.current!; root.scrollTo({ top: initial * root.clientHeight, behavior: 'instant' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -25,11 +56,17 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
   useEffect(() => {
     const root = box.current!;
     const seen = new IntersectionObserver((entries) => {
-      for (const e of entries) if (e.isIntersecting) onActive(Number((e.target as HTMLElement).dataset.index));
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const p = Number((e.target as HTMLElement).dataset.index);
+        setPos(p);
+        const row = rowsRef.current[p];
+        if (row?.kind === 'clip') onActiveRef.current(row.i);
+      }
     }, { root, threshold: 0.6 });
     root.querySelectorAll('[data-index]').forEach((el) => seen.observe(el));
     return () => seen.disconnect();
-  }, [onActive, clips.length]);
+  }, [rows.length]);
 
   useEffect(() => { if (active >= clips.length - 3) onMore(); }, [active, clips.length, onMore]);
 
@@ -47,12 +84,12 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
 
   return (
     <div ref={box} className="scrollbar-none h-full snap-y snap-mandatory overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Video feed" aria-busy={loading}>
-      {clips.map((clip, i) => (
-        <VideoCard key={clip.id} clip={clip} index={i} active={i === active} near={Math.abs(i - active) === 1} live={live(clip)}
+      {rows.map((row, p) => row.kind === 'ad'
+        ? <AdCard key={`ad-${row.slot}`} ad={row.ad} after={row.after} index={p} active={p === pos} muted={muted} onMutedChange={onMutedChange} progress={progress} />
+        : <VideoCard key={row.clip.id} clip={row.clip} index={p} active={p === pos} near={Math.abs(p - pos) === 1} live={live(row.clip)}
           muted={muted} onMutedChange={onMutedChange} progress={progress}
-          onLike={() => onLike(clip)} onDoubleTapLike={(at) => onDoubleTapLike(clip, at)} onSave={() => onSave(clip)} onFollow={() => onFollow(clip)}
-          onComment={() => onComment(clip)} onShare={() => onShare(clip)} />
-      ))}
+          onLike={() => onLike(row.clip)} onDoubleTapLike={(at) => onDoubleTapLike(row.clip, at)} onSave={() => onSave(row.clip)} onFollow={() => onFollow(row.clip)}
+          onComment={() => onComment(row.clip)} onShare={() => onShare(row.clip)} />)}
       {(loading || error || (done && clips.length > 0)) && (
         <section className="grid h-full snap-start place-items-center p-6 pb-32 lg:pb-6">
           {error ? (
