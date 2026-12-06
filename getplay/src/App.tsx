@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { From } from './playback-counts';
 import { AnimatePresence, MotionConfig, motion, useMotionValue } from 'framer-motion';
 import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import type { VideoCard } from './api';
@@ -32,7 +33,7 @@ export function App() {
   // Moments opened from Home or Explore play as their own list, with a way back.
   const [picked, setPicked] = useState<{ clips: Clip[]; index: number; from: Screen } | null>(null);
   // A longer video being watched, and what plays after it.
-  const [watching, setWatching] = useState<{ video: VideoCard; upNext: VideoCard[] } | null>(null);
+  const [watching, setWatching] = useState<{ video: VideoCard; upNext: VideoCard[]; from: From } | null>(null);
   const [creating, setCreating] = useState(false);
   const clips = picked?.clips ?? feed.clips;
   const [active, setActive] = useState(0);
@@ -78,7 +79,7 @@ export function App() {
     if (p === 'moments' || p === 'following') { go('moments'); setPicked(null); const t = p === 'moments' ? 'foryou' : 'following'; if (t !== tab) { setTab(t); setActive(0); } }
     else go(p);
   };
-  const watch = (video: VideoCard, upNext: VideoCard[]) => { setWatching({ video, upNext }); live.load(toClip(video)); setScreen('watch'); };
+  const watch = (video: VideoCard, upNext: VideoCard[], from: From = { source: 'home', position: upNext.findIndex((x) => x.id === video.id) + 1 || undefined }) => { setWatching({ video, upNext, from }); live.load(toClip(video)); setScreen('watch'); };
   const changeTab = (t: FeedTab) => { setPicked(null); setTab(t); setActive(0); };
   const openSearch = () => { go('explore'); window.setTimeout(() => search.current?.focus(), 60); };
   const openPicked = (from: Screen) => (list: Clip[], index: number) => { setPicked({ clips: list, index, from }); setActive(index); setScreen('moments'); };
@@ -91,6 +92,8 @@ export function App() {
     if (then) await live.resume(then);
   };
 
+  // Where the Moments on screen come from: a link someone shared, a list picked in Home or Explore, or a feed.
+  const feedSource: From['source'] = picked ? (picked.from === 'explore' ? 'explore' : 'home') : linked && active === 0 ? (document.referrer ? 'external' : 'direct') : tab === 'following' ? 'subscriptions' : 'moments';
   const playing = screen === 'moments' && !!clip;
   const realProgress = clip?.playbackUrl ? progress : null;
   const lime = 'mt-5 min-h-12 w-full rounded-full bg-lime font-semibold text-base shadow-[0_0_24px_rgba(198,255,61,0.35)]';
@@ -107,7 +110,7 @@ export function App() {
         : <Soon title="No Moments yet" text="Be the first: tap the diamond and post a short vertical video." />;
     }
     return (
-      <Feed key={picked ? `picked-${picked.clips[0]?.id}` : tab} ads={!feed.demo} clips={clips} initial={picked?.index ?? 0} active={active} onActive={setActive} live={live.get}
+      <Feed key={picked ? `picked-${picked.clips[0]?.id}` : tab} source={feedSource} ads={!feed.demo} clips={clips} initial={picked?.index ?? 0} active={active} onActive={setActive} live={live.get}
         muted={muted} onMutedChange={setMuted} progress={progress}
         loading={picked ? false : feed.loading} error={picked ? null : feed.error} done={picked ? true : feed.done} onMore={picked ? noop : feed.more} onRetry={feed.retry}
         onLike={(c) => void live.like(c)} onDoubleTapLike={(c, at) => { if (live.get(c).reaction !== 'like') void live.like(c, at); }}
@@ -124,8 +127,8 @@ export function App() {
         <main className={`relative h-dvh w-full overflow-clip lg:h-[calc(100dvh-2rem)] ${screen === 'moments' ? 'lg:w-[calc((100dvh-2rem)*9/16)]' : 'lg:w-[min(880px,calc(100vw-300px))]'} lg:rounded-[32px] lg:border lg:border-white/20 lg:shadow-[0_24px_80px_rgba(0,0,0,0.5)]`}>
           {screen === 'home' && <Home demo={session.status === 'offline'} onWatch={watch} onMoment={openPicked('home')} onSearch={openSearch} />}
           {screen === 'watch' && watching && (
-            <Watch video={watching.video} upNext={watching.upNext} live={live.get(toClip(watching.video))} signedIn={signedIn}
-              onBack={() => go('home')} onOpen={(v) => watch(v, [watching.video, ...watching.upNext].filter((x) => x.id !== v.id))}
+            <Watch video={watching.video} upNext={watching.upNext} live={live.get(toClip(watching.video))} signedIn={signedIn} from={watching.from}
+              onBack={() => go('home')} onOpen={(v) => watch(v, [watching.video, ...watching.upNext].filter((x) => x.id !== v.id), { source: 'related', position: watching.upNext.findIndex((x) => x.id === v.id) + 1 || undefined })}
               onLike={(c) => void live.like(c)} onSave={(c) => void live.save(c)} onFollow={(c) => void live.follow(c, [])} onShare={(c) => void share(c)}
               onNeedSignIn={(why) => needSignIn(why)} onCommented={(c, d) => live.commented(c, d)} />
           )}

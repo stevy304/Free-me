@@ -65,3 +65,44 @@ test('signed in on a small phone: every main page fits the screen and the header
     expect(scroll, `${path}: page is wider than the phone`).toBeLessThanOrEqual(inner);
   }
 });
+
+/**
+ * Dark theme (the system setting): menus are frosted glass you can read. Their background must be mostly opaque, as
+ * the see-through panels were before (the page showed through behind the text), and blurred.
+ */
+test('dark theme: the notifications panel and account menu are readable glass', async ({ browser }) => {
+  test.skip(!LOG, 'Set E2E_API_LOG.');
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' })).newPage();
+  const email = `dark.${run}@example.com`;
+  await page.goto('/login?returnTo=%2F');
+  await page.getByLabel('Email address').fill(email);
+  const code = expectCode(email);
+  await page.getByRole('button', { name: 'Email me a sign-in code' }).click();
+  await page.getByLabel('Sign-in code').fill(await code());
+  await page.waitForURL((u) => u.pathname === '/');
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+
+  const glass = (el: Element) => {
+    const s = getComputedStyle(el);
+    const v = s.backgroundColor.match(/[\d.]+/g) ?? [];
+    return { alpha: v.length === 4 ? Number(v[3]) : 1, blur: s.backdropFilter.includes('blur') };
+  };
+  const header = page.locator('header').first();
+  await header.getByRole('button', { name: /Notifications/ }).click();
+  const panel = page.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel).toBeVisible();
+  const n = await panel.evaluate(glass);
+  await page.screenshot({ path: test.info().outputPath('dark-notifications.png') });
+  expect(n.alpha, 'notifications panel background is too see-through').toBeGreaterThanOrEqual(0.6);
+  expect(n.blur).toBe(true);
+  await header.getByRole('button', { name: /Notifications/ }).click();
+  await expect(panel).toBeHidden();
+
+  await header.getByRole('button', { name: 'Account menu' }).click();
+  const menu = page.getByRole('menu').first();
+  await expect(menu).toBeVisible();
+  const m = await menu.evaluate(glass);
+  await page.screenshot({ path: test.info().outputPath('dark-account-menu.png') });
+  expect(m.alpha, 'account menu background is too see-through').toBeGreaterThanOrEqual(0.6);
+  expect(m.blur).toBe(true);
+});

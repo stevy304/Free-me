@@ -17,7 +17,7 @@ export function fingerprint(path: string): Promise<{ sha256: string; md5: string
   });
 }
 
-/** Up to 8 frames across the video, 640 px wide, for an outside matching service (perceptual hashes need pictures). */
+/** Up to 8 frames across the video and one from its last second, 640 px wide, for an outside matching service (perceptual hashes need pictures). */
 export async function frames(ffmpeg: string, source: string, info: ProbeResult, dir: string): Promise<string[]> {
   await mkdir(dir, { recursive: true });
   const n = Math.max(1, Math.min(8, Math.floor(info.durationSeconds / 2)));
@@ -28,6 +28,14 @@ export async function frames(ffmpeg: string, source: string, info: ProbeResult, 
       await run(ffmpeg, ['-hide_banner', '-y', '-ss', ((info.durationSeconds * (i + 0.5)) / n).toFixed(2), '-i', source, '-frames:v', '1', '-vf', 'scale=640:-2,format=yuvj420p', '-q:v', '4', file]);
       out.push((await readFile(file)).toString('base64'));
     } catch { /* a frame that cannot be read is skipped */ }
+  }
+  // The last second too: apps add their logo and the account's name as an end card there, after the last even frame.
+  if (info.durationSeconds >= 3) {
+    const file = join(dir, 'end.jpg');
+    try {
+      await run(ffmpeg, ['-hide_banner', '-y', '-ss', Math.max(0, info.durationSeconds - 1).toFixed(2), '-i', source, '-frames:v', '1', '-vf', 'scale=640:-2,format=yuvj420p', '-q:v', '4', file]);
+      out.push((await readFile(file)).toString('base64'));
+    } catch { /* none */ }
   }
   return out;
 }

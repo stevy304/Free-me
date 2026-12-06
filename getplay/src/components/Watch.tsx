@@ -6,7 +6,7 @@ import { toClip, type Clip } from '../data';
 import type { Live } from '../hooks';
 import { count } from '../lib';
 import { hlsSettings } from '../network';
-import { PlaybackCounts } from '../playback-counts';
+import { PlaybackCounts, type From } from '../playback-counts';
 import { Avatar, Verified } from './ActionRail';
 import { CommentsPanel } from './CommentsPanel';
 import { GlassCard } from './GlassCard';
@@ -19,7 +19,9 @@ const nativeHls = () => !!document.createElement('video').canPlayType('applicati
  * Watching a longer video, like a video site: the 16:9 player at the top (the browser's own controls, full screen
  * included), then the title, the creator with Tune in, Like, Save and Share, the description, comments and Up next.
  */
-export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, onSave, onFollow, onShare, onNeedSignIn, onCommented }: {
+export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, onSave, onFollow, onShare, onNeedSignIn, onCommented, from }: {
+  /** Where the viewer found this video (sent with the view). */
+  from?: From;
   video: VideoCard; upNext: VideoCard[]; live: Live; signedIn: boolean;
   onBack: () => void; onOpen: (v: VideoCard) => void; onLike: (c: Clip) => void; onSave: (c: Clip) => void; onFollow: (c: Clip) => void; onShare: (c: Clip) => void;
   onNeedSignIn: (why: string) => void; onCommented: (c: Clip, delta: number) => void;
@@ -46,7 +48,7 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
     const v = el.current; if (!v || !video.playbackUrl) return;
     top.current?.scrollTo({ top: 0 });
     setMore(false);
-    const counts = new PlaybackCounts(video.id);
+    const counts = new PlaybackCounts(video.id, from);
     const sample = () => counts.sample(v.currentTime, v.duration || video.durationSeconds || 0, !v.paused && !v.seeking && document.visibilityState === 'visible', v.playbackRate);
     const leave = () => { void counts.flush(); };
     v.addEventListener('timeupdate', sample); v.addEventListener('pause', leave);

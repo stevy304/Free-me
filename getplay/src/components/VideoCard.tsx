@@ -5,6 +5,7 @@ import type { Clip } from '../data';
 import type { Live } from '../hooks';
 import { ActionRail, Verified } from './ActionRail';
 import { VideoPlayer } from './VideoPlayer';
+import type { From } from '../playback-counts';
 
 const soundLine = (c: Clip) => {
   const s = c.moment?.sound;
@@ -13,7 +14,8 @@ const soundLine = (c: Clip) => {
 };
 
 /** One video, one screen: the picture, the caption bottom-left, and the action rail on the right. */
-export function VideoCard({ clip, index, active, near, live, muted, onMutedChange, progress, onLike, onDoubleTapLike, onComment, onSave, onShare, onFollow }: {
+export function VideoCard({ clip, index, active, near, live, muted, onMutedChange, progress, onLike, onDoubleTapLike, onComment, onSave, onShare, onFollow, from }: {
+  from?: From;
   clip: Clip; index: number; active: boolean; near: boolean; live: Live; muted: boolean; onMutedChange: (m: boolean) => void; progress: MotionValue<number>;
   onLike: () => void; onDoubleTapLike: (at: number) => void; onComment: () => void; onSave: () => void; onShare: () => void; onFollow: () => void;
 }) {
@@ -27,7 +29,7 @@ export function VideoCard({ clip, index, active, near, live, muted, onMutedChang
   return (
     <section data-index={index} aria-label={`Video by ${clip.channel.name}: ${clip.title}`} aria-current={active || undefined}
       className="relative h-full w-full shrink-0 snap-start snap-always overflow-hidden">
-      <VideoPlayer clip={clip} active={active} near={near} muted={muted} onMutedChange={onMutedChange} progress={progress} onLike={onDoubleTapLike} />
+      <VideoPlayer clip={clip} active={active} near={near} muted={muted} onMutedChange={onMutedChange} progress={progress} onLike={onDoubleTapLike} from={from} />
       {/* Darkens the bottom so the caption stays readable on any picture. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/80 via-black/35 to-transparent" />
       <ActionRail clip={clip} live={live} onLike={onLike} onComment={onComment} onSave={onSave} onShare={onShare} onFollow={onFollow} />

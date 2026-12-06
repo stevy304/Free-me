@@ -19,6 +19,7 @@ export function AdminSecrets() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string[] | null>(null);
+  const [test, setTest] = useState<Array<{ model: string; ok: boolean; ms: number; decision?: string; error?: string }> | 'busy' | null>(null);
 
   useEffect(() => { api<{ secrets: SecretRow[] }>('/admin/secrets').then((r) => setRows(r.secrets)).catch((e) => setError((e as Error).message)); }, []);
 
@@ -42,6 +43,12 @@ export function AdminSecrets() {
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   };
 
+  const testAi = async () => {
+    setTest('busy'); setError(null);
+    try { setTest((await api<{ models: Exclude<typeof test, 'busy' | null> }>('/admin/secrets/test-ai', { method: 'POST' })).models); }
+    catch (err) { setTest(null); setError((err as Error).message); }
+  };
+
   if (!rows) return error ? <p role="alert" className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-danger">{error}</p> : <Icon.Spinner className="mx-auto mt-10 animate-spin text-muted" />;
   return (
     <div className="mt-5 max-w-3xl space-y-4">
@@ -58,7 +65,19 @@ export function AdminSecrets() {
               <p className="text-[13px] text-muted">{r.purpose}</p>
               <p className="mt-1 text-[13px]">{r.source === 'app' ? `Set here${r.updatedAt ? ` ${timeAgo(r.updatedAt)}` : ''}` : r.source === 'environment' ? 'Set in the server environment' : 'Not set'}</p>
             </div>
+            {r.name === 'ANTHROPIC_API_KEY' && r.set && (
+              <button type="button" disabled={test === 'busy'} onClick={testAi} className="h-9 rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft disabled:opacity-60">{test === 'busy' ? 'Testing…' : 'Test'}</button>
+            )}
             {r.source === 'app' && <button type="button" disabled={busy} onClick={() => remove(r)} className="h-9 rounded-xl px-3 text-[13px] font-semibold text-danger hover:bg-danger/10">Remove</button>}
+            {r.name === 'ANTHROPIC_API_KEY' && Array.isArray(test) && (
+              <ul role="status" aria-label="AI moderator test" className="w-full space-y-1 pl-9 text-[13px]">
+                {test.map((m) => (
+                  <li key={m.model} className={m.ok ? 'text-brand' : 'text-danger'}>
+                    <span className="font-mono">{m.model}</span>: {m.ok ? `works (answered in ${(m.ms / 1000).toFixed(1)} s)` : m.error}
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { From } from '../playback-counts';
 import { api, type MomentAd } from '../api';
 import { AdCard } from './AdCard';
 import type { MotionValue } from 'framer-motion';
@@ -24,7 +25,9 @@ type Row = { kind: 'clip'; clip: Clip; i: number } | { kind: 'ad'; ad: MomentAd;
  * while three videos are still left, so scrolling never waits.
  */
 export function Feed({ clips, initial = 0, active, onActive, live, muted, onMutedChange, progress, loading, error, done, onMore, onRetry,
-  onLike, onDoubleTapLike, onSave, onFollow, onComment, onShare, ads: showAds = false }: {
+  onLike, onDoubleTapLike, onSave, onFollow, onComment, onShare, ads: showAds = false, source }: {
+  /** Where these videos are shown (sent with each view, with the video's place in the list). */
+  source?: From['source'];
   ads?: boolean; clips: Clip[]; initial?: number; active: number; onActive: (i: number) => void; live: (c: Clip) => Live;
   muted: boolean; onMutedChange: (m: boolean) => void; progress: MotionValue<number>;
   loading: boolean; error: string | null; done: boolean; onMore: () => void; onRetry: () => void;
@@ -102,6 +105,7 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
         ? <AdCard key={`ad-${row.slot}`} ad={row.ad} after={row.after} index={p} active={p === pos} muted={muted} onMutedChange={onMutedChange} progress={progress}
           onLock={(l) => { if (p === pos || !l) setLocked(l); }} onSkip={() => next(p)} />
         : <VideoCard key={row.clip.id} clip={row.clip} index={p} active={p === pos} near={Math.abs(p - pos) === 1} live={live(row.clip)}
+          from={source ? { source, position: clips.indexOf(row.clip) + 1 } : undefined}
           muted={muted} onMutedChange={onMutedChange} progress={progress}
           onLike={() => onLike(row.clip)} onDoubleTapLike={(at) => onDoubleTapLike(row.clip, at)} onSave={() => onSave(row.clip)} onFollow={() => onFollow(row.clip)}
           onComment={() => onComment(row.clip)} onShare={() => onShare(row.clip)} />)}

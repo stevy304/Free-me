@@ -432,6 +432,8 @@ export const en = {
   'upload.selectSound': 'Select sound file',
   'upload.dropMoment': 'Drag and drop a vertical video, up to 3 minutes',
   'upload.dropVideo': 'Drag and drop a video file to upload',
+  'upload.pickMoment': 'Choose a vertical video, up to 3 minutes',
+  'upload.pickVideo': 'Choose a video to upload',
   'upload.momentHint': 'Vertical videos of 3 minutes or less appear in Moments.',
   'upload.privateHint': 'Your video stays private until you publish it.',
   'upload.selectFile': 'Select file',

@@ -27,6 +27,8 @@ describe('AI moderator', () => {
   // How each model answers; by default everything is fine.
   let answer: (model: string, text: string) => Answer = () => ({ decision: 'publish' });
   let wordsToo = false; // the answer applies to words too (comments, titles, transcripts), not only videos
+  // When set, Anthropic answers every request with this error (a refused key, no credit…).
+  let failure: { status: number; type: string; message: string } | null = null;
   let ctx: Awaited<ReturnType<typeof makeApp>>;
   let clip: string;
 
@@ -38,6 +40,11 @@ describe('AI moderator', () => {
       req.on('data', (c) => { body += c; });
       req.on('end', () => {
         const j = JSON.parse(body);
+        if (failure) {
+          calls.push({ model: j.model, effort: '', images: 0, text: '', cached: false, system: '', key: undefined });
+          res.writeHead(failure.status, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ type: 'error', error: { type: failure.type, message: failure.message } }));
+        }
         const content = j.messages[0].content as Array<{ type: string; text?: string }>;
         const text = content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
         calls.push({ model: j.model, effort: j.output_config?.effort, images: content.filter((b) => b.type === 'image').length, text, cached: !!j.system?.[0]?.cache_control, system: String(j.system?.[0]?.text ?? ''), key: (req.headers['x-api-key'] ?? req.headers.authorization) as string | undefined });
@@ -54,7 +61,7 @@ describe('AI moderator', () => {
   }, 60_000);
   beforeEach(async () => {
     await resetDb(ctx.prisma); forgetSecrets(); ctx.mail.outbox.length = 0; await ctx.clearLimits();
-    calls = []; wordsToo = false; answer = () => ({ decision: 'publish' });
+    calls = []; wordsToo = false; failure = null; answer = () => ({ decision: 'publish' });
   });
   afterAll(async () => { await ctx.app.close(); claude.close(); });
 
@@ -120,6 +127,8 @@ describe('AI moderator', () => {
     const video = calls.filter((c) => c.images > 0);
     expect(video).toHaveLength(1);
     expect(video[0]).toMatchObject({ model: 'claude-haiku-5-5', effort: 'low', cached: true, key: `Bearer ${KEY}` });
+    // Frames across the 4-second clip, and one from its last second (where apps put their end card).
+    expect(video[0].images).toBe(3);
     expect(video[0].text).toContain('Lake Kivu at dawn');
     expect(calls.find((c) => c.images === 0)!.text).toContain('New words a creator wants'); // the title, when it was set
     expect(await ctx.prisma.video.findUniqueOrThrow({ where: { id } })).toMatchObject({ safetyDecision: 'publish', safetyModel: 'claude-haiku-5-5', safetyLimitedAt: null });
@@ -283,4 +292,35 @@ describe('AI moderator', () => {
     await request(ctx.http).get(`/api/videos/${id}`).expect(404);
   });
 
+  test('Administration → Secrets → Test: says whether the key works with both models, and why not', async () => {
+    const a = await admin();
+    await (await signIn(ctx.http, ctx.mail, 'someone@example.com')).agent.post('/api/admin/secrets/test-ai').set('Origin', WEB).expect(403);
+    const ok = (await a.post('/api/admin/secrets/test-ai').set('Origin', WEB).expect(200)).body.models;
+    expect(ok).toEqual([expect.objectContaining({ model: 'claude-haiku-5-5', ok: true, decision: 'publish' }), expect.objectContaining({ model: 'claude-opus-5-5', ok: true })]);
+
+    failure = { status: 401, type: 'authentication_error', message: 'invalid x-api-key' };
+    const bad = (await a.post('/api/admin/secrets/test-ai').set('Origin', WEB).expect(200)).body.models;
+    expect(bad.map((m: any) => m.ok)).toEqual([false, false]);
+    expect(bad[0].error).toMatch(/refused the key/);
+    expect(JSON.stringify(bad)).not.toContain(KEY);
+
+    failure = { status: 400, type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' };
+    expect((await a.post('/api/admin/secrets/test-ai').set('Origin', WEB).expect(200)).body.models[0].error).toMatch(/no credit left/);
+
+    await a.put('/api/admin/secrets').set('Origin', WEB).send({ values: { ANTHROPIC_API_KEY: '' } }).expect(200);
+    expect((await a.post('/api/admin/secrets/test-ai').set('Origin', WEB).expect(400)).body.message).toMatch(/No Anthropic key/);
+  });
+
+  test('a key is set but Claude cannot be reached (refused key, no credit): nothing is published unseen, it waits for a moderator', async () => {
+    await admin();
+    failure = { status: 400, type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' };
+    // (Tests run with the "new Space" rule off, so that rule is not what holds it.)
+    const { agent, id } = await upload('nocredit', 'Lake Kivu at dawn');
+    const v = await settle(agent, id);
+    expect(v.status).toBe('FLAGGED');
+    expect(await listed()).not.toContain(id);
+    const report = await ctx.prisma.report.findFirstOrThrow({ where: { videoId: id } });
+    expect(report).toMatchObject({ reason: 'AUTOMATED_MATCH', status: 'PENDING' });
+    expect(report.details).toMatch(/AI check could not run.*no credit left/);
+  });
 });

@@ -61,6 +61,18 @@ Decide:
 Choose the category of the most serious problem ("none" when publishing). Give your confidence honestly; say you are unsure rather than guess. The reason is shown to the creator: be specific, respectful and short. For a copied video, name the app, platform or channel whose logo you saw and tell them to upload their own original video without it.`;
 
 const log = new Logger('AiModerator');
+
+/** Why a request to Claude failed, in words an administrator can act on (never the key). */
+export function explain(e: unknown): string {
+  if (e instanceof Anthropic.AuthenticationError) return 'Anthropic refused the key: check it was copied whole, and that it was not deleted in the Claude Console.';
+  if (e instanceof Anthropic.PermissionDeniedError) return "This key may not use this model: check model access for the key's workspace in the Claude Console.";
+  if (e instanceof Anthropic.NotFoundError) return 'This model is not available to this account.';
+  if (e instanceof Anthropic.RateLimitError) return 'Rate limited by Anthropic: too many requests right now, or the spending limit was reached.';
+  if (e instanceof Anthropic.BadRequestError) return /credit/i.test(e.message) ? 'The Anthropic account has no credit left: add credit in the Claude Console (Billing).' : `Anthropic rejected the request: ${e.message.slice(0, 200)}`;
+  if (e instanceof Anthropic.APIConnectionError) return 'Could not reach Anthropic from the server (network, firewall or DNS).';
+  if (e instanceof Anthropic.APIError) return `Anthropic error ${e.status ?? ''}: ${e.message.slice(0, 200)}`.trim();
+  return (e as Error).message.slice(0, 200);
+}
 let client: { key: string; url: string | null; anthropic: Anthropic } | null = null;
 
 /** The moderator when an Anthropic key is set (Administration → Secrets or ANTHROPIC_API_KEY), else null. */
@@ -95,6 +107,21 @@ export class AiModerator {
     const second = await this.ask(SECOND, 'high', r, signal);
     if (second.refused) return { ...second, decision: 'reject', category: second.category === 'none' ? 'violence/graphic' : second.category, confidence: 1, reason: 'The automatic review declined to look at this content, which happens with extreme material. You can appeal if you think this is a mistake.' };
     return second;
+  }
+
+  /**
+   * Administration → Secrets → Test: one tiny, harmless request to each model, so an administrator sees at once
+   * whether the key works (and has credit, and reaches both models) instead of finding out from held videos.
+   */
+  async test(): Promise<Array<{ model: string; ok: boolean; ms: number; decision?: string; error?: string }>> {
+    const r: Review = { kind: 'comment', text: 'Murakoze cyane! Great video about cooking isombe.' };
+    return Promise.all([FIRST, SECOND].map(async (model) => {
+      const start = Date.now();
+      try {
+        const v = await this.ask(model, 'low', r);
+        return { model, ok: true, ms: Date.now() - start, decision: v.refused ? 'declined' : v.decision };
+      } catch (e) { return { model, ok: false, ms: Date.now() - start, error: explain(e) }; }
+    }));
   }
 
   private async ask(model: string, effort: 'low' | 'high', r: Review, signal?: AbortSignal): Promise<AiVerdict> {
