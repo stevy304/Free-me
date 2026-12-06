@@ -40,7 +40,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const { locale } = useShell();
   const params = useSearchParams();
   const [plans, setPlans] = useState<Plans | null>(null);
-  const [list, setList] = useState<{ business: { name: string; country: string } | null; campaigns: Campaign[] } | null>(null);
+  const [list, setList] = useState<{ business: { name: string; country: string; creditCents?: number } | null; campaigns: Campaign[] } | null>(null);
   const [adVideos, setAdVideos] = useState<HubVideo[]>([]);
   const [spaceVideos, setSpaceVideos] = useState<HubVideo[]>([]);
   const [uploads, setUploads] = useState<Array<{ key: number; upload: VideoUpload; snap: UploadSnapshot }>>([]);
@@ -140,6 +140,20 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const spent = paidAds.reduce((n, c) => n + (c.spentCents ?? 0), 0);
   const left = Math.max(0, added - spent);
   const remainingImpressions = paidAds.reduce((n, c) => n + (c.cpmCents ? Math.floor(Math.max(0, c.totalCents - (c.spentCents ?? 0)) * 1000 / c.cpmCents) : 0), 0);
+  const credit = list.business?.creditCents ?? 0;
+  /** Pays from the account's ad credit (given by Getplay): paid at once, no card or phone needed. */
+  const payWithCredit = async (cents: number, path: string, body: Record<string, unknown>, done: (p: Payment) => void) => {
+    setBusy(true); setError(null);
+    try { done((await api<{ payment: Payment }>(path, { body: { ...body, method: 'credit' } })).payment); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const creditButton = (cents: number, path: string, body: Record<string, unknown>, done: (p: Payment) => void) => credit >= cents && (
+    <div className="mb-4 rounded-2xl border border-brand bg-brand-soft p-4">
+      <p className="text-[14px]"><b>{usd(credit, locale)}</b> of ad credit available. Paying {usd(cents, locale)} with it leaves {usd(credit - cents, locale)}.</p>
+      <button type="button" disabled={busy} onClick={() => void payWithCredit(cents, path, body, done)} className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-brand px-5 text-[14px] font-bold text-on-brand disabled:opacity-50"><Icon.Wallet size={18} />Pay {usd(cents, locale)} with ad credit</button>
+    </div>
+  );
   const topUpAd = topUp ? list.campaigns.find((c) => c.id === topUp.id) ?? null : null;
   const topUpCents = Math.round(Number(topUp?.amount || 0) * 100);
   const openTopUp = (c?: Campaign) => {
@@ -191,6 +205,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
                 <h2 id="funds-heading" className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted"><Icon.Wallet size={16} />Ad funds</h2>
                 <p className="mt-1 font-display text-[34px] font-extrabold leading-none tabular-nums">{usd(left, locale)}</p>
                 <p className="mt-1.5 text-[14px] text-muted">left to spend · about <b className="text-ink">{remainingImpressions.toLocaleString(locale)} more impressions</b> across campaigns at their booked rates</p>
+                {credit > 0 && <p className="mt-1.5 text-[14px] text-muted">Plus <b className="text-ink">{usd(credit, locale)} of ad credit</b> to pay for new ads or add funds.</p>}
               </div>
               <button type="button" onClick={() => openTopUp()} className="flex h-12 items-center gap-2 rounded-2xl bg-brand px-5 text-[15px] font-bold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />Add funds</button>
             </div>
@@ -226,7 +241,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
               </div>
               <p className="mt-3 text-[15px]"><b className="font-display text-[20px]">{usd(topUpCents, locale)}</b> = about <b>{Math.floor((topUpCents * 1000) / (topUpAd.cpmCents ?? cpm)).toLocaleString(locale)} more impressions</b> for “{topUpAd.headline}”</p>
               {topUpCents >= minimum
-                ? <div className="mt-4 max-w-lg"><PayPanel key={topUp.id} usdCents={topUpCents} plans={plans} label="Add funds" onPaid={() => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}”.`); void load(); }} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${topUp.id}/funds`, { body: { method, phone, usdCents: topUpCents } })).payment} /></div>
+                ? <div className="mt-4 max-w-lg">{creditButton(topUpCents, `/ads/campaigns/${topUp.id}/funds`, { usdCents: topUpCents }, () => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}” from your ad credit.`); void load(); })}<PayPanel key={topUp.id} usdCents={topUpCents} plans={plans} label="Add funds" onPaid={() => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}”.`); void load(); }} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${topUp.id}/funds`, { body: { method, phone, usdCents: topUpCents } })).payment} /></div>
                 : <p className="mt-3 text-[13px] text-danger">Add at least {usd(minimum, locale)}.</p>}
             </section>
           )}
@@ -316,7 +331,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
           {paying && (
             <section className="mt-6 rounded-3xl border-2 border-brand bg-elevated p-5 sm:p-6">
               <div className="flex items-start gap-3"><div className="flex-1"><h2 className="font-display text-[20px] font-bold">Pay for “{paying.headline}”</h2><p className="text-[14px] text-muted">{usd(paying.totalCents, locale)} of funds. It starts when our team approves it, usually within a day.</p></div><button type="button" onClick={() => setPaying(null)} aria-label="Close" className="rounded-full p-2 hover:bg-surface"><Icon.Close size={20} /></button></div>
-              <div className="mt-4 max-w-lg"><PayPanel usdCents={paying.totalCents} plans={plans} label="Pay for ad" onPaid={paid} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${paying.id}/pay`, { body: { method, phone } })).payment} /></div>
+              <div className="mt-4 max-w-lg">{creditButton(paying.totalCents, `/ads/campaigns/${paying.id}/pay`, {}, paid)}<PayPanel usdCents={paying.totalCents} plans={plans} label="Pay for ad" onPaid={paid} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${paying.id}/pay`, { body: { method, phone } })).payment} /></div>
             </section>
           )}
 

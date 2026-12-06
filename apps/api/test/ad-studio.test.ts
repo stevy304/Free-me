@@ -75,6 +75,52 @@ test('before payments are switched on, an administrator approves an ad without p
 });
 
 
+test('ad credit from Getplay pays for ads for real: one payment per draft, never more than the balance, kept apart from income', async () => {
+  const official = await signIn(ctx.http, ctx.mail, 'official@example.com');
+  const ch = (await official.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'getplayhq', name: 'Getplay' }).expect(201)).body.channel;
+  const ad = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Welcome', isAd: true, durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
+
+  // Only administrators give credit; by Space handle (or email).
+  await official.agent.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ handle: 'getplayhq', usdCents: 10_000 }).expect(403);
+  const granted = (await admin.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ handle: '@getplayhq', usdCents: 10_000, note: 'Launch ads' }).expect(200)).body;
+  expect(granted).toMatchObject({ handle: 'getplayhq', creditCents: 10_000 });
+  expect(await ctx.prisma.auditLog.count({ where: { action: 'AD_CREDIT_GRANTED' } })).toBe(1);
+
+  const create = (cents: number) => official.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ businessName: 'Getplay', country: 'RW', headline: 'Welcome to Getplay', destinationUrl: 'https://getplay.example.com', videoId: ad.id, budgetUsdCents: cents, days: 5, targetCountries: [] }).expect(201);
+  const camp = (await create(6_000)).body.campaign;
+  expect((await official.agent.get('/api/ads/campaigns').expect(200)).body.business.creditCents).toBe(10_000);
+
+  // Paying with credit is immediate: the ad goes to review and the balance goes down; a second tap pays nothing.
+  const paid = (await official.agent.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(201)).body.payment;
+  expect(paid).toMatchObject({ method: 'credit', status: 'SUCCEEDED', usdCents: 6_000, campaignId: camp.id });
+  await official.agent.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(400);
+  expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).status).toBe('PENDING_REVIEW');
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(4_000n);
+
+  // Never more than the balance, even with two payments at once.
+  const big = (await create(5_000)).body.campaign;
+  await official.agent.post(`/api/ads/campaigns/${big.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(400);
+  const [a, b] = [(await create(3_000)).body.campaign, (await create(3_000)).body.campaign];
+  const both = await Promise.all([a, b].map((c) => official.agent.post(`/api/ads/campaigns/${c.id}/pay`).set('Origin', WEB).send({ method: 'credit' })));
+  expect(both.map((r) => r.status).sort()).toEqual([201, 400]);
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(1_000n);
+
+  // Reviewed like any paid ad: it runs at its full daily rate (real money, shared with creators), and can take more funds.
+  await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(200);
+  expect(await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).toMatchObject({ status: 'ACTIVE', dailyRateCents: 1_200 });
+  await official.agent.post(`/api/ads/campaigns/${camp.id}/funds`).set('Origin', WEB).send({ method: 'credit', usdCents: 1_000 }).expect(200);
+  expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).budgetAmountCents).toBe(7_000n);
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(0n);
+
+  // Administration shows it as Getplay's own spending, not as income.
+  const money = (await admin.get('/api/admin/billing').expect(200)).body;
+  expect(money.last30Days).toMatchObject({ adsUsdCents: 0, adCreditSpentUsdCents: 10_000 });
+  expect(money.adCreditUnspentUsdCents).toBe(0);
+  // Credit can be taken back, never below zero.
+  await admin.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ email: 'official@example.com', usdCents: -100 }).expect(400);
+});
+
 test('a $2 starter campaign works; measured costs protect new commitments without changing existing campaign rates', async () => {
   const originalCosts = ctx.config.billing.adEconomics;
   try {

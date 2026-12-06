@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, MaxLength, Min } from 'class-validator';
 import type { Advertiser, BusinessVerification, Campaign, Video } from '@prisma/client';
 import { isCountryCode } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -13,6 +13,7 @@ import { clientIp, type AppRequest, type AuthContext } from '../common/request';
 import { LINKED_VIDEO } from '../catalog/serialize';
 import { MediaUrls } from '../videos/media-urls';
 import { BillingService, PayDto, paymentView } from './billing.controller';
+import type { ProviderName } from './providers';
 import { adDayKey, adViewLimits, EARNINGS_CURRENCY, hasPlus, hasPremiumAccess } from './billing';
 
 /** Ads show only on monetised channels: at most two per video (one before it, one halfway through long videos). */
@@ -41,7 +42,12 @@ class VerificationDto {
   @ApiProperty({ description: 'A phone number we can call to check' }) @IsString() @Length(6, 24) phone!: string;
   @ApiPropertyOptional() @IsOptional() @IsUrl({ protocols: ['https', 'http'], require_protocol: true }) website?: string;
 }
-class FundsDto extends PayDto {
+/** Paying for an ad: any way of paying, or the account's ad credit. */
+class AdPayDto {
+  @ApiProperty({ enum: ['mtn_momo', 'airtel_money', 'flutterwave', 'manual', 'credit'] }) @IsIn(['mtn_momo', 'airtel_money', 'flutterwave', 'manual', 'credit']) method!: ProviderName | 'credit';
+  @ApiPropertyOptional({ description: 'Mobile money number (methods mtn_momo and airtel_money)' }) @IsOptional() @IsString() @MaxLength(24) phone?: string;
+}
+class FundsDto extends AdPayDto {
   @ApiProperty({ description: 'Funds to add, in US cents (at least the minimum ad budget)' }) @IsInt() @Min(100) @Max(100_000_000) usdCents!: number;
 }
 class ImpressionDto {
@@ -91,7 +97,7 @@ export class AdsController {
   async mine(@CurrentAuth() auth: AuthContext) {
     const adv = await this.prisma.advertiser.findUnique({ where: { userId: auth.user.id } });
     const rows = adv ? await this.prisma.campaign.findMany({ where: { advertiserId: adv.id }, orderBy: { createdAt: 'desc' }, include: { advertiser: true }, take: 100 }) : [];
-    return { business: adv ? { name: adv.businessName, country: adv.country } : null, campaigns: (await this.withVideos(rows)).map(campaignView) };
+    return { business: adv ? { name: adv.businessName, country: adv.country, creditCents: Number(adv.creditBalanceCents) } : null, campaigns: (await this.withVideos(rows)).map(campaignView) };
   }
 
   @Post('ads/campaigns')
@@ -187,13 +193,16 @@ export class AdsController {
   @Post('ads/campaigns/:id/pay')
   @RequireAuth()
   @ApiOperation({ summary: 'Pay for a draft campaign; once paid it waits for review, then runs for the days bought' })
-  async pay(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() body: PayDto) {
+  async pay(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string, @Body() body: AdPayDto) {
     await this.limits.consume(`pay:${auth.user.id}`, 10, 3600, 'Too many payment attempts. Please wait a little.');
     const c = await this.own(auth, id);
     if (c.status !== 'DRAFT') throw new BadRequestException('This campaign is already paid.');
     const current = await this.billing.settings();
     if (c.cpmRateCents > 0 && c.cpmRateCents < current.adCpmUsdCents) throw new BadRequestException('Prices have changed since this draft was created. Create a new campaign to confirm the current rate.');
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: Number(c.budgetAmountCents), description: 'Getplay ad funds', returnPath: '/studio/ads' }));
+    const usdCents = Number(c.budgetAmountCents);
+    const method = body.method;
+    const p = await this.billing.attempt(() => method === 'credit' ? this.billing.payWithCredit(auth.user.id, c.id, usdCents, true)
+      : this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method, phone: body.phone, campaignId: c.id, usdCents, description: 'Getplay ad funds', returnPath: '/studio/ads' }));
     return { payment: paymentView(p) };
   }
 
@@ -210,7 +219,9 @@ export class AdsController {
     const { adMinBudgetUsdCents: minimum, adCpmUsdCents: currentCpm } = await this.billing.settings();
     if (c.cpmRateCents < currentCpm) throw new BadRequestException('This campaign has an older rate. Create a new campaign at the current price to add more funds.');
     if (body.usdCents < minimum) throw new BadRequestException(`Add at least $${(minimum / 100).toFixed(minimum % 100 ? 2 : 0)}.`);
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: body.usdCents, description: 'Getplay ad funds', returnPath: '/studio/ads' }));
+    const method = body.method;
+    const p = await this.billing.attempt(() => method === 'credit' ? this.billing.payWithCredit(auth.user.id, c.id, body.usdCents, false)
+      : this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method, phone: body.phone, campaignId: c.id, usdCents: body.usdCents, description: 'Getplay ad funds', returnPath: '/studio/ads' }));
     return { payment: paymentView(p) };
   }
 
