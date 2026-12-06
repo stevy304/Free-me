@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
+import { adRevenuePolicy } from '@free-me/shared';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
 import { Billing } from '../src/billing/billing';
 
@@ -123,7 +124,7 @@ test('a verified rights holder lets copies through and earns from them; others c
   await new Billing(ctx.prisma as never, ctx.config).settleAds();
   const labelChannel = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'label' } });
   const fanChannel = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'fan.uploader' } });
-  expect((await ctx.prisma.revenueLedger.findMany({ where: { channelId: labelChannel.id } })).map((l) => [l.sourceType, Number(l.creatorShareCents)])).toEqual([['AD_SHARE_PRE_ROLL', 180]]);
+  expect((await ctx.prisma.revenueLedger.findMany({ where: { channelId: labelChannel.id } })).map((l) => [l.sourceType, Number(l.creatorShareCents)])).toEqual([['AD_SHARE_PRE_ROLL', Math.round((300 * adRevenuePolicy(start).split.creatorPoolBps) / 10_000)]]); // a $3 day, by the split in force on that day
   expect(await ctx.prisma.revenueLedger.count({ where: { channelId: fanChannel.id } })).toBe(0);
 
   // Protection off: the claim is released.
