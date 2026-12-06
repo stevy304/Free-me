@@ -63,6 +63,14 @@ async function earningClaim(prisma: PrismaService, videoId: string) {
   return !!(await prisma.contentClaim.findFirst({ where: { videoId, policy: 'MONETIZE', status: 'ACTIVE' }, select: { id: true } }));
 }
 
+/**
+ * No ads for paying members (Plus, Family & TV, Premium). Administrators see ads like everyone else, so they can check
+ * the ads they approve: their role alone is not an ad-free plan.
+ */
+async function adFree(prisma: PrismaService, auth: AuthContext) {
+  return hasPlus(prisma, { ...auth.user, roles: auth.user.roles.filter((r) => r !== 'ADMIN') });
+}
+
 /** A campaign can show: running, inside its period (or its make-good period), with views left in its budget. */
 const running = (c: Campaign, now: Date) => c.status === 'ACTIVE' && c.startDate <= now && (c.endDate > now || (!!c.deliverUntil && c.deliverUntil > now))
   && (!c.cpmRateCents || (c.impressionsCount + 1n) * BigInt(c.cpmRateCents) <= c.budgetAmountCents * 1000n);
@@ -258,7 +266,7 @@ export class AdsController {
   @ApiOperation({ summary: 'Ads to play with this video: none, one before it, or also one halfway (at most two)' })
   async forVideo(@Param('id', ParseUUIDPipe) id: string, @CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
     // Plus, Family & TV and Premium: no ads (their subscription pays creators instead, by watch time).
-    if (auth && await hasPlus(this.prisma, auth.user)) return { slots: [] };
+    if (auth && await adFree(this.prisma, auth)) return { slots: [] };
     const v = await this.prisma.video.findFirst({ where: { id, ...LINKED_VIDEO }, include: { channel: { include: { eligibility: true, user: { select: { premiumUntil: true, roles: true } } } } } });
     const now = new Date();
     if (!v || v.isShort || v.isAd) return { slots: [] };
@@ -270,7 +278,8 @@ export class AdsController {
     const candidates = await this.prisma.campaign.findMany({
       where: { status: 'ACTIVE', startDate: { lte: now }, videoId: { not: id }, AND: [
         { OR: [{ endDate: { gt: now } }, { deliverUntil: { gt: now } }] },
-        country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : { targetCountries: { isEmpty: true } },
+        // A viewer whose country is unknown (no profile country, no country header) is not kept from country-targeted ads.
+        country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : {},
         { OR: [{ targetVideoIds: { isEmpty: true }, targetChannelIds: { isEmpty: true } },
           ...(v.visibility === 'PUBLIC' ? [{ targetVideoIds: { has: id } }, { targetChannelIds: { has: v.channelId } }] : [])] },
       ] },
@@ -300,14 +309,15 @@ export class AdsController {
   @Get('moments/ads')
   @ApiOperation({ summary: 'An ad to show between Moments (none for Plus members, or when no campaign can show)' })
   async forMoments(@CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
-    if (auth && await hasPlus(this.prisma, auth.user)) return { ad: null };
+    if (auth && await adFree(this.prisma, auth)) return { ad: null };
     const now = new Date();
     const country = await this.viewerCountry(auth, req);
     // Only campaigns not aimed at particular videos or Spaces: the Moments feed is shared by every creator (paid from a pool).
     const candidates = await this.prisma.campaign.findMany({
       where: { status: 'ACTIVE', startDate: { lte: now }, targetVideoIds: { isEmpty: true }, targetChannelIds: { isEmpty: true }, AND: [
         { OR: [{ endDate: { gt: now } }, { deliverUntil: { gt: now } }] },
-        country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : { targetCountries: { isEmpty: true } },
+        // A viewer whose country is unknown (no profile country, no country header) is not kept from country-targeted ads.
+        country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : {},
       ] },
       include: { advertiser: true }, take: 50,
     });
@@ -326,7 +336,7 @@ export class AdsController {
   async impression(@Body() body: ImpressionDto, @CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
     const who = auth?.user.id ?? clientIp(req) ?? 'unknown';
     await this.limits.consume(`ads:imp:${who}`, 120, 86_400, 'Too many ads today.');
-    if (auth && await hasPlus(this.prisma, auth.user)) return { impressionId: null };
+    if (auth && await adFree(this.prisma, auth)) return { impressionId: null };
     const moments = body.placement === 'MOMENTS';
     const c = await this.prisma.campaign.findUnique({ where: { id: body.campaignId } });
     const v = await this.prisma.video.findFirst({ where: { id: body.videoId, ...LINKED_VIDEO, isShort: moments, isAd: false }, include: { channel: { include: { eligibility: true, user: true } } } });
@@ -341,7 +351,7 @@ export class AdsController {
           (v.visibility !== 'PUBLIC' || (!c.targetVideoIds.includes(v.id) && !c.targetChannelIds.includes(v.channelId)))) return { impressionId: null };
     }
     const country = await this.viewerCountry(auth, req);
-    if (c.targetCountries.length && (!country || !c.targetCountries.includes(country))) return { impressionId: null };
+    if (c.targetCountries.length && country && !c.targetCountries.includes(country)) return { impressionId: null };
     // Once per viewer and campaign every 30 minutes: per video before videos, across the whole feed between Moments.
     const { count } = await this.redis.hit(`ads:seen:${who}:${c.id}:${moments ? 'moments' : v.id}`, 1800);
     if (count > 1) return { impressionId: null };
