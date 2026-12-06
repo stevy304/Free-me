@@ -3,7 +3,7 @@ import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, Min } from 'class-validator';
 import type { Advertiser, BusinessVerification, Campaign, Video } from '@prisma/client';
-import { isCountryCode } from '@free-me/shared';
+import { isCountryCode } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { RedisService } from '../database/redis.service';
@@ -174,7 +174,7 @@ export class AdsController {
     const v = channel?.businessVerification;
     if (!v || (v.status !== 'APPROVED' && v.status !== 'ACTIVE')) throw new BadRequestException('Our team has to check your business first.');
     const usdCents = (await this.billing.settings()).verificationUsdCents;
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'VERIFICATION', method: body.method, phone: body.phone, months: 12, usdCents, description: 'Free Me Verified business badge, 1 year', returnPath: '/studio/ads' }));
+    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'VERIFICATION', method: body.method, phone: body.phone, months: 12, usdCents, description: 'Getplay Verified business badge, 1 year', returnPath: '/studio/ads' }));
     return { payment: paymentView(p) };
   }
 
@@ -193,7 +193,7 @@ export class AdsController {
     if (c.status !== 'DRAFT') throw new BadRequestException('This campaign is already paid.');
     const current = await this.billing.settings();
     if (c.cpmRateCents > 0 && c.cpmRateCents < current.adCpmUsdCents) throw new BadRequestException('Prices have changed since this draft was created. Create a new campaign to confirm the current rate.');
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: Number(c.budgetAmountCents), description: 'Free Me ad funds', returnPath: '/studio/ads' }));
+    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: Number(c.budgetAmountCents), description: 'Getplay ad funds', returnPath: '/studio/ads' }));
     return { payment: paymentView(p) };
   }
 
@@ -210,7 +210,7 @@ export class AdsController {
     const { adMinBudgetUsdCents: minimum, adCpmUsdCents: currentCpm } = await this.billing.settings();
     if (c.cpmRateCents < currentCpm) throw new BadRequestException('This campaign has an older rate. Create a new campaign at the current price to add more funds.');
     if (body.usdCents < minimum) throw new BadRequestException(`Add at least $${(minimum / 100).toFixed(minimum % 100 ? 2 : 0)}.`);
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: body.usdCents, description: 'Free Me ad funds', returnPath: '/studio/ads' }));
+    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: 'AD_CAMPAIGN', method: body.method, phone: body.phone, campaignId: c.id, usdCents: body.usdCents, description: 'Getplay ad funds', returnPath: '/studio/ads' }));
     return { payment: paymentView(p) };
   }
 

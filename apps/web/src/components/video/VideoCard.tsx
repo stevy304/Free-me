@@ -7,7 +7,7 @@ import type { VideoCardData } from '@/lib/types';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { HoverPreview } from './HoverPreview';
 
-/** How much of a video was watched, as a small saffron ring (Free Me's progress mark). */
+/** How much of a video was watched, as a small saffron ring (Getplay's progress mark). */
 function ProgressRing({ progress }: { progress: number }) {
   const c = 2 * Math.PI * 9;
   return (
@@ -18,7 +18,7 @@ function ProgressRing({ progress }: { progress: number }) {
   );
 }
 
-/** Media frame: 16:10, Free Me's cut corners (the facet), duration pill at the top left, optional progress ring and title inside. */
+/** Media frame: 16:10, Getplay's cut corners (the facet), duration pill at the top left, optional progress ring and title inside. */
 export function Thumbnail({ v, className = '', progress, title = false, rounded = 'facet', sizes = '(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw' }: { v: VideoCardData; className?: string; progress?: number; title?: boolean; rounded?: string; sizes?: string }) {
   return (
     <div className={`relative aspect-[16/10] overflow-hidden bg-surface ${rounded} ${className}`}>

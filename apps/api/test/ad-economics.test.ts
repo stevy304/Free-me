@@ -1,4 +1,4 @@
-import { adEconomics, adRevenuePolicy, splitRevenue } from '@free-me/shared';
+import { adEconomics, adRevenuePolicy, splitRevenue } from '@getplay/shared';
 import { loadConfig } from '../src/config/config';
 import { effective } from '../src/billing/settings';
 import { Billing } from '../src/billing/billing';

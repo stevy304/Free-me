@@ -12,7 +12,7 @@ export default async function Copyright() {
     <LegalPage
       path="/legal/copyright" title="Copyright" updated={LAST_UPDATED}
       intro={<>
-        <p>Creators on Free Me must own what they upload or have permission to use it. If someone uploads your work without permission, you can ask us to remove it. This process follows notice-and-takedown laws such as the US Digital Millennium Copyright Act (17 U.S.C. &sect; 512), the EU Digital Services Act and Rwanda&apos;s law on intellectual property.</p>
+        <p>Creators on Getplay must own what they upload or have permission to use it. If someone uploads your work without permission, you can ask us to remove it. This process follows notice-and-takedown laws such as the US Digital Millennium Copyright Act (17 U.S.C. &sect; 512), the EU Digital Services Act and Rwanda&apos;s law on intellectual property.</p>
         <p><Link href="/legal/copyright/notice" className="inline-flex h-10 items-center rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand no-underline hover:bg-brand-strong">Send a copyright notice</Link></p>
       </>}
       sections={[
@@ -23,7 +23,7 @@ export default async function Copyright() {
         { id: 'notice', title: 'What a notice must contain', body: <>
           <ul>
             <li>The work you own (for example its title and where it is published).</li>
-            <li>The video on Free Me that you say infringes it, and what in it is yours (a time in the video helps).</li>
+            <li>The video on Getplay that you say infringes it, and what in it is yours (a time in the video helps).</li>
             <li>Your full name, email address and postal address.</li>
             <li>A statement that you believe in good faith the use is not authorised by the owner, its agent or the law.</li>
             <li>A statement, under penalty of perjury, that the notice is accurate and that you are the owner or authorised to act for them.</li>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { REPORT_DETAILS_MAX, REPORT_REASONS } from '@free-me/shared';
+import { REPORT_DETAILS_MAX, REPORT_REASONS } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { Dialog, buttonClass, inputClass } from '@/components/Dialog';
 import { api } from '@/lib/client-api';

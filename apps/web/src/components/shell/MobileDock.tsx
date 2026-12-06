@@ -28,7 +28,7 @@ export function MobileDock() {
     <nav aria-label={t('nav.main')} className="facet fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center bg-[rgb(20_17_15/0.95)] px-1 shadow-[0_12px_32px_rgb(0_0_0/0.3)] backdrop-blur md:hidden">
       {item('/', t('nav.current'), Icon.Home)}
       {item('/moments', t('nav.moments'), Icon.Moments)}
-      {/* Create: the clay diamond of the Free Me mark. */}
+      {/* Create: the clay diamond of the Getplay mark. */}
       <Link href={create} aria-label={t('header.create')} className="diamond mx-1 grid h-[52px] w-[52px] shrink-0 place-items-center bg-[#d65f36] text-[#fffaf3]"><Icon.Plus size={24} strokeWidth={2.4} /></Link>
       {item('/following', t('nav.following'), Icon.Following)}
       <Link href="/you" aria-current={meOn ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${meOn ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>

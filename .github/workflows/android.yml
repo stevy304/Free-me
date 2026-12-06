@@ -1,7 +1,7 @@
 name: Android app
 
-# Builds the Free Me Android app (android/, ANDROID.md) and keeps the APK as the run's "free-me-apk" result. On main
-# (with FREEME_HOST set) it also publishes it as the release "android-latest", which Free Me's Download button offers
+# Builds the Getplay Android app (android/, ANDROID.md) and keeps the APK as the run's "free-me-apk" result. On main
+# (with FREEME_HOST set) it also publishes it as the release "android-latest", which Getplay's Download button offers
 # (/app, the account menu, the You page) unless an administrator uploaded another APK.
 #
 # Repository settings (Settings → Secrets and variables → Actions):
@@ -82,9 +82,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp "$RUNNER_TEMP/free-me-$VERSION.apk" "$RUNNER_TEMP/free-me.apk"
-          notes="Free Me for Android, version $VERSION, for https://$FREEME_HOST. Download free-me.apk on an Android phone, open it and tap Install."
+          notes="Getplay for Android, version $VERSION, for https://$FREEME_HOST. Download free-me.apk on an Android phone, open it and tap Install."
           if ! gh release view android-latest >/dev/null 2>&1; then
-            gh release create android-latest --title "Free Me for Android" --notes "$notes" --latest "$RUNNER_TEMP/free-me.apk"
+            gh release create android-latest --title "Getplay for Android" --notes "$notes" --latest "$RUNNER_TEMP/free-me.apk"
           else
             gh release upload android-latest "$RUNNER_TEMP/free-me.apk" --clobber
             gh release edit android-latest --notes "$notes"

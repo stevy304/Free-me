@@ -1,5 +1,5 @@
 /**
- * Free Me is worldwide: countries are ISO 3166-1 alpha-2 codes, languages BCP 47 tags, currencies ISO 4217 codes.
+ * Getplay is worldwide: countries are ISO 3166-1 alpha-2 codes, languages BCP 47 tags, currencies ISO 4217 codes.
  * Names come from the runtime's Intl data in the reader's own language, so nothing here is tied to one market.
  */
 

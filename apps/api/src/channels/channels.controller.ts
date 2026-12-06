@@ -3,7 +3,7 @@ import { tasteChanged } from '../recommend/profile';
 import { RedisService } from '../database/redis.service';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { handleProblem, isCountryCode, isLanguageCode, normalizeHandle } from '@free-me/shared';
+import { handleProblem, isCountryCode, isLanguageCode, normalizeHandle } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
@@ -56,13 +56,13 @@ export class ChannelsController {
     return { channel: publicChannel(channel) };
   }
 
-  /** Names of verified Spaces (businesses and those Free Me verified) cannot be taken by another Space. */
+  /** Names of verified Spaces (businesses and those Getplay verified) cannot be taken by another Space. */
   private async protectedName(name: string, exceptChannelId: string | null) {
     const taken = await this.prisma.channel.findFirst({ where: {
       name: { equals: name.trim(), mode: 'insensitive' }, isVerified: true, verificationSource: { in: ['BUSINESS', 'ADMIN'] },
       ...(exceptChannelId ? { id: { not: exceptChannelId } } : {}),
     }, select: { id: true } });
-    if (taken) throw new ConflictException('This name belongs to a verified Space on Free Me. Choose another name.');
+    if (taken) throw new ConflictException('This name belongs to a verified Space on Getplay. Choose another name.');
   }
 
   @Patch('mine')
@@ -75,8 +75,8 @@ export class ChannelsController {
     if (body.name !== undefined) {
       const v = body.name.trim();
       if (!v) throw new BadRequestException('A channel name cannot be empty.');
-      // A verified business keeps the name we checked; changing it goes through Free Me.
-      if (v !== mine.name && mine.verificationSource === 'BUSINESS') throw new BadRequestException('Your business is verified under this name. Contact Free Me to change it.');
+      // A verified business keeps the name we checked; changing it goes through Getplay.
+      if (v !== mine.name && mine.verificationSource === 'BUSINESS') throw new BadRequestException('Your business is verified under this name. Contact Getplay to change it.');
       if (v.toLowerCase() !== mine.name.toLowerCase()) await this.protectedName(v, mine.id);
       data.name = v;
     }

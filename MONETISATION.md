@@ -1,4 +1,4 @@
-# How Free Me makes money, and how creators are paid
+# How Getplay makes money, and how creators are paid
 
 > **Internal.** How revenue is divided (creators' shares, what pays for what) is for the team, not for users: the app
 > shows people what they get (quality, uploads, live streaming, badges), never where the money goes. Keep this
@@ -27,7 +27,7 @@ Watching is free. Plans are **paid ahead** (mobile money cannot renew by itself)
 
 **Prices in Rwanda.** The defaults compare with what people already pay: Canal+ from RWF 5,000 a month, Netflix Mobile about $3. A Plus member who watches 30 minutes a day would bring only about $0.06 a month in ads, so RWF 2,500 is far more than ads earn from them. Check exchange rates (`MOMO_RATE_PER_USD`) and the country prices every few months.
 
-Free Me has two sources of income, both paid up front with MTN MoMo or a card. Prices are the operator's to change (ENVIRONMENT.md → Payments).
+Getplay has two sources of income, both paid up front with MTN MoMo or a card. Prices are the operator's to change (ENVIRONMENT.md → Payments).
 
 | Income | Price | Who pays | What they get |
 | --- | --- | --- | --- |
@@ -37,9 +37,9 @@ Free Me has two sources of income, both paid up front with MTN MoMo or a card. P
 
 ## Creator pass
 
-Every Space can upload **3 videos free** (`CREATOR_FREE_VIDEOS`), so anyone can try Free Me before paying. After that, uploading needs the **Creator pass**, $2 a **year** (`CREATOR_PASS_PRICE_USD_CENTS`), for up to 50 uploads in any 365 days (`CREATOR_PASS_VIDEOS_PER_YEAR`; deleting a video frees its place). Pro (Premium) includes it, with no limit.
+Every Space can upload **3 videos free** (`CREATOR_FREE_VIDEOS`), so anyone can try Getplay before paying. After that, uploading needs the **Creator pass**, $2 a **year** (`CREATOR_PASS_PRICE_USD_CENTS`), for up to 50 uploads in any 365 days (`CREATOR_PASS_VIDEOS_PER_YEAR`; deleting a video frees its place). Pro (Premium) includes it, with no limit.
 
-- **Only new uploads need it.** Managing videos, earnings, removal notices and counter-notices in Creator Hub stays free. Published videos stay online when a pass ends: viewers and the creator's audience never lose them. Removing videos because a creator stopped paying would hurt viewers and Free Me's reputation more than it saves.
+- **Only new uploads need it.** Managing videos, earnings, removal notices and counter-notices in Creator Hub stays free. Published videos stay online when a pass ends: viewers and the creator's audience never lose them. Removing videos because a creator stopped paying would hurt viewers and Getplay's reputation more than it saves.
 - **Deleting a draft does not give a free upload back** (`Channel.uploadCount` counts uploads ever started).
 - **Creators you invite** at launch: Administration → Money → *Give Creator pass* (by email), so the first creators are not asked to pay before there is an audience.
 - **Where the money goes**: think of half (about $1) as the encoding budget (CPU now, a rented NVIDIA GPU later, see DEPLOYMENT.md) and half as storage.
@@ -49,7 +49,7 @@ Every Space can upload **3 videos free** (`CREATOR_FREE_VIDEOS`), so anyone can 
 | Badge | Looks | Means | How to get it |
 | --- | --- | --- | --- |
 | **Premium** | Gold seal with a star | The owner is a Premium member | $10 a month (Premium) |
-| **Verified** | Teal seal with a tick | Free Me checked who runs this Space | Only an administrator sets it (Administration → Money → verification), after checking identity |
+| **Verified** | Teal seal with a tick | Getplay checked who runs this Space | Only an administrator sets it (Administration → Money → verification), after checking identity |
 
 They look different on purpose. A badge anyone can buy must never be mistaken for a checked identity: otherwise someone could pay $10 and pass as a bank, a ministry or a famous artist.
 
@@ -90,15 +90,15 @@ From the UTC earning day **2026-11-14**, long-video ad revenue is divided **70 /
 
 - **70% creator pool**, allocated separately for each paid campaign to eligible hosts by delivered ad impressions;
 - **20% platform operations**;
-- **10% reinvestment/reserve**, inside Free Me's retained 30%, not an additional creator deduction.
+- **10% reinvestment/reserve**, inside Getplay's retained 30%, not an additional creator deduction.
 
-Moments receives **60% of earned Moments advertising revenue**, allocated to eligible creators by their Moments views. Free Me retains 40%. For each campaign, its earned revenue is divided between placements by that campaign's delivered impressions. Free house ads cannot dilute either paid pool. Revenue is capped at the campaign's funded budget.
+Moments receives **60% of earned Moments advertising revenue**, allocated to eligible creators by their Moments views. Getplay retains 40%. For each campaign, its earned revenue is divided between placements by that campaign's delivered impressions. Free house ads cannot dilute either paid pool. Revenue is capped at the campaign's funded budget.
 
 Earning days before 2026-11-14 retain 60/30/10 for long videos and 45% for Moments; the split is recorded with every ledger entry. Already settled days are not rewritten. The dated policy is in `packages/shared/src/ad-economics.ts`.
 
 For CPM campaigns, only delivered impressions generate revenue. Undelivered prepaid funds remain unspent liabilities even after the delivery window ends; refund or make-good arrangements currently require operator review. There is no automated refund feature in this change. Older per-day campaigns keep their time-based accounting.
 
-The denominator is earned media revenue in USD cents, not the whole advertiser deposit. Free Me bears provider collection costs from its retained share. Statutory taxes and payout charges depend on the configured payment/payout terms; do not advertise a tax treatment or fee waiver that is not implemented. Rounding uses integer minor units and may leave small remainders.
+The denominator is earned media revenue in USD cents, not the whole advertiser deposit. Getplay bears provider collection costs from its retained share. Statutory taxes and payout charges depend on the configured payment/payout terms; do not advertise a tax treatment or fee waiver that is not implemented. Rounding uses integer minor units and may leave small remainders.
 
 ## Launch pricing and profitability
 
@@ -144,7 +144,7 @@ Payment verification adds the contribution to **Pending settlement**, once. Admi
 
 `POST /support/:handle` requires a UUID `requestId`; retries must reuse that ID and the original amount, recipient, method and phone. A changed payment needs a new ID. The browser retains the ID across reloads in the same tab and resumes pending payments. A failed payment may be retried as a new request. Never automatically retry a timed-out checkout with a fresh ID.
 
-Refunds and chargebacks are not automated in this phase. Leave disputed contributions pending; handle any refund with the collection provider and reconcile its pending ledger before clearing funds. Provider refunds do not automatically remove earnings in Free Me. Do not clear disputed funds or launch an unattended collection service with this manual pilot. Recurring creator memberships and sponsorship booking are future work.
+Refunds and chargebacks are not automated in this phase. Leave disputed contributions pending; handle any refund with the collection provider and reconcile its pending ledger before clearing funds. Provider refunds do not automatically remove earnings in Getplay. Do not clear disputed funds or launch an unattended collection service with this manual pilot. Recurring creator memberships and sponsorship booking are future work.
 
 Collection references for audience support are stored before sending a provider request. A lost or uncertain response stays pending and is checked with that reference rather than starting a second prompt. If the provider never received it, it eventually expires under the existing payment timeout policy; review uncertain transactions with the provider before asking a viewer to pay again. Flutterwave verification must also return the expected transaction reference. See the providers’ [MTN flow](https://momodeveloper.mtn.co.rw/content/html_widgets/aqnil.html) and [Flutterwave verification](https://developer.flutterwave.com/docs/transaction-verification) documentation.
 
@@ -161,5 +161,5 @@ on Shorts; $1 per 1,000 ad views is in line with that, and Moments carry no ads.
 1. In Ad Studio the business sends its registered name, RDB registration or tax number, a phone number and website.
 2. An administrator checks them outside the app (RDB, a call) and approves or rejects with a reason (Administration → Money).
 3. Approved, the business pays for a year; the teal Verified badge turns on. No other Space can then use that name,
-   and the business can only change its name through Free Me.
+   and the business can only change its name through Getplay.
 4. After a year the badge goes; the approval stays, so renewing needs no new check.

@@ -29,7 +29,7 @@ export class FlutterwavePayoutSandbox {
     const data = await this.call('', {
       account_bank: 'MTN', account_number: transfer.phone, beneficiary_name: transfer.accountHolderName,
       amount: transfer.amountRwf, currency: 'RWF', reference: transfer.reference,
-      narration: 'Free Me TEST payout',
+      narration: 'Getplay TEST payout',
     });
     if (!Number.isSafeInteger(data.id) || Number(data.id) <= 0) throw new BadRequestException('The provider returned an invalid test transfer ID.');
     return { id: Number(data.id), reference: transfer.reference, sandboxOnly: true, status: 'PENDING' };

@@ -4,7 +4,7 @@ export interface SiteInfo { operatorName: string; contactEmail: string | null; c
 
 /** Who runs the service and how to reach them, from the API configuration (LEGAL_* settings). */
 export async function siteInfo(): Promise<SiteInfo> {
-  return (await apiGet<SiteInfo>('/site')) ?? { operatorName: 'Free Me', contactEmail: null, copyrightEmail: null, postalAddress: null, jurisdiction: null };
+  return (await apiGet<SiteInfo>('/site')) ?? { operatorName: 'Getplay', contactEmail: null, copyrightEmail: null, postalAddress: null, jurisdiction: null };
 }
 
 export const LAST_UPDATED = '5 November 2026';

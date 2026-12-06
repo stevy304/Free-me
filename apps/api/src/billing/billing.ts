@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Campaign, type Payment, type PrismaClient, type User } from '@prisma/client';
-import { adRevenuePolicy, allocatePool, splitRevenue } from '@free-me/shared';
+import { adRevenuePolicy, allocatePool, splitRevenue } from '@getplay/shared';
 import type { AppConfig, BillingConfig } from '../config/config';
 import { createProviders, currencyDigits, ProviderError, type PaymentProvider, type ProviderName } from './providers';
 import { type MailService, noticeMail } from '../mail/mail.service';
@@ -73,7 +73,7 @@ export const hasCreatorPass = (u: Pick<User, 'premiumUntil' | 'roles' | 'creator
   hasPremiumAccess(u, now) || (!!u.creatorPassUntil && u.creatorPassUntil > now);
 
 /**
- * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads to try Free Me; then
+ * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads to try Getplay; then
  * the Creator pass (a year at a time) allows `creatorPassVideosPerYear` uploads in any 365 days; Premium (Pro) has no
  * limit. Videos already published stay online whether or not a plan is kept up. `uploadsLastYear` counts the
  * channel's videos uploaded in the last 365 days (deleting one frees its storage, so it frees its place too).
@@ -354,7 +354,7 @@ export class Billing {
         const item = payment.purpose === 'PREMIUM' ? `Premium (${payment.months ?? 1} month(s))` : payment.purpose === 'CREATOR_PASS' ? `Creator pass (${Math.round((payment.months ?? 12) / 12)} year(s))`
           : payment.purpose === 'PLUS' ? `Plus (${payment.months ?? 1} month(s))` : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
             : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support' : 'Ad funds';
-        await mail.send(noticeMail(payment.user.email, 'Your Free Me payment receipt', [
+        await mail.send(noticeMail(payment.user.email, 'Your Getplay payment receipt', [
           item, `Amount paid: ${payment.currency} ${amount}`, `Payment date (UTC): ${payment.paidAt!.toISOString().slice(0, 10)}`,
           `Receipt reference: ${payment.id}`,
         ], { label: 'View payment history', url: `${this.config.appUrl}${payment.purpose === 'PREMIUM' ? '/premium' : payment.purpose === 'CREATOR_PASS' ? '/hub/pass' : payment.purpose === 'AD_CAMPAIGN' || payment.purpose === 'VERIFICATION' ? '/studio/ads' : '/plans'}` }));
@@ -393,7 +393,7 @@ export class Billing {
         if (!(await remember(`fm:remind:${u.id}:${p.field}:${until.getTime()}`))) continue;
         const day = until.toISOString().slice(0, 10);
         try {
-          await mail.send(noticeMail(u.email, `Your Free Me ${p.name} ends on ${day}`, [
+          await mail.send(noticeMail(u.email, `Your Getplay ${p.name} ends on ${day}`, [
             `Your ${p.name} ends on ${day} (UTC).`,
             p.field === 'creatorPassUntil' ? 'Renew it to keep uploading. Your videos stay online either way.'
               : p.field === 'familyUntil' ? 'Renew it so everyone in your plan keeps watching without ads.'
@@ -545,7 +545,7 @@ export class Billing {
    * Plus and Family & TV money of one day for creators: each payment counts over the days it pays for (its months of
    * 30 days from when it was paid), and SUBSCRIPTION_CREATOR_SHARE_PERCENT of it (default 50%) is shared between
    * monetised channels in proportion to the watch time members gave their videos that day. A day nobody with a
-   * plan watched a monetised video keeps the money with Free Me (recorded as not allocated).
+   * plan watched a monetised video keeps the money with Getplay (recorded as not allocated).
    */
   async subscriptionDayShares(day: Date) {
     const end = new Date(day.getTime() + DAY);

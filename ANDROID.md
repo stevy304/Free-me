@@ -1,11 +1,11 @@
-# Free Me for Android
+# Getplay for Android
 
 `android/` is the Android app: a **Trusted Web Activity**, the standard way to put a website in an Android app. It
-opens the Free Me site full screen from its own icon. The app is the site, so every change to Free Me reaches the
+opens the Getplay site full screen from its own icon. The app is the site, so every change to Getplay reaches the
 app at once, with no new APK. A new APK is only needed for a new icon, name or address.
 
-Phones whose browser cannot open it that way (no recent Chrome, for example) open Free Me in a built-in web view.
-iPhones cannot install APK files: they add Free Me to the home screen from Safari (the `/app` page explains how).
+Phones whose browser cannot open it that way (no recent Chrome, for example) open Getplay in a built-in web view.
+iPhones cannot install APK files: they add Getplay to the home screen from Safari (the `/app` page explains how).
 
 ## Getting the APK to people
 
@@ -15,7 +15,7 @@ iPhones cannot install APK files: they add Free Me to the home screen from Safar
 
    Download its result **free-me-apk** (a zip holding `free-me-<version>.apk`).
 2. **Publish it.** Automatic: on `main` (with `FREEME_HOST` set) the workflow publishes the APK as the GitHub
-   release **android-latest** (`…/releases/download/android-latest/free-me.apk`), and Free Me's Download button
+   release **android-latest** (`…/releases/download/android-latest/free-me.apk`), and Getplay's Download button
    offers it (the API checks it exists, every 10 minutes). To offer a different APK instead, upload it in
    Administration → **Android app** (an upload always wins). `ANDROID_APK_URL` on the API points the button at
    another address, or `off` turns the published build off.
@@ -48,7 +48,7 @@ In the GitHub repository: Settings → Secrets and variables → Actions.
   Keep `free-me.jks` and its passwords somewhere safe outside GitHub too. A lost key means people must uninstall the
   app to get a new one.
 - **Full screen.** Administration → Android app → Full screen: the package name (`rw.freeme.app`) and the key's
-  SHA-256 fingerprint. The workflow's summary shows it. Free Me then serves `/.well-known/assetlinks.json`, and Android
+  SHA-256 fingerprint. The workflow's summary shows it. Getplay then serves `/.well-known/assetlinks.json`, and Android
   hides the browser address bar.
 
 ## Google Play later

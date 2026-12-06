@@ -1,4 +1,4 @@
-# Free Me edge (Caddy): HTTPS, security headers and load balancing across the two application nodes.
+# Getplay edge (Caddy): HTTPS, security headers and load balancing across the two application nodes.
 # Set FREEME_DOMAIN, ACME_EMAIL, APP_NODE_A and APP_NODE_B (private addresses) in the environment.
 {
 	email {$ACME_EMAIL}

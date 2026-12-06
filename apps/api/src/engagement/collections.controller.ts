@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundE
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import type { Playlist, Visibility } from '@prisma/client';
-import { COLLECTION_ITEMS_MAX, COLLECTION_TITLE_MAX } from '@free-me/shared';
+import { COLLECTION_ITEMS_MAX, COLLECTION_TITLE_MAX } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { RateLimitService } from '../common/rate-limit.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -144,7 +144,7 @@ export class CollectionsController {
     ]);
     return {
       collection: await this.summary(p), isOwner: owner,
-      owner: { name: author?.channel?.name ?? author?.profile?.displayName ?? 'Free Me member', handle: author?.channel?.handle ?? null },
+      owner: { name: author?.channel?.name ?? author?.profile?.displayName ?? 'Getplay member', handle: author?.channel?.handle ?? null },
       videos: items.map((i) => videoCard(i.video, this.urls)),
     };
   }

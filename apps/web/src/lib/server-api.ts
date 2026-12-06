@@ -25,7 +25,7 @@ export async function apiFetch<T>(path: string): Promise<{ ok: boolean; status: 
   try {
     res = await fetch(`${API}/api${path}`, { cache: 'no-store', headers: { cookie: c.toString(), 'accept-language': h.get('accept-language') ?? '', 'x-forwarded-for': h.get('x-forwarded-for') ?? '' } });
   } catch {
-    throw new ApiUnavailable('The Free Me API is not reachable.');
+    throw new ApiUnavailable('The Getplay API is not reachable.');
   }
   const body = await res.json().catch(() => null);
   return { ok: res.ok, status: res.status, data: res.ok ? body as T : null, message: !res.ok && typeof body?.message === 'string' ? body.message : null };

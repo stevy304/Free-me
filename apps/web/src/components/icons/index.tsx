@@ -1,7 +1,7 @@
 import { useId, type ReactNode, type SVGProps } from 'react';
 
 /**
- * Free Me icon set: drawn for this app on a 24 px grid with a 1.75 px rounded stroke, soft corners and
+ * Getplay icon set: drawn for this app on a 24 px grid with a 1.75 px rounded stroke, soft corners and
  * open terminals. Icons that mark a place in the app (Home, Moments, Following, ...) have a filled
  * variant for the current page: pass `filled`.
  */
@@ -250,7 +250,7 @@ export const Spinner = ({ size = 24, className, strokeWidth = 2.2 }: IconProps) 
   </svg>
 );
 
-/* ---------- Free Me vocabulary ---------- */
+/* ---------- Getplay vocabulary ---------- */
 
 /** Spark: public appreciation (in place of a thumbs-up). A four-point star. */
 export const Spark = icon('Spark', (f) => <path d="M12 3.2l2 6.6 6.6 2.2-6.6 2.2-2 6.6-2-6.6L3.4 12l6.6-2.2z" fill={F(f)} />);

@@ -1,7 +1,7 @@
 # Getplay
 
-A short-video app in a glass design: React, Tailwind CSS and Framer Motion. It lives here, apart from the Free Me
-workspaces (it is not in `apps/` or `packages/`), so Free Me's install, lockfile and CI do not touch it.
+A short-video app in a glass design: React, Tailwind CSS and Framer Motion. It lives here, apart from the Getplay
+workspaces (it is not in `apps/` or `packages/`), so Getplay's install, lockfile and CI do not touch it.
 
 ```bash
 cd getplay

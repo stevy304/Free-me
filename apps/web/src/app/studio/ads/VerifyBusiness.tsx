@@ -16,7 +16,7 @@ interface Verification {
 }
 
 /**
- * The Verified business badge: protects a business's name on Free Me (no other Space can use it). The business sends
+ * The Verified business badge: protects a business's name on Getplay (no other Space can use it). The business sends
  * its details, our team checks them, and only then does it pay for a year (nobody pays for a request we refuse).
  */
 export function VerifyBusiness({ plans }: { plans: Plans }) {

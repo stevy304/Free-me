@@ -3,7 +3,7 @@ import { forgetHotVideo } from '../engagement/hot-video';
 import { feedsChanged } from '../catalog/feed-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Equals, IsEmail, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
-import { REPORT_DETAILS_MAX, REPORT_REASONS, reportReasonLabel, signatureMatches } from '@free-me/shared';
+import { REPORT_DETAILS_MAX, REPORT_REASONS, reportReasonLabel, signatureMatches } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { RateLimitService } from '../common/rate-limit.service';
 import { AuditService } from '../common/audit.service';

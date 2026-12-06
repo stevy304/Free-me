@@ -3,7 +3,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsEmail, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import type { CreatorApplication, Role } from '@prisma/client';
-import { isCountryCode } from '@free-me/shared';
+import { isCountryCode } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';

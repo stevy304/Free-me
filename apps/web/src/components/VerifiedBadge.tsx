@@ -1,13 +1,13 @@
 import { useId } from 'react';
 
 /**
- * Free Me badges, a twelve-point seal. `verified` (teal, white tick): Free Me checked who runs this Space.
+ * Getplay badges, a twelve-point seal. `verified` (teal, white tick): Getplay checked who runs this Space.
  * `premium` (gold, white star): the Space's owner is a Premium member. They are drawn differently so a badge that
  * can be bought is never mistaken for a checked identity.
  */
 export function VerifiedBadge({ size = 16, className = '', kind = 'verified', label }: { size?: number; className?: string; kind?: 'verified' | 'premium' | null; label?: string }) {
   const premium = kind === 'premium';
-  label ??= premium ? 'Premium member' : 'Verified by Free Me';
+  label ??= premium ? 'Premium member' : 'Verified by Getplay';
   const id = useId().replace(/:/g, '');
   // Twelve rounded points around the centre.
   const pts = Array.from({ length: 24 }, (_, i) => { const a = (Math.PI * i) / 12 - Math.PI / 2; const r = i % 2 ? 9.1 : 11; return `${(12 + r * Math.cos(a)).toFixed(2)},${(12 + r * Math.sin(a)).toFixed(2)}`; }).join(' ');

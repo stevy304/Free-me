@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { REPORT_REASONS } from '@free-me/shared';
+import { REPORT_REASONS } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { Dialog, buttonClass, inputClass } from '@/components/Dialog';
 import { useShell } from '@/components/shell/ShellContext';

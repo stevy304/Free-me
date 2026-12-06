@@ -1,6 +1,6 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { REPORT_REASONS } from '@free-me/shared';
+import { REPORT_REASONS } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { PUBLIC_VIDEO } from '../catalog/serialize';

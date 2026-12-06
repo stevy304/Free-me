@@ -5,7 +5,7 @@ import { PlaybackCounts } from '@/lib/playback-counts';
 import * as Icon from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Hls from 'hls.js';
-import { languageName } from '@free-me/shared';
+import { languageName } from '@getplay/shared';
 import { AdBreak, type AdSlot } from './AdBreak';
 import { GoogleAdBreak } from './GoogleAdBreak';
 import { DATA_SAVER_MAX, dataSaverActive } from '@/lib/datasaver';

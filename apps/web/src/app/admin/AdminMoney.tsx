@@ -79,7 +79,7 @@ export function AdminMoney() {
 
       <section>
         <h2 className="text-[18px] font-semibold">Unpaid ads ({unpaid.length})</h2>
-        <p className="text-[13px] text-muted">Ads created but not paid yet. To test ads before payments are switched on, or for a partner or Free Me’s own ads, approve one without payment: it starts at once and runs at $0 a day, so creators are not paid for money that never came in.</p>
+        <p className="text-[13px] text-muted">Ads created but not paid yet. To test ads before payments are switched on, or for a partner or Getplay’s own ads, approve one without payment: it starts at once and runs at $0 a day, so creators are not paid for money that never came in.</p>
         <div className="mt-2 space-y-2">
           {unpaid.map((r) => (
             <article key={r.id} className="flex flex-wrap items-center gap-2 rounded-2xl border border-line p-4">

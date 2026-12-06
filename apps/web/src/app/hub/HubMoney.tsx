@@ -35,7 +35,7 @@ export function HubMoney() {
   const [earn, setEarn] = useState<Earn | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  // Estimator inputs: how many ads run on Free Me each day, and your share of the ads shown.
+  // Estimator inputs: how many ads run on Getplay each day, and your share of the ads shown.
 
   const load = useCallback(async () => { try { setM(await api<Money>('/hub/monetisation')); } catch (e) { setError((e as Error).message); } }, []);
   useEffect(() => { void load(); }, [load]);

@@ -1,65 +1,47 @@
-# Free Me brand
+# Getplay brand
 
-Free Me's look is drawn from **Imigongo**, Rwanda's geometric cow-dung art, so the app is recognisably its own and not a
-copy of other video apps. The same elements are used the same way everywhere (app, website, thumbnails, posters, social
-media): recognition comes from consistency.
+Getplay (getplay.com, formerly Free Me) is a vertical short-video app in a glassmorphism / spatial-glass style. The look
+is original to Getplay: nothing is copied from other video apps. Use the same elements the same way everywhere (app,
+website, thumbnails, posters, social media).
 
-Code: `apps/web/src/app/globals.css` (colours and shapes), `apps/web/src/components/Logo.tsx` (mark and wordmark),
-`apps/web/public/free-me.svg` and `apps/web/public/icons/` (app icons).
+Code: `getplay/src/index.css` (tokens and the `.glass` surface), `getplay/src/components/GlassCard.tsx`,
+`apps/web/src/app/globals.css`, `apps/web/src/components/Logo.tsx`. Icons: `getplay/public/` (`getplay-mark.svg`,
+`getplay-icon-light.svg`, `getplay-icon-dark.svg`).
 
-## The signature elements
+## The mark
 
-| Element | What it is | Where |
-| --- | --- | --- |
-| **The mark** | Nested Imigongo diamonds, open on the right (a frame that lets you out), clay inner line, Kivu-teal core and dash | Header, app icon, favicon, sign-in |
-| **The wordmark** | "free◆me" in Bricolage Grotesque ExtraBold, lower case, a clay diamond between the words | Header (phones from 400 px wide) |
-| **The facet** | Two corners cut on the diagonal (top right, bottom left) instead of rounded corners: `facet`, `facet-sm`, `facet-lg` | Video thumbnails, cards, buttons, the player, the phone bar, a Space's picture |
-| **The zigzag** | A thin clay Imigongo line: `zigzag` | Under section titles, the played part of the progress bar |
-| **The band** | Clay and kaolin zigzags on black: `imigongo-band` | Along the bottom of the Spotlight |
-| **The wall** | The Imigongo triangle pattern: `imigongo-wall` | A Space without its own banner |
-| **The diamond** | `diamond` | The create (+) button on phones, the progress-bar handle |
+Three slanted bands cut from offset circles: lime `#C6FF3D`, hot pink `#FF3D81`, electric blue `#3D5BFF`. On the white
+app icon the top band is ink `#0A0A0F` so it stays visible. The wordmark is "Getplay" in Unbounded 700.
 
 ## Colours
 
-| Name | Light | Dark | Use |
-| --- | --- | --- | --- |
-| Ink | `#1b1612` | `#14110f` (background) | Text on light, the dark background |
-| Kaolin | `#f6f0e7` (background) | `#f4ede3` | The light background, text on dark |
-| Clay | `#c24e2b` | `#d65f36` | The brand: mark, zigzag, the create button, the current tab. Never errors |
-| Kivu | `#0e857d` | `#22ada2` | Actions: Tune in, Create, Watch, links |
-| Sorghum | `#e3a63a` | `#e8b04a` | Highlights: Spotlight, Spark, Premium |
-| Error red | `#b42318` | `#ff6b6b` | Errors only |
+| Name | Hex | Use |
+| --- | --- | --- |
+| Base | `#0A0A0F` | Background |
+| Lime | `#C6FF3D` | Brand, active tab underline, progress line, hover glow, Create button |
+| Pink | `#FF3D81` | Accent, Create button edge, Like |
+| Blue | `#3D5BFF` | Accent, Create button edge |
+| White | `#FFFFFF` | All text (at least 4.5:1 against the glass) |
 
-## Type
+The background is a mesh of large, slow, heavily blurred (120px+) lime, pink and blue blobs at 25-40% opacity.
 
-- **Bricolage Grotesque** (display: headings, the wordmark), self-hosted, SIL Open Font License.
-- **Inter** (everything else).
+## Glass
+
+Every surface is a frosted panel: `rgba(255,255,255,0.10-0.14)` fill, `backdrop-filter: blur(24px) saturate(1.4)`,
+1px `rgba(255,255,255,0.22)` border, 24px radius, soft shadow with an inner top highlight. Browsers without
+`backdrop-filter` get a solid `rgba(20,20,28,0.85)` panel. On hover and press a panel lifts 4px, its border brightens
+and it glows lime (`0 0 24px rgba(198,255,61,0.35)`), with spring motion (Framer Motion).
+
+## Type and icons
+
+- **Unbounded** 700: logo and big headings. **Inter** 500/600: UI text.
+- lucide-react line icons, 2px rounded stroke. Touch targets are at least 44px and every icon button has an `aria-label`.
 
 ## Words
 
-Our own names for things are part of the brand. Use them, but every button also shows a plain label or icon people
-already know, so nobody is confused:
+Getplay uses plain words: Home, Explore, Create, Inbox, Profile, Like, Comment, Save, Share, Follow.
 
-- Home, Following, Moments, Explore, You (the main places);
-- **Space** (a creator's page), **Tune in** (follow), **Spark** (like a video), **Moments** (short videos);
-- Share and Save on buttons (plain words new users understand at once).
+## Protecting it
 
-## People's pictures
-
-One picture follows a person everywhere: the header, the phone bar, comments, Moments, messages, video cards. A Space
-without a picture of its own shows its owner's profile picture (`apps/api/src/users/pictures.ts`); a Space picture
-uploaded for the Space wins. People are round; a Space's own page shows its picture with the facet. A picture that
-cannot load shows the first letter on a fixed colour, never a broken image.
-
-## Protecting it (trade dress)
-
-Not legal advice: confirm each step with an intellectual-property lawyer in Rwanda.
-
-1. **Register the mark and the wordmark** as trademarks (Rwanda Development Board, Office of the Registrar General),
-   and in other countries Free Me grows into (Madrid System).
-2. **Register the designs** of the main screens and icons as industrial designs where the law allows it.
-3. **Check the name** "Free Me" early: it may already be registered for similar services or be hard to protect.
-4. **Use the elements consistently** and keep dated records (screenshots, campaigns, press) that show people recognise
-   them: protection for a look usually depends on recognition built over time.
-5. Keep the elements decorative: the cut corners, zigzag, band and colours are style, not how the app works, which is
-   what makes them protectable. A play button or a bottom menu bar is not.
+Not legal advice: register the Getplay name and mark as trademarks in the countries it operates in, and confirm the
+steps with an intellectual-property lawyer.

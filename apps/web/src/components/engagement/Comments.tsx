@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COMMENT_MAX } from '@free-me/shared';
+import { COMMENT_MAX } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { Avatar } from '@/components/Avatar';
 import { me } from '@/lib/me';

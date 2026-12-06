@@ -52,7 +52,7 @@ export function HubRights() {
       <div className="flex flex-wrap items-start gap-3 rounded-2xl bg-brand-soft px-5 py-4 text-[14px]">
         <Icon.Shield size={22} className="mt-0.5 shrink-0 text-brand" />
         <p className="min-w-0 flex-1">Every upload is fingerprinted, picture and sound. Your published videos are protected: if someone else uploads a copy, it is not published.
-          {r.verified ? <> You are a <b>verified rights holder</b>: you can let copies of your works through and earn from their ads, or just track them.</> : <> Rights holders (labels, studios, TV channels) can ask Free Me to verify them to earn from copies instead.</>}</p>
+          {r.verified ? <> You are a <b>verified rights holder</b>: you can let copies of your works through and earn from their ads, or just track them.</> : <> Rights holders (labels, studios, TV channels) can ask Getplay to verify them to earn from copies instead.</>}</p>
       </div>
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
 

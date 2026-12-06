@@ -44,7 +44,7 @@ export function AdminSignIn() {
         </div>
         <p className="text-[14px] text-muted">People can always sign in with a code sent to their email. Turning this on adds <b className="text-ink">Continue with Google</b> to the sign-in page.</p>
         <ol className="list-decimal space-y-3 pl-5 text-[14px]">
-          <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">Google Cloud Console → Credentials</a> (create a project if you have none), then <b>Create credentials → OAuth client ID</b> → <b>Web application</b>. The first time, Google asks you to fill in the consent screen: app name <b>Free Me</b>, your support email, and your logo.</li>
+          <li>Open <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">Google Cloud Console → Credentials</a> (create a project if you have none), then <b>Create credentials → OAuth client ID</b> → <b>Web application</b>. The first time, Google asks you to fill in the consent screen: app name <b>Getplay</b>, your support email, and your logo.</li>
           <li>Under <b>Authorised JavaScript origins</b> add:<div className="mt-1"><Copy text={g.origin} /></div></li>
           <li>Under <b>Authorised redirect URIs</b> add:<div className="mt-1"><Copy text={g.redirectUri} /></div></li>
           <li>Create it, then paste the <b>Client ID</b> and <b>Client secret</b> here and press <b>Turn on</b>.</li>

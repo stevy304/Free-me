@@ -4,7 +4,7 @@ import * as Icon from '@/components/icons';
 import type { Key } from '@/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { LanguageSelect, inputClass } from '../Pickers';
-import { languageName } from '@free-me/shared';
+import { languageName } from '@getplay/shared';
 import { api } from '@/lib/client-api';
 import type { Category } from '@/lib/types';
 import type { HubVideo } from './types';

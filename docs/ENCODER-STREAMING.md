@@ -1,19 +1,19 @@
-# Streamlabs and OBS → Free Me
+# Streamlabs and OBS → Getplay
 
-Free Me supports a **custom RTMP/RTMPS destination**. Premium creators open **Signal Room → Sources → Connect your streaming software**. No Streamlabs partnership or direct account integration is required for custom ingest.
+Getplay supports a **custom RTMP/RTMPS destination**. Premium creators open **Signal Room → Sources → Connect your streaming software**. No Streamlabs partnership or direct account integration is required for custom ingest.
 
 1. Enter a title and click **Save broadcast title**. Set visibility, recording and chat with **Save settings**.
 2. Select Streamlabs, OBS Studio or Other encoder in the connection panel.
 3. In Streamlabs Desktop, open Settings → Stream → Stream to custom ingest. In OBS, open Settings → Stream → Service: Custom.
-4. Copy the **Server URL** and **Stream key** into their separate fields. Never paste a YouTube key into Free Me.
+4. Copy the **Server URL** and **Stream key** into their separate fields. Never paste a YouTube key into Getplay.
 5. Start with H.264 video, AAC stereo at 128 kbps / 48 kHz, 720p30 at 2,500–4,000 kbps, CBR, and a 2-second keyframe interval. These are starting settings; reduce bitrate for weaker connections.
 6. Start Streaming in your encoder. **This opens an owner-only private preview.** Your followers are not notified and no encoder video is published yet.
-7. Check the preview and Stream health. Use the player's sound control to check your audio; the monitor starts muted to prevent feedback. Once playable H.264 media is arriving, click **Go live** in Free Me. Public broadcasts notify followers; Unlisted broadcasts remain link-only. Check the watch page for actual viewer playback.
+7. Check the preview and Stream health. Use the player's sound control to check your audio; the monitor starts muted to prevent feedback. Once playable H.264 media is arriving, click **Go live** in Getplay. Public broadcasts notify followers; Unlisted broadcasts remain link-only. Check the watch page for actual viewer playback.
 
 The media worker captures the publication boundary from the local HLS playlist and skips the segment already in progress. The first public picture may take several seconds to appear. Rehearsal segments remain under `prv/live/`, accessible to the owner through an authenticated manifest and 20-second signed media links. Only post-boundary segments are copied to `pub/live/` for CDN delivery. The replay uses the same boundary, including for Public replays. Stopping before Go live discards the rehearsal without creating a replay.
 8. Stop streaming in your encoder when finished. Signal Room can also end the broadcast and replace its key to prevent automatic reconnects; nginx must have the `on_update` configuration below to disconnect the existing sender. Copy the new key before your next broadcast.
 
-The browser studio's scenes, graphics and audio mixer affect browser broadcasts. Streamlabs/OBS supplies its own finished program feed. Direct Google/YouTube OAuth linking, and forwarding a Free Me broadcast to YouTube, are separate integrations and are not implemented by this custom-ingest flow.
+The browser studio's scenes, graphics and audio mixer affect browser broadcasts. Streamlabs/OBS supplies its own finished program feed. Direct Google/YouTube OAuth linking, and forwarding a Getplay broadcast to YouTube, are separate integrations and are not implemented by this custom-ingest flow.
 
 ## Stream health
 
@@ -23,7 +23,7 @@ The API reads persisted measurements; `ffprobe` and `LIVE_RTMP_HLS_DIR` belong o
 
 ## Production RTMPS
 
-Use a dedicated media host or IP. RTMPS is RTMP carried over **TLS over TCP**. YouTube uses TCP port 443 for its RTMPS ingest; Free Me can use the same convention. RTMP commonly uses TCP 1935. This is not UDP.
+Use a dedicated media host or IP. RTMPS is RTMP carried over **TLS over TCP**. YouTube uses TCP port 443 for its RTMPS ingest; Getplay can use the same convention. RTMP commonly uses TCP 1935. This is not UDP.
 
 Install nginx with `libnginx-mod-rtmp`, stunnel4, and a valid automatically renewed certificate for your actual ingest hostname. The sample files in `deploy/live/` require local addresses, certificate paths and the callback secret to be replaced before use.
 

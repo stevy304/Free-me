@@ -101,7 +101,7 @@ export class PayoutsController {
     const min = BigInt((await this.billing.settings()).payoutMinUsdCents);
     if (!bal || bal.currency !== 'USD' || bal.confirmedBalanceCents < min) throw new BadRequestException('Your available USD balance is below the withdrawal minimum.');
     const quote = makeQuote(ch.id, account.version, bal.confirmedBalanceCents, settings.rwfPerUsd, settings.feeRwf, this.billing.cfg.sessionSecret);
-    return { quote, destination: { country: account.country, currency: 'RWF', account: account.accountIdentifier, name: account.accountHolderName }, processing: 'Reviewed and sent by Free Me. A request is not a completed transfer.' };
+    return { quote, destination: { country: account.country, currency: 'RWF', account: account.accountIdentifier, name: account.accountHolderName }, processing: 'Reviewed and sent by Getplay. A request is not a completed transfer.' };
   }
 
   @Post('hub/monetisation/payouts')

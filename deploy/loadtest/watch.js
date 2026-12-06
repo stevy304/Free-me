@@ -1,4 +1,4 @@
-// Load test for Free Me with k6 (free, open source: https://k6.io; on Ubuntu `sudo apt install k6` after adding
+// Load test for Getplay with k6 (free, open source: https://k6.io; on Ubuntu `sudo apt install k6` after adding
 // k6's apt repository, or download the single binary). Run it from a machine OUTSIDE your servers:
 //
 //   BASE=https://freeme.example k6 run deploy/loadtest/watch.js                  # ramps to 500 viewers

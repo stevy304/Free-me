@@ -9,8 +9,8 @@ sudo -u freeme git fetch --quiet --tags origin
 sudo -u freeme git checkout --quiet --force "$REF"
 sudo -u freeme git reset --quiet --hard "origin/$REF" 2>/dev/null || true
 sudo -u freeme npm ci --no-audit --no-fund
-sudo -u freeme npm run build -w @free-me/api
-if systemctl list-unit-files freeme-web.service >/dev/null 2>&1 && systemctl is-enabled --quiet freeme-web; then sudo -u freeme NEXT_TELEMETRY_DISABLED=1 npm run build -w @free-me/web; fi
+sudo -u freeme npm run build -w @getplay/api
+if systemctl list-unit-files freeme-web.service >/dev/null 2>&1 && systemctl is-enabled --quiet freeme-web; then sudo -u freeme NEXT_TELEMETRY_DISABLED=1 npm run build -w @getplay/web; fi
 if [ "${MIGRATE:-0}" = 1 ]; then
   echo "Applying database migrations"
   sudo -u freeme bash -c 'set -a; . /etc/freeme/freeme.env; set +a; npx prisma migrate deploy && npm run db:seed'

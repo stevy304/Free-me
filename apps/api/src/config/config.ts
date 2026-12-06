@@ -1,4 +1,4 @@
-import { normalizeEmail, adEconomics } from '@free-me/shared';
+import { normalizeEmail, adEconomics } from '@getplay/shared';
 import { validEncoderUrl } from '../live/encoder';
 
 /**
@@ -60,7 +60,7 @@ export interface BillingConfig {
   /** Smallest amount of funds a campaign can start with. */
   adMinBudgetUsdCents: number;
   /** Cost assumptions used for the price floor; unknown costs never imply profitability. */
-  adEconomics?: import("@free-me/shared").AdCostModel;
+  adEconomics?: import("@getplay/shared").AdCostModel;
   /** Verified business badge, per year (paid after an administrator checked the business). */
   verificationUsdCents: number;
   /** Smallest balance a creator can withdraw. */
@@ -261,8 +261,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const smtp = transport === 'smtp'
     ? { host: need('SMTP_HOST'), port: Number(env.SMTP_PORT || 587), secure: env.SMTP_SECURE === 'true' || env.SMTP_PORT === '465', user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined }
     : null;
-  const from = env.MAIL_FROM?.trim() || (prod ? '' : 'Free Me <no-reply@localhost>');
-  if (!from) problems.push('MAIL_FROM is required, e.g. "Free Me <no-reply@freeme.example>".');
+  const from = env.MAIL_FROM?.trim() || (prod ? '' : 'Getplay <no-reply@localhost>');
+  if (!from) problems.push('MAIL_FROM is required, e.g. "Getplay <no-reply@freeme.example>".');
 
   const adminEmails = (env.ADMIN_EMAILS ?? '').split(',').map((e) => normalizeEmail(e)).filter((e): e is string => !!e);
   const extraOrigins = (env.EXTRA_ORIGINS ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
@@ -318,7 +318,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const email = (k: string) => { const v = env[k]?.trim(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) problems.push(`${k} must be an email address.`); return v || null; };
   const legal: LegalConfig = {
-    operatorName: env.LEGAL_OPERATOR_NAME?.trim() || 'Free Me', contactEmail: email('LEGAL_CONTACT_EMAIL'), copyrightEmail: email('COPYRIGHT_EMAIL'),
+    operatorName: env.LEGAL_OPERATOR_NAME?.trim() || 'Getplay', contactEmail: email('LEGAL_CONTACT_EMAIL'), copyrightEmail: email('COPYRIGHT_EMAIL'),
     postalAddress: env.LEGAL_POSTAL_ADDRESS?.trim() || null, jurisdiction: env.LEGAL_JURISDICTION?.trim() || null,
   };
 
@@ -350,7 +350,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const adFeeBps = count('AD_PAYMENT_FEE_BPS', 600);
   const adMarginBps = count('AD_TARGET_MARGIN_BPS', 1000);
   if (adCost !== null && adCost > 10_000_000) problems.push('AD_COST_PER_1000_USD_CENTS must not exceed 10000000.');
-  if (adFeeBps + adMarginBps >= 3000) problems.push('AD_PAYMENT_FEE_BPS + AD_TARGET_MARGIN_BPS must be below 3000 (Free Me retains 30%).');
+  if (adFeeBps + adMarginBps >= 3000) problems.push('AD_PAYMENT_FEE_BPS + AD_TARGET_MARGIN_BPS must be below 3000 (Getplay retains 30%).');
   const billing: BillingConfig = {
     adEconomics: { costPer1000UsdCents: adCost, paymentFeeBps: adFeeBps, targetMarginBps: adMarginBps },
     premiumByCountry,
@@ -390,7 +390,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   try { adEconomics(billing.adCpmUsdCents, billing.adEconomics); }
   catch (e) { problems.push(`Advertising cost model: ${(e as Error).message}`); }
-  if (problems.length) throw new ConfigError(`Free Me API configuration:\n- ${problems.join('\n- ')}`);
+  if (problems.length) throw new ConfigError(`Getplay API configuration:\n- ${problems.join('\n- ')}`);
   const apk = env.ANDROID_APK_URL?.trim();
   const androidApkUrl = apk === 'off' ? null : apk || (nodeEnv === 'test' ? null : 'https://github.com/stevy304/Free-me/releases/download/android-latest/free-me.apk');
   return {

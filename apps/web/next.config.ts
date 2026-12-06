@@ -50,7 +50,7 @@ const config: NextConfig = {
         // No plugins, no <base> hijacking, never inside another site's frame. Scripts are not restricted here: that needs
         // per-request nonces in Next.js (see SECURITY.md).
         { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
-        // Camera, microphone and screen sharing only for Free Me's own pages (Live Studio); never for embedded sites.
+        // Camera, microphone and screen sharing only for Getplay's own pages (Live Studio); never for embedded sites.
         { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()' },
       ],
     }];

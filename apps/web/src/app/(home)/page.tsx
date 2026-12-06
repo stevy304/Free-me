@@ -73,7 +73,7 @@ export default async function Current() {
                 <span className="flex items-center gap-2 text-[14px] text-white/90"><Avatar name={s.channel.name} src={s.channel.avatarUrl} size={30} />{s.channel.name} · <span suppressHydrationWarning>{followersLabel(s.channelFollowers, locale)}</span></span>
               </div>
             </div>
-            {/* The Imigongo band: Free Me's signature along the Spotlight. */}
+            {/* The Imigongo band: Getplay's signature along the Spotlight. */}
             <div aria-hidden="true" className="imigongo-band absolute inset-x-0 bottom-0" />
           </Link>
         ) : <div />}

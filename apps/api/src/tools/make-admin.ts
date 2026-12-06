@@ -1,5 +1,5 @@
 import { PrismaClient, type Role } from '@prisma/client';
-import { handleProblem, normalizeHandle } from '@free-me/shared';
+import { handleProblem, normalizeHandle } from '@getplay/shared';
 import { existsSync } from 'node:fs';
 
 /**
@@ -7,14 +7,14 @@ import { existsSync } from 'node:fs';
  * Premium feature such as Live Studio and Ad Studio). The account is created if that address never signed in.
  * With --space it also gets (or renames) its Space, with the verified badge: the platform's own official account.
  *   npm run make-admin -- someone@example.com
- *   npm run make-admin -- someone@example.com --space "Free Me" --handle freeme
+ *   npm run make-admin -- someone@example.com --space "Getplay" --handle freeme
  * To keep someone administrator on every server, also list the address in ADMIN_EMAILS.
  */
 function option(name: string) { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1]?.trim() : undefined; }
 
 async function main() {
   const email = process.argv[2]?.trim().toLowerCase();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { console.error('Usage: npm run make-admin -- someone@example.com [--space "Free Me" --handle freeme]'); process.exit(1); }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { console.error('Usage: npm run make-admin -- someone@example.com [--space "Getplay" --handle freeme]'); process.exit(1); }
   const space = option('space');
   const handle = option('handle');
   // Reserved handles (freeme, admin…) are kept for the platform itself: allowed here, refused to everyone else.

@@ -19,7 +19,7 @@ export const rw: Partial<Record<Key, string>> = {
   'header.upgrade': 'Zamura',
   'header.signIn': 'Injira',
   'header.notifications': 'Imenyesha',
-  'header.home': 'Ahabanza kuri Free Me',
+  'header.home': 'Ahabanza kuri Getplay',
 
   'create.uploadVideo': 'Shyiraho videwo',
   'create.postMoment': 'Shyiraho Moment',
@@ -150,7 +150,7 @@ export const rw: Partial<Record<Key, string>> = {
   'space.new': 'Umwanya mushya',
   'time.justNow': 'ubu nyine',
 
-  'login.title': 'Injira kuri Free Me',
+  'login.title': 'Injira kuri Getplay',
   'login.subtitle': 'Reba, ukurikire kandi urema. Uri mushya? Kwinjira bigufungurira konti.',
   'login.email': 'Aderesi imeyili',
   'login.sendCode': 'Mpa kode yo kwinjira kuri imeyili',
@@ -172,7 +172,7 @@ export const rw: Partial<Record<Key, string>> = {
   'login.or': 'cyangwa',
 
   'settings.language': 'Ururimi',
-  'settings.languageHint': 'Ururimi rwa Free Me kuri iki gikoresho no kuri konti yawe.',
+  'settings.languageHint': 'Ururimi rwa Getplay kuri iki gikoresho no kuri konti yawe.',
 
   // Topics (by slug; a new topic without a translation shows its stored name)
   'topic.autos-vehicles': 'Imodoka n’ibinyabiziga',
@@ -354,7 +354,7 @@ export const rw: Partial<Record<Key, string>> = {
   'plans.month.one': 'Ukwezi {count}',
   'plans.month.other': 'Amezi {count}',
   'plans.yourFamily': 'Umuryango wawe',
-  'plans.familyHint': 'Abandi bantu bagera kuri {count}, ukoresheje imeyili ya konti yabo ya Free Me. Babona Plus igihe cyose ibyo wishyuye bikiri byiza.',
+  'plans.familyHint': 'Abandi bantu bagera kuri {count}, ukoresheje imeyili ya konti yabo ya Getplay. Babona Plus igihe cyose ibyo wishyuye bikiri byiza.',
   'plans.remove': 'Kuraho',
   'plans.nobody': 'Nta muntu urongerwaho.',
   'plans.add': 'Ongeraho',
@@ -517,7 +517,7 @@ export const rw: Partial<Record<Key, string>> = {
 
   // Premium
   'premium.badge': 'Ikirango cya Premium',
-  'premium.badgeText': 'Ikimenyetso cya zahabu cya Premium kuri Space yawe, videwo n’ibiganiro. (Ikimenyetso cy’icyatsi cya Verified ni icya Spaces Free Me yagenzuriye umwirondoro.)',
+  'premium.badgeText': 'Ikimenyetso cya zahabu cya Premium kuri Space yawe, videwo n’ibiganiro. (Ikimenyetso cy’icyatsi cya Verified ni icya Spaces Getplay yagenzuriye umwirondoro.)',
   'premium.earn': 'Injiza amafaranga muri videwo zawe',
   'premium.earnText': 'Injiza amafaranga ava ku matangazo anyura kuri videwo zawe n’igihe abanyamuryango bamara bazireba.',
   'premium.live': 'Live Studio',
@@ -655,14 +655,14 @@ export const rw: Partial<Record<Key, string>> = {
   'payout.sApproved': 'Yemerewe koherezwa',
   'payout.sRejected': 'Yasubijwe kuri konti',
   'payout.aPending': 'Konti itegereje kugenzurwa',
-  'payout.aVerified': 'Yagenzuwe na Free Me',
+  'payout.aVerified': 'Yagenzuwe na Getplay',
   'payout.aRejected': 'Amakuru akeneye guhindurwa',
   'payout.ready': 'Konti yawe yagenzuwe iteguye.',
   'payout.savedForReview': 'Amakuru ya konti yabitswe ngo agenzurwe.',
   'payout.requested': 'Gusaba kubikuza byoherejwe. Bikurikirane hasi.',
   'payout.title': 'Konti yawe yo kwakiriraho',
   'payout.pilot': 'Igerageza mu Rwanda · MTN Mobile Money · byishyurwa mu RWF',
-  'payout.ownName': 'Koresha konti iri mu mazina yawe. Free Me igenzura amakuru mbere y’uko usaba kubikuza. Kugenzura konti bitandukanye n’ikirango cya Premium.',
+  'payout.ownName': 'Koresha konti iri mu mazina yawe. Getplay igenzura amakuru mbere y’uko usaba kubikuza. Kugenzura konti bitandukanye n’ikirango cya Premium.',
   'payout.number': 'Nimero ya MTN MoMo',
   'payout.name': 'Amazina ari kuri konti',
   'payout.save': 'Bika amakuru yo kwakira',
@@ -718,8 +718,8 @@ export const rw: Partial<Record<Key, string>> = {
   'notices.askReview': 'Kugira ngo usabe kongera kugenzurwa, subiza imeyili yo gukuraho.',
 
   // Page titles and sign-in errors
-  'meta.plansDesc': 'Gahunda za Free Me ku bareba (Free, Plus, Family & TV) no ku bahanzi (Starter, Creator pass, Pro).',
-  'meta.premiumDesc': 'Free Me Premium: ikirango cya Premium, kwinjiza amafaranga muri videwo zawe na Live Studio.',
+  'meta.plansDesc': 'Gahunda za Getplay ku bareba (Free, Plus, Family & TV) no ku bahanzi (Starter, Creator pass, Pro).',
+  'meta.premiumDesc': 'Getplay Premium: ikirango cya Premium, kwinjiza amafaranga muri videwo zawe na Live Studio.',
   'login.eGoogleUnavailable': 'Kwinjira na Google ntibiboneka ubu. Koresha kode ya imeyili.',
   'login.eGoogleCancelled': 'Kwinjira na Google byahagaritswe.',
   'login.eGoogleExpired': 'Kwinjira na Google byatinze cyangwa byafunguriwe mu yindi mushakisha. Ongera ugerageze.',
@@ -736,7 +736,7 @@ export const rw: Partial<Record<Key, string>> = {
   'foryou.topic': '{topic} n’ibindi',
   'foryou.following': 'Bivuye kuri Space ukurikira',
   'foryou.trending': 'Birarebwa cyane ubu',
-  'foryou.new': 'Gishya kuri Free Me',
+  'foryou.new': 'Gishya kuri Getplay',
   'foryou.popular': 'Abareba barayikunda',
   'foryou.setting': 'Koresha ibyo ndeba n’ibyo nkunda muri “Ibyawe”',
   'foryou.settingHint': 'Bifunze: hakoreshwa gusa ingingo wahisemo na Spaces ukurikira. Amateka yawe arabikwa uko byagenda kose.',
