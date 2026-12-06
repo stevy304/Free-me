@@ -676,14 +676,15 @@ function SeekPreview({ hover, cue, label }: { hover: { x: number; w: number }; c
 
 /** How subtitles look, chosen by the viewer and remembered on this device. */
 interface CaptionStyle { size: 's' | 'm' | 'l' | 'xl'; bg: 'box' | 'solid' | 'none'; color: 'white' | 'yellow' | 'cyan' }
-const CC_DEFAULT: CaptionStyle = { size: 'm', bg: 'box', color: 'white' };
+// No box by default: white text with a dark outline, readable on any picture (a box can still be chosen).
+const CC_DEFAULT: CaptionStyle = { size: 'm', bg: 'none', color: 'white' };
 const CC_SIZE: Record<CaptionStyle['size'], string> = { s: 'text-[11px] sm:text-[15px]', m: 'text-[13px] sm:text-[19px]', l: 'text-[16px] sm:text-[24px]', xl: 'text-[19px] sm:text-[30px]' };
-const CC_BG: Record<CaptionStyle['bg'], string> = { box: 'bg-[rgb(5_10_10/0.8)]', solid: 'bg-black', none: 'bg-transparent [text-shadow:0_0_3px_#000,0_0_3px_#000,0_1px_2px_#000]' };
+const CC_BG: Record<CaptionStyle['bg'], string> = { box: 'bg-[rgb(5_10_10/0.8)]', solid: 'bg-black', none: 'bg-transparent [text-shadow:0_0_2px_#000,0_0_4px_#000,0_1px_3px_rgb(0_0_0/0.9),0_0_10px_rgb(0_0_0/0.55)]' };
 const CC_COLOR: Record<CaptionStyle['color'], string> = { white: 'text-white', yellow: 'text-[#ffe14d]', cyan: 'text-[#7ff3ff]' };
 function useCaptionStyle(): [CaptionStyle, (patch: Partial<CaptionStyle>) => void] {
   const [style, setStyle] = useState<CaptionStyle>(CC_DEFAULT);
-  useEffect(() => { try { const saved = JSON.parse(store.get('fm_cc_style') ?? 'null'); if (saved) setStyle({ ...CC_DEFAULT, ...saved }); } catch { /* ignore a broken value */ } }, []);
-  const update = useCallback((patch: Partial<CaptionStyle>) => setStyle((cur) => { const next = { ...cur, ...patch }; store.set('fm_cc_style', JSON.stringify(next)); return next; }), []);
+  useEffect(() => { try { const saved = JSON.parse(store.get('fm_cc_style') ?? 'null'); if (saved) setStyle({ ...CC_DEFAULT, ...saved, ...(saved.v === 2 ? {} : { bg: CC_DEFAULT.bg }) }); } catch { /* ignore a broken value */ } }, []);
+  const update = useCallback((patch: Partial<CaptionStyle>) => setStyle((cur) => { const next = { ...cur, ...patch }; store.set('fm_cc_style', JSON.stringify({ ...next, v: 2 })); return next; }), []);
   return [style, update];
 }
 
