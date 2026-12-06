@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
 import { CaptionError, toWebVtt } from '../src/media/captions';
+import { forgetSecrets, saveSecrets } from '../src/settings/secrets';
 
 // Captions with the local storage driver, and automatic captions with a stand-in for whisper.cpp that behaves like
 // it: writes <-of>.vtt and reports the language it detected. Jobs run inside the API (no Redis).
@@ -14,6 +17,10 @@ const fakeWhisper = join(dir, 'whisper-cli');
 const model = join(dir, 'ggml-base.bin');
 const argsLog = join(dir, 'whisper-args.txt');
 let ctx: Awaited<ReturnType<typeof makeApp>>;
+// A stand-in for Anthropic's Messages API (used only once a key is saved): translates subtitle lines as "EN:<line>",
+// and as the moderator publishes videos and titles but rejects what is said.
+let claude: Server;
+let claudeCalls: Array<{ model: string; text: string }> = [];
 
 beforeAll(async () => {
   writeFileSync(model, 'not a real model');
@@ -27,10 +34,28 @@ if [ -n "$tr" ]; then printf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nGood m
 printf 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nHabari za asubuhi\\n\\n00:00:02.000 --> 00:00:04.000\\n<font color="red">Karibu</font>\\n' > "$of.vtt"
 `);
   chmodSync(fakeWhisper, 0o755);
-  ctx = await makeApp({ redis: false, storageDir, env: { WHISPER_CPP_PATH: fakeWhisper, WHISPER_MODEL: model, WHISPER_THREADS: '2' } });
+  claude = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const j = JSON.parse(body);
+      const c = j.messages[0].content;
+      const text = typeof c === 'string' ? c : (c as Array<{ type: string; text?: string }>).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+      claudeCalls.push({ model: j.model, text });
+      let answer: unknown;
+      const lines = /<lines>\n([\s\S]*)\n<\/lines>/.exec(text);
+      if (lines) answer = { lines: (JSON.parse(lines[1]) as string[]).map((l) => `EN:${l}`) };
+      else if (text.startsWith('What is said')) answer = { decision: 'reject', category: 'harassment', confidence: 0.95, reason: 'What is said threatens a person.' };
+      else answer = { decision: 'publish', category: 'none', confidence: 0.95, reason: 'Fine.' };
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ id: 'msg_test', type: 'message', role: 'assistant', model: j.model, stop_sequence: null, stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify(answer) }] }));
+    });
+  });
+  await new Promise<void>((r) => claude.listen(0, '127.0.0.1', r));
+  ctx = await makeApp({ redis: false, storageDir, env: { WHISPER_CPP_PATH: fakeWhisper, WHISPER_MODEL: model, WHISPER_THREADS: '2', SAFETY_ANTHROPIC_URL: `http://127.0.0.1:${(claude.address() as AddressInfo).port}` } });
 }, 60_000);
-beforeEach(async () => { await resetDb(ctx.prisma); ctx.mail.outbox.length = 0; await ctx.clearLimits(); });
-afterAll(async () => { await ctx.app.close(); rmSync(dir, { recursive: true, force: true }); });
+beforeEach(async () => { await resetDb(ctx.prisma); forgetSecrets(); claudeCalls = []; ctx.mail.outbox.length = 0; await ctx.clearLimits(); });
+afterAll(async () => { await ctx.app.close(); claude.close(); rmSync(dir, { recursive: true, force: true }); });
 
 test('SRT and WebVTT become clean WebVTT: times normalised, markup and notes dropped, bad cues skipped', () => {
   const srt = '﻿1\r\n00:00:01,500 --> 00:00:03,000\r\nHello <i>world</i>\r\n<script>alert(1)</script>there\r\n\r\n2\r\n00:00:05,000 --> 00:00:04,000\r\nBackwards\r\n\r\n3\r\n1:02:03,4 --> 1:02:05,000\r\nLate line\r\n';
@@ -125,4 +150,41 @@ test('automatic captions after processing: language detected, stored as automati
   await new MediaJobs(ctx.prisma, ctx.app.get(STORAGE), ctx.config, null).transcode(id, true);
   expect(readFileSync(argsLog, 'utf8')).toContain('-l fr');
   expect((await c.agent.get(`/api/hub/videos/${id}`)).body.video.captions.map((x: any) => `${x.language}:${x.source}`)).toEqual(['en:AUTO', 'fr:AUTO', 'sw:UPLOADED']);
+}, 180_000);
+
+test('with an Anthropic key: Claude Haiku translates the subtitles into English, then checks what is said (and uploaded subtitles) after publishing', async () => {
+  await saveSecrets(ctx.prisma, ctx.config, { ANTHROPIC_API_KEY: 'sk-ant-api03-test0123456789abcdefghijklmnop' }, 'test');
+  writeFileSync(argsLog, '');
+  const clip = join(dir, 'talk2.mp4');
+  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=4', '-c:v', 'libx264', '-preset', 'ultrafast', '-c:a', 'aac', '-shortest', clip]);
+  const c = await signIn(ctx.http, ctx.mail, 'speaker@example.com');
+  await c.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'speaker', name: 'Speaker' }).expect(201);
+  const data = readFileSync(clip);
+  const start = (await c.agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'talk2.mp4', sizeBytes: data.length }).expect(201)).body;
+  const urls = (await c.agent.post(`/api/uploads/${start.videoId}/parts`).set('Origin', WEB).send({ partNumbers: [1] }).expect(200)).body.urls;
+  const etag = (await c.agent.put(urls[1].replace(WEB, '')).set('Origin', WEB).set('Content-Type', 'application/octet-stream').send(data).expect(200)).headers.etag;
+  await c.agent.post(`/api/uploads/${start.videoId}/complete`).set('Origin', WEB).send({ parts: [{ partNumber: 1, etag }] }).expect(200);
+  const id = start.videoId as string;
+
+  let held = null as Date | null;
+  for (let i = 0; i < 200 && !held; i++) { await new Promise((r) => setTimeout(r, 300)); held = (await ctx.prisma.video.findUniqueOrThrow({ where: { id } })).reviewHoldAt; }
+  // English subtitles by Claude, line by line with the same timings (Whisper did not translate).
+  expect((await c.agent.get(`/api/videos/${id}/captions/en.vtt`).expect(200)).text).toBe('WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nEN:Habari za asubuhi\n\n00:00:02.000 --> 00:00:04.000\nEN:Karibu\n');
+  expect(readFileSync(argsLog, 'utf8')).not.toContain('-tr');
+  const translate = claudeCalls.find((x) => x.text.includes('<lines>'))!;
+  expect(translate).toMatchObject({ model: 'claude-haiku-5-5' });
+  expect(translate.text).toContain('Spoken language: sw');
+  // Then the moderator read what is said and its translation: the published video is hidden, the creator told why.
+  const check = claudeCalls.find((x) => x.text.startsWith('What is said'))!;
+  expect(check.text).toContain('Habari za asubuhi');
+  expect(check.text).toContain('English translation:\nEN:Habari za asubuhi');
+  expect(held).not.toBeNull();
+  expect(await ctx.prisma.video.findUniqueOrThrow({ where: { id } })).toMatchObject({ safetyDecision: 'reject', safetyReason: 'What is said threatens a person.' });
+  await request(ctx.http).get(`/api/videos/${id}`).expect(404);
+
+  // Subtitles a creator uploads are checked the same way.
+  claudeCalls = [];
+  await c.agent.put(`/api/hub/videos/${id}/captions/fr`).set('Origin', WEB).set('Content-Type', 'text/vtt').send('WEBVTT\n\n00:00.000 --> 00:04.000\nBonjour à tous\n').expect(200);
+  for (let i = 0; i < 50 && !claudeCalls.some((x) => x.text.startsWith('What is said')); i++) await new Promise((r) => setTimeout(r, 100));
+  expect(claudeCalls.find((x) => x.text.startsWith('What is said'))?.text).toContain('Bonjour à tous');
 }, 180_000);

@@ -5,6 +5,7 @@ import type Hls from 'hls.js';
 import type { Clip } from '../data';
 import { hlsSettings, networkRecoveries, weakConnection } from '../network';
 import { PlaybackCounts, type From } from '../playback-counts';
+import { useSubtitles } from '../subtitles';
 import { GlassCard } from './GlassCard';
 import { VideoScene } from './VideoScene';
 
@@ -38,6 +39,7 @@ export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress
   const src = clip.playbackUrl;
   const preload = near && !weakConnection();
   const load = !!src && (active || preload);
+  const subtitle = useSubtitles(el, clip.id, active && !!src && !clip.demo);
 
   // Views and watch time: sent when the page is hidden or closed, and when the clip is left.
   useEffect(() => {
@@ -145,6 +147,13 @@ export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress
           onTimeUpdate={onTime} onPlay={() => setPaused(false)} onPause={() => { setPaused(true); void counts.current?.flush(); }}
           onWaiting={() => setBuffering(true)} onPlaying={() => setBuffering(false)} onCanPlay={() => setBuffering(false)}
           onError={() => { if (!hls.current) setFailed(true); }} />
+      )}
+
+      {/* Subtitles, above the caption. */}
+      {active && subtitle.text && (
+        <p className="pointer-events-none absolute inset-x-8 bottom-[200px] z-[5] text-center sm:bottom-[212px] lg:bottom-[120px]" aria-live="off">
+          <span className="whitespace-pre-line rounded-lg bg-black/65 px-2 py-0.5 text-[15px] font-semibold leading-relaxed [box-decoration-break:clone]">{subtitle.text}</span>
+        </p>
       )}
 
       {/* Buffering: a quiet lime ring, only once it lasts. */}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { From } from './playback-counts';
+import { useSubtitlesOn } from './subtitles';
 import { AnimatePresence, MotionConfig, motion, useMotionValue } from 'framer-motion';
 import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import type { VideoCard } from './api';
@@ -94,6 +95,7 @@ export function App() {
 
   // Where the Moments on screen come from: a link someone shared, a list picked in Home or Explore, or a feed.
   const feedSource: From['source'] = picked ? (picked.from === 'explore' ? 'explore' : 'home') : linked && active === 0 ? (document.referrer ? 'external' : 'direct') : tab === 'following' ? 'subscriptions' : 'moments';
+  const [subtitles, toggleSubtitles] = useSubtitlesOn();
   const playing = screen === 'moments' && !!clip;
   const realProgress = clip?.playbackUrl ? progress : null;
   const lime = 'mt-5 min-h-12 w-full rounded-full bg-lime font-semibold text-base shadow-[0_0_24px_rgba(198,255,61,0.35)]';
@@ -150,6 +152,13 @@ export function App() {
                         {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
                       </GlassButton>
                     </div>
+              )}
+              {/* Subtitles on or off (under the sound button), for every video. */}
+              {playing && clip?.playbackUrl && (
+                <button type="button" aria-label="Subtitles" aria-pressed={subtitles} onClick={toggleSubtitles}
+                  className={`absolute z-20 grid h-8 place-items-center rounded-md px-1.5 text-[12px] font-extrabold tracking-wide ${subtitles ? 'bg-white text-ink' : 'icon-shadow border border-white/70 text-white'} ${phone ? 'right-3.5 top-[112px] mt-[env(safe-area-inset-top)]' : 'right-[22px] top-[140px] mt-[env(safe-area-inset-top)]'}`}>
+                  CC
+                </button>
               )}
               {feed.demo && !picked && (
                 <div className="pointer-events-none absolute inset-x-0 top-[84px] z-20 flex justify-center pt-[env(safe-area-inset-top)]">

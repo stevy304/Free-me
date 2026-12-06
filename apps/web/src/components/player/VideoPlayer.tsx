@@ -702,13 +702,14 @@ function useCaptions(video: React.RefObject<HTMLVideoElement | null>, captions: 
     const saved = store.get('fm_cc');
     if (saved === 'off' || !captions.length) { setCc(null); return; }
     const nav = typeof navigator !== 'undefined' ? navigator.language.slice(0, 2) : '';
-    setCc(captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => !c.auto)?.language ?? captions[0].language);
+    // The viewer's choice, then their language, then English (every video in another language gets English).
+    setCc(captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => c.language === 'en')?.language ?? captions.find((c) => !c.auto)?.language ?? captions[0].language);
   }, [langs]); // eslint-disable-line react-hooks/exhaustive-deps
   const chooseCc = useCallback((lang: string | null | 'last') => {
     if (lang === 'last') {
       const saved = store.get('fm_cc');
       const nav = typeof navigator !== 'undefined' ? navigator.language.slice(0, 2) : '';
-      lang = captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions[0]?.language ?? null;
+      lang = captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => c.language === 'en')?.language ?? captions[0]?.language ?? null;
     }
     setCc(lang);
     store.set('fm_cc', lang ?? 'off');

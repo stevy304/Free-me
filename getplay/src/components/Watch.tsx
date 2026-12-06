@@ -7,6 +7,7 @@ import type { Live } from '../hooks';
 import { count } from '../lib';
 import { hlsSettings } from '../network';
 import { PlaybackCounts, type From } from '../playback-counts';
+import { useSubtitles, useSubtitlesOn } from '../subtitles';
 import { Avatar, Verified } from './ActionRail';
 import { CommentsPanel } from './CommentsPanel';
 import { GlassCard } from './GlassCard';
@@ -70,6 +71,8 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
     };
   }, [video.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const subtitle = useSubtitles(el, video.id, !!video.playbackUrl);
+  const [subtitlesOn, toggleSubtitles] = useSubtitlesOn();
   const liked = live.reaction === 'like';
   const pill = (on?: boolean) => `flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[14px] font-semibold ${on ? 'bg-kaolin text-ink' : 'glass glass-interactive'}`;
 
@@ -79,6 +82,15 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
         <div className="relative aspect-video w-full">
           {ad && <PreRoll key={`${video.id}-${ad.campaignId}`} ad={ad} videoId={video.id} onDone={() => setAd(null)} />}
           <video ref={el} controls={!ad} playsInline poster={video.thumbnailUrl ?? undefined} aria-label={video.title} className="absolute inset-0 h-full w-full bg-black object-contain" />
+          {subtitle.text && !ad && (
+            <p className="pointer-events-none absolute inset-x-6 bottom-12 z-[5] text-center">
+              <span className="whitespace-pre-line rounded-md bg-black/70 px-2 py-0.5 text-[14px] font-semibold leading-relaxed [box-decoration-break:clone] sm:text-[17px]">{subtitle.text}</span>
+            </p>
+          )}
+          {subtitle.has && !ad && (
+            <button type="button" aria-label="Subtitles" aria-pressed={subtitlesOn} onClick={toggleSubtitles}
+              className={`absolute right-2 top-2 z-10 grid h-8 place-items-center rounded-md px-1.5 text-[12px] font-extrabold tracking-wide ${subtitlesOn ? 'bg-white text-ink' : 'border border-white/70 text-white'}`}>CC</button>
+          )}
           <button type="button" onClick={onBack} aria-label="Back to Home" className="icon-shadow absolute left-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full text-white hover:bg-white/15"><ArrowLeft size={22} /></button>
         </div>
       </div>

@@ -57,13 +57,14 @@ Copy the repository's `deploy/ubuntu` folder to each server (or clone the reposi
 
 ## Automatic captions
 
-Captions are made on the media server with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (open source, no outside service, no per-minute fees). Configure Whisper on every media worker to generate captions without creator uploads. Existing ready videos with a retained source and no caption tracks are queued in small, lower-priority batches.
+Subtitles are made on the media server with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (open source, no outside service, no per-minute fees). **`install.sh` with `ROLE=media` installs it**: it builds whisper.cpp in `/opt/whisper.cpp`, downloads the `small` model (`WHISPER_MODEL_SIZE=base` is faster, `medium` more accurate; `WHISPER=off` skips it) and adds `WHISPER_CPP_PATH`, `WHISPER_MODEL` and `WHISPER_THREADS` to `/etc/freeme/freeme.env`. Existing ready videos with a kept source file and no subtitles are then done in small, lower-priority batches.
 
-1. On each media server: `sudo apt-get install -y build-essential cmake git`, then
-   `sudo git clone https://github.com/ggml-org/whisper.cpp /opt/whisper.cpp && cd /opt/whisper.cpp && sudo cmake -B build && sudo cmake --build build -j --config Release`
-2. A model: `sudo bash ./models/download-ggml-model.sh small` (multilingual; `base` is faster, `medium` more accurate). Model files are 0.1–1.5 GB.
-3. In `/etc/freeme/freeme.env`: `WHISPER_CPP_PATH=/opt/whisper.cpp/build/bin/whisper-cli`, `WHISPER_MODEL=/opt/whisper.cpp/models/ggml-small.bin`, optionally `WHISPER_THREADS=4`; restart the workers.
-4. `/api/admin/system` then shows `autoCaptions: true`. Transcription runs after a video is ready; on 4 cores, the `small` model takes roughly as long as the video, `base` about a third (estimates; measure on your hardware).
+After each video is ready:
+1. Whisper writes subtitles in the language spoken.
+2. English subtitles are added for every video in another language (`AUTO_CAPTIONS_ENGLISH=false` turns this off). With an Anthropic key (Administration → Secrets), Claude Haiku 5.5 translates them line by line; without one, or if that fails, Whisper translates the speech.
+3. What is said (and its English translation) is checked by the AI moderator: a video whose words break the Community Guidelines is hidden and the creator is told why (they can appeal); a borderline one leaves feeds and search. Subtitles a creator uploads are checked the same way.
+
+`/api/admin/system` shows `autoCaptions: true` once Whisper is set up. On 4 cores the `small` model takes about as long as the video, `base` about a third (estimates; measure on your hardware). Whisper hears Kinyarwanda poorly (it is not one of its trained languages), so creators speaking Kinyarwanda should upload their own subtitles for the best result.
 
 Payment receipts are sent by the worker using the configured SMTP transport. Apply the database migrations before restarting the API and worker. Only newly confirmed payments are queued for receipts.
 
