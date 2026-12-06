@@ -8,13 +8,19 @@ import type { Live } from '../hooks';
 import { GlassCard } from './GlassCard';
 import { VideoCard } from './VideoCard';
 
-/** One ad after this many videos (as on the web app's Moments). */
+/** The first ad comes after AD_FIRST videos, then one after every AD_EVERY more (as on the web app's Moments). */
+const AD_FIRST = 3;
 const AD_EVERY = 6;
+/** Where ad `slot` (1, 2, …) goes: after this many videos. */
+const adAt = (slot: number) => AD_FIRST + (slot - 1) * AD_EVERY;
+/** The ad slot that follows the n-th video, if any. */
+const slotAfter = (n: number) => (n >= AD_FIRST && (n - AD_FIRST) % AD_EVERY === 0 ? (n - AD_FIRST) / AD_EVERY + 1 : null);
 type Row = { kind: 'clip'; clip: Clip; i: number } | { kind: 'ad'; ad: MomentAd; after: string; slot: number };
 
 /**
- * A full-height, snap-scrolling column: one video per screen, with a paid ad after every AD_EVERY videos when `ads`
- * is on (asked for just before it is reached; none for Plus members or when no campaign can show). Arrow keys move between videos; the next page loads
+ * A full-height, snap-scrolling column: one video per screen, with paid ads while scrolling when `ads` is on (after
+ * AD_FIRST videos, then every AD_EVERY; a short feed gets one at its end), each asked for just before it is reached
+ * (none for Plus members or when no campaign can show). Arrow keys move between videos; the next page loads
  * while three videos are still left, so scrolling never waits.
  */
 export function Feed({ clips, initial = 0, active, onActive, live, muted, onMutedChange, progress, loading, error, done, onMore, onRetry,
@@ -36,11 +42,12 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
     const out: Row[] = [];
     clips.forEach((clip, i) => {
       out.push({ kind: 'clip', clip, i });
-      const slot = (i + 1) / AD_EVERY;
-      if (Number.isInteger(slot) && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: clip.id, slot });
+      // A feed that ends before the first place still gets its one ad, after the last video.
+      const slot = slotAfter(i + 1) ?? (done && i === clips.length - 1 && clips.length < AD_FIRST ? 1 : null);
+      if (slot && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: clip.id, slot });
     });
     return out;
-  }, [clips, ads]);
+  }, [clips, ads, done]);
   const onActiveRef = useRef(onActive); onActiveRef.current = onActive;
   const rowsRef = useRef(rows); rowsRef.current = rows;
 
@@ -48,11 +55,13 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
   useEffect(() => {
     if (!showAds) return;
     const seen = active + 1;
-    const slot = Math.floor(seen / AD_EVERY) + 1;
-    if (seen < slot * AD_EVERY - 3 || slot in ads || clips.length < slot * AD_EVERY) return;
+    // The next place not yet passed, and how many videos come before it (all of them in a short feed that ended).
+    const slot = seen < AD_FIRST ? 1 : Math.floor((seen - AD_FIRST) / AD_EVERY) + 2;
+    const at = slot === 1 && done && clips.length < AD_FIRST ? clips.length : adAt(slot);
+    if (!at || seen < at - 2 || slot in ads || clips.length < at) return;
     setAds((a) => ({ ...a, [slot]: null }));
     api.momentAd().then((r) => { if (r.ad?.playbackUrl) setAds((a) => ({ ...a, [slot]: r.ad })); }).catch(() => undefined);
-  }, [showAds, active, ads, clips.length]);
+  }, [showAds, active, ads, clips.length, done]);
 
   // Opens on a chosen video (from Explore) without animating there.
   useEffect(() => { const root = box.current!; root.scrollTo({ top: initial * root.clientHeight, behavior: 'instant' }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
