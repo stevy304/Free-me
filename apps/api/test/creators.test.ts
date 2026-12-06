@@ -1,4 +1,5 @@
 import { makeApp, resetDb, signIn, WEB } from './helpers';
+import { authChanged } from '../src/auth/session-cache';
 
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 beforeAll(async () => { ctx = await makeApp({ adminEmails: ['boss@example.com'], env: { CREATOR_APPROVAL: 'on' } }); });
@@ -19,13 +20,33 @@ describe('creator access with approval on', () => {
     await agent.get(`/api/uploads/${ad.videoId}`).expect(200);
     await agent.patch(`/api/hub/videos/${ad.videoId}`).set('Origin', WEB).send({ title: 'Sale' }).expect(200);
 
-    // The rest of Creator Hub stays for creators.
-    await agent.get('/api/hub/videos').expect(403);
-    await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'vlog.mp4', sizeBytes: 1000 }).expect(403);
+    // Longer videos and the rest of Creator Hub stay for creators (its list shows only what the Space has).
+    await agent.get('/api/hub/videos').expect(200);
+    expect((await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'vlog.mp4', sizeBytes: 1000 }).expect(403)).body.message).toMatch(/Moments .* are free/);
     const own = await ctx.prisma.video.create({ data: { channel: { connect: { handle: 'shop' } }, title: 'Vlog', status: 'READY', visibility: 'PRIVATE' } });
     await agent.get(`/api/hub/videos/${own.id}`).expect(403);
 
     await agent.delete(`/api/hub/videos/${ad.videoId}`).set('Origin', WEB).expect((r) => expect(r.status).toBeLessThan(300));
+  });
+
+  test('creating a Space and posting Moments are free; longer videos need an invitation, an approval or an upgrade', async () => {
+    const { agent } = await signIn(ctx.http, ctx.mail, 'dancer@example.com');
+    await agent.post('/api/channels').set('Origin', WEB).send({ handle: 'dancer', name: 'Dancer' }).expect(201);
+    expect(await roles(agent)).toEqual(['VIEWER']);
+
+    // A Moment: no approval, no plan, and it uses none of the free uploads.
+    const m = (await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'dance.mp4', sizeBytes: 1000, moment: true }).expect(201)).body;
+    expect(await ctx.prisma.video.findUnique({ where: { id: m.videoId }, select: { isShort: true, isAd: true } })).toEqual({ isShort: true, isAd: false });
+    expect((await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'dancer' } })).uploadCount).toBe(0);
+    await agent.get(`/api/uploads/${m.videoId}`).expect(200);
+    await agent.patch(`/api/hub/videos/${m.videoId}`).set('Origin', WEB).send({ title: 'Kigali steps' }).expect(200);
+
+    // A longer video: refused, until an upgrade (Creator pass) counts as the creator role.
+    await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'film.mp4', sizeBytes: 1000 }).expect(403);
+    const dancer = await ctx.prisma.user.update({ where: { email: 'dancer@example.com' }, data: { creatorPassUntil: new Date(Date.now() + 365 * 86_400_000) } });
+    authChanged(dancer.id);
+    expect((await agent.get('/api/creators/application').expect(200)).body.canUpload).toBe(true);
+    await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'film.mp4', sizeBytes: 1000 }).expect(201);
   });
 
   test('an administrator may do everything, creator work included, without being approved as a creator', async () => {

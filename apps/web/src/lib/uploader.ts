@@ -51,7 +51,7 @@ export class VideoUpload {
   private compressed = false;
   private compressing: AbortController | null = null;
 
-  constructor(readonly original: File, private readonly onChange: (s: UploadSnapshot) => void, private readonly options: { ad?: boolean; compress?: boolean } = {}) {
+  constructor(readonly original: File, private readonly onChange: (s: UploadSnapshot) => void, private readonly options: { ad?: boolean; moment?: boolean; compress?: boolean } = {}) {
     this.file = original;
     this.snap = { state: 'starting', videoId: null, title: original.name.replace(/\.[^.]+$/, ''), sent: 0, total: original.size, bytesPerSecond: 0, secondsLeft: null, error: null, reconnecting: false, compress: null };
   }
@@ -104,7 +104,7 @@ export class VideoUpload {
         this.transferMs = 0;
         this.retries = 0;
         this.peakParallel = 0;
-        const r = await api<{ videoId: string; title: string; partSize: number; partCount: number }>('/uploads', { body: { fileName: this.file.name, sizeBytes: this.file.size, ...(this.options.ad ? { ad: true } : {}) } });
+        const r = await api<{ videoId: string; title: string; partSize: number; partCount: number }>('/uploads', { body: { fileName: this.file.name, sizeBytes: this.file.size, ...(this.options.ad ? { ad: true } : {}), ...(this.options.moment ? { moment: true } : {}) } });
         if (this.snap.state === 'cancelled') {
           await api(`/uploads/${r.videoId}`, { method: 'DELETE', body: {} });
           return;

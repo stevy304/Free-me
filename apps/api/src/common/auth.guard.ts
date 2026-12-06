@@ -1,11 +1,16 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, SetMetadata, UnauthorizedException, createParamDecorator } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Role } from '@prisma/client';
+import type { Role, User } from '@prisma/client';
 import type { AppRequest, AuthContext } from './request';
 
 const AUTH_KEY = 'fm:auth';
-/** Administrators may do everything: they pass every role check. */
-export const hasRole = (roles: readonly Role[], role: Role) => roles.includes('ADMIN') || roles.includes(role);
+/**
+ * Whether this account has a role. Administrators pass every role check. The creator role comes from an invitation or
+ * an approved application, or with an upgrade: an active Creator pass or Premium counts as it.
+ */
+export const hasRole = (user: Pick<User, 'roles'> & Partial<Pick<User, 'creatorPassUntil' | 'premiumUntil'>>, role: Role, now = new Date()) =>
+  user.roles.includes('ADMIN') || user.roles.includes(role)
+  || (role === 'CREATOR' && ((!!user.creatorPassUntil && user.creatorPassUntil > now) || (!!user.premiumUntil && user.premiumUntil > now)));
 /** The route needs a signed-in, active account; with roles, at least one of them. */
 export const RequireAuth = (...roles: Role[]) => SetMetadata(AUTH_KEY, { roles });
 
@@ -19,17 +24,19 @@ export class AuthGuard implements CanActivate {
     const auth = ctx.switchToHttp().getRequest<AppRequest>().auth;
     if (!auth) throw new UnauthorizedException('Sign in to continue.');
     if (auth.user.status !== 'ACTIVE') throw new ForbiddenException('This account is not active.');
-    if (rule.roles.length && !rule.roles.some((r) => hasRole(auth.user.roles, r))) throw new ForbiddenException('You do not have permission to do this.');
+    if (rule.roles.length && !rule.roles.some((r) => hasRole(auth.user, r))) throw new ForbiddenException('You do not have permission to do this.');
     return true;
   }
 }
 
+export const LONG_VIDEO_RULE = 'Moments (vertical, up to 3 minutes) are free for every Space. Longer videos need an upgrade (Creator pass or Premium), an invitation, or an approved application for free uploads.';
+
 /**
- * Creator Hub and uploads are for creators, except ad videos: any signed-in account with a Space can upload, list and
- * delete the videos it advertises with (Ad Studio), without being approved as a creator.
+ * What any account with a Space may upload and manage without being a creator: its Moments (free, like short-video
+ * apps) and its ads (Ad Studio). Everything else (longer videos, the rest of Creator Hub) needs the creator role.
  */
-export function requireCreatorUnlessAd(auth: AuthContext, isAd: boolean): void {
-  if (!isAd && !hasRole(auth.user.roles, 'CREATOR')) throw new ForbiddenException('Only creators can do this. Ads can be made from Ad Studio by any account.');
+export function requireCreatorUnless(auth: AuthContext, free: boolean): void {
+  if (!free && !hasRole(auth.user, 'CREATOR')) throw new ForbiddenException(LONG_VIDEO_RULE);
 }
 
 /** The signed-in account (routes with @RequireAuth), or null on public routes. */

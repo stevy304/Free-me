@@ -66,7 +66,7 @@ export function CreateMoment({ session, onNeedSignIn, onSpaceCreated, onClose, o
   const post = () => {
     if (!picked) return;
     setProblem(null);
-    const u = new VideoUpload(picked.file, setSnap, { compress: false });
+    const u = new VideoUpload(picked.file, setSnap, { compress: false, moment: true });
     upload.current = u; void u.start();
   };
   const cancel = () => { void upload.current?.cancel(); upload.current = null; setSnap(null); };
