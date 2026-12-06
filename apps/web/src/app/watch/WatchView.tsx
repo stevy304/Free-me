@@ -170,10 +170,10 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
   const phoneIcon = 'facet-sm grid h-10 w-10 shrink-0 place-items-center bg-white/[0.09] text-white';
   const menuItems = (
     <>
-      {!initialViewer.isOwner && <button type="button" role="menuitemcheckbox" aria-checked={reaction === 'dislike'} onClick={() => { setMenu(false); void react('dislike'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface"><Icon.NotForMe size={20} filled={reaction === 'dislike'} /><span className="flex-1 text-left">{t('watch.notForMe')}</span><span className="text-[11px] text-muted">{t('watch.private')}</span></button>}
-      {!initialViewer.isOwner && <button type="button" role="menuitem" onClick={() => need('report')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface"><Icon.Flag size={20} />{t('watch.report')}</button>}
-      {!initialViewer.isOwner && <Link role="menuitem" href={`/legal/copyright/notice?v=${v.id}`} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface"><Icon.Copyright size={20} />{t('watch.copyright')}</Link>}
-      <Link role="menuitem" href="/trail" className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface"><Icon.Trail size={20} />{t('watch.yourTrail')}</Link>
+      {!initialViewer.isOwner && <button type="button" role="menuitemcheckbox" aria-checked={reaction === 'dislike'} onClick={() => { setMenu(false); void react('dislike'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.NotForMe size={20} filled={reaction === 'dislike'} /><span className="flex-1 text-left">{t('watch.notForMe')}</span><span className="text-[11px] text-muted">{t('watch.private')}</span></button>}
+      {!initialViewer.isOwner && <button type="button" role="menuitem" onClick={() => need('report')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Flag size={20} />{t('watch.report')}</button>}
+      {!initialViewer.isOwner && <Link role="menuitem" href={`/legal/copyright/notice?v=${v.id}`} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Copyright size={20} />{t('watch.copyright')}</Link>}
+      <Link role="menuitem" href="/trail" className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Trail size={20} />{t('watch.yourTrail')}</Link>
     </>
   );
   const meta = <span suppressHydrationWarning>{viewsLabel(views, locale)} · {v.publishedAt ? timeAgo(v.publishedAt, locale) : t('watch.notPublished')}</span>;
@@ -252,7 +252,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
               <button type="button" onClick={() => need('save')} aria-pressed={saved} className={`facet-sm flex h-10 items-center gap-1.5 bg-white/[0.08] px-3.5 text-[14px] font-semibold transition-colors hover:bg-white/[0.08] ${saved ? 'bg-[#22ada2]/15' : ''}`}><Icon.Bookmark size={16} filled={saved} />{saved ? t('watch.saved') : t('watch.save')}</button>
               <div className="relative">
                 <button type="button" onClick={() => setMenu((m) => !m)} aria-label={t('watch.moreActions')} aria-haspopup="menu" aria-expanded={menu} className="facet-sm grid h-10 w-10 place-items-center bg-white/[0.08] transition-colors hover:bg-white/[0.14]"><Icon.More size={18} /></button>
-                {menu && <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-[240px] rounded-2xl border border-line bg-elevated p-1.5 text-ink shadow-[var(--shadow)]">{menuItems}</div>}
+                {menu && <div role="menu" className="absolute right-0 top-full z-40 mt-2 w-[240px] rounded-2xl border border-line glass-menu p-1.5 text-ink shadow-[var(--shadow)]">{menuItems}</div>}
               </div>
             </div>
           </div>
@@ -296,11 +296,15 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
             </aside>
           )}
         </div>
-        {/* Phones: More opens as a sheet at the bottom. */}
+        {/* Phones: More opens as a sheet from the bottom, as on YouTube: the page dimmed behind, a handle, big rows. */}
         {menu && (
           <>
-            <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
-            <div role="menu" className="fixed inset-x-3 bottom-3 z-40 rounded-2xl border border-line bg-elevated p-1.5 shadow-[var(--shadow)] sm:hidden">{menuItems}</div>
+            <div className="fixed inset-0 z-30 bg-black/50 sm:hidden" onClick={() => setMenu(false)} aria-hidden />
+            <div role="menu" className="glass-menu fixed inset-x-0 bottom-0 z-40 rounded-t-3xl border-t border-line px-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 text-ink shadow-[0_-12px_40px_rgb(0_0_0/0.45)] sm:hidden">
+              <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-muted/40" aria-hidden />
+              {menuItems}
+              <button type="button" onClick={() => setMenu(false)} className="mt-1 w-full rounded-xl border-t border-line px-3 py-3.5 text-center text-[15px] font-semibold hover:bg-surface">{t('watch.close')}</button>
+            </div>
           </>
         )}
       </section>
@@ -369,7 +373,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
       </div>
       {/* Phones: About and Conversation open as panels under the video, as in video apps. */}
       {sheet && (
-        <div role="dialog" aria-modal="true" aria-label={sheet === 'about' ? t('watch.about') : t('watch.conversation')} className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(100dvh-56.25vw)] flex-col rounded-t-2xl bg-elevated shadow-[0_-12px_32px_rgb(0_0_0/0.18)] sm:hidden">
+        <div role="dialog" aria-modal="true" aria-label={sheet === 'about' ? t('watch.about') : t('watch.conversation')} className="glass-menu fixed inset-x-0 bottom-0 z-40 flex h-[calc(100dvh-56.25vw)] flex-col rounded-t-3xl border-t border-line text-ink shadow-[0_-12px_40px_rgb(0_0_0/0.45)] sm:hidden">
           <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
             <p className="text-[16px] font-bold">{sheet === 'about' ? t('watch.about') : t('watch.conversation')}</p>
             <button type="button" onClick={() => setSheet(null)} aria-label={t('watch.close')} className="grid h-9 w-9 place-items-center rounded-full hover:bg-surface"><Icon.Close size={20} /></button>
