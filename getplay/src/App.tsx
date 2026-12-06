@@ -13,7 +13,7 @@ import { Explore, Profile, Soon } from './components/Screens';
 import { Sidebar } from './components/Sidebar';
 import { SignIn } from './components/SignIn';
 import { TopBar, type FeedTab } from './components/TopBar';
-import type { Screen } from './components/nav';
+import type { Place, Screen } from './components/nav';
 
 /** A shared link (?v=<id>) opens For You on that video. */
 const linked = new URLSearchParams(location.search).get('v') ?? undefined;
@@ -65,6 +65,12 @@ export function App() {
     } catch { /* the person closed the share sheet */ }
   };
   const go = (s: Screen) => { setScreen(s); setSheet(false); if (s !== 'home') setPicked(null); };
+  /** The bottom bar and sidebar: Home is For You, Following is Home's other feed. */
+  const place: Place = screen === 'home' && !picked ? (tab === 'following' ? 'following' : 'home') : screen;
+  const goPlace = (p: Place) => {
+    if (p === 'home' || p === 'following') { go('home'); setPicked(null); const t = p === 'home' ? 'foryou' : 'following'; if (t !== tab) { setTab(t); setActive(0); } }
+    else go(p);
+  };
   const changeTab = (t: FeedTab) => { setPicked(null); setTab(t); setActive(0); };
   const openSearch = () => { go('explore'); window.setTimeout(() => search.current?.focus(), 60); };
   const openPicked = (list: Clip[], index: number) => { setPicked({ clips: list, index }); setActive(index); setScreen('home'); };
@@ -83,13 +89,13 @@ export function App() {
 
   const home = () => {
     if (tab === 'following' && !picked && session.status === 'signed-out') {
-      return <Soon title="See who you follow" text="Sign in, follow creators with the + on their picture, and their videos land here."><button type="button" onClick={() => needSignIn('Sign in to see who you follow')} className={lime}>Sign in</button></Soon>;
+      return <Soon title="Tune in to Spaces" text="Sign in, tune in to creators with the + under their picture, and their videos land here."><button type="button" onClick={() => needSignIn('Sign in to see the Spaces you tune in to')} className={lime}>Sign in</button></Soon>;
     }
     if (!clips.length) {
       if (feed.loading || session.status === 'loading') return <div className="grid h-full place-items-center"><span className="gp-spinner h-12 w-12 rounded-full border-[3px] border-white/25 border-t-lime" role="status" aria-label="Loading videos" /></div>;
       if (feed.error) return <Soon title="Videos did not load" text={feed.error}><button type="button" onClick={feed.retry} className={lime}>Try again</button></Soon>;
       return tab === 'following'
-        ? <Soon title="Nobody here yet" text="Follow creators with the + on their picture in For You, and their videos will show up here." />
+        ? <Soon title="Nobody here yet" text="Tune in to creators with the + under their picture in Home, and their videos will show up here." />
         : <Soon title="No videos yet" text="Be the first: post a short vertical video and it will show up here." />;
     }
     return (
@@ -105,7 +111,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <MeshBackground />
       <div className="mx-auto flex h-dvh items-center justify-center gap-6 lg:p-4">
-        <Sidebar screen={screen} onScreen={go} onCreate={create} />
+        <Sidebar place={place} onPlace={goPlace} onCreate={create} />
 
         <main className="relative h-dvh w-full overflow-clip lg:h-[calc(100dvh-2rem)] lg:w-[calc((100dvh-2rem)*9/16)] lg:rounded-[32px] lg:border lg:border-white/20 lg:shadow-[0_24px_80px_rgba(0,0,0,0.5)]">
           {screen === 'home' && (
@@ -141,7 +147,7 @@ export function App() {
             : <Soon title="Inbox" text="Sign in to see messages and activity."><button type="button" onClick={() => needSignIn('Sign in to see your inbox')} className={lime}>Sign in</button></Soon>)}
           {screen === 'profile' && <Profile session={session} onSignIn={() => needSignIn(null)} onSignOut={() => { void signOut(); say('Signed out'); }} />}
 
-          <BottomNav screen={screen} onScreen={go} onCreate={create} progress={realProgress} progressKey={clip?.id ?? ''} showProgress={playing} />
+          <BottomNav place={place} onPlace={goPlace} onCreate={create} progress={realProgress} progressKey={clip?.id ?? ''} showProgress={playing} />
 
           <AnimatePresence>
             {sheet && !wide && clip && (

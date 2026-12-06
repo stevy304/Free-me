@@ -47,8 +47,10 @@ export function SignIn({ reason, onDone, onClose }: { reason: string | null; onD
   const primary = 'mt-4 flex min-h-12 w-full items-center justify-center rounded-full bg-lime font-semibold text-base shadow-[0_0_24px_rgba(198,255,61,0.35)] transition disabled:opacity-50';
 
   return (
-    <motion.div role="dialog" aria-modal="true" aria-labelledby="signin-title" className="glass glass-reading absolute inset-x-2 bottom-2 z-50 rounded-[28px] p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:w-[400px] sm:-translate-x-1/2 sm:-translate-y-1/2"
+    <motion.div role="dialog" aria-modal="true" aria-labelledby="signin-title" className="glass glass-reading absolute inset-x-2 bottom-2 z-50 overflow-hidden rounded-[28px] p-6 pt-8 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:w-[400px] sm:-translate-x-1/2 sm:-translate-y-1/2"
       initial={{ y: '105%', opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: '105%', opacity: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 36 }}>
+      {/* The Imigongo band along the top of the sheet. */}
+      <div aria-hidden className="imigongo-band absolute inset-x-0 top-0" />
       <div className="flex items-center justify-between">
         {step === 'code'
           ? <GlassButton label="Use another email" onClick={() => { setStep('email'); setError(null); }} className="rounded-full"><ArrowLeft size={20} /></GlassButton>

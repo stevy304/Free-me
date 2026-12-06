@@ -53,7 +53,7 @@ export function ActionRail({ clip, live, onLike, onComment, onSave, onShare, onF
     <div className={`relative ${phone ? 'mt-1' : 'mb-2'}`}>
       <Avatar name={name} url={clip.channel.avatarUrl} palette={clip.palette} size={phone ? 38 : 48} className="border-2 border-white/80 shadow-lg" />
       {!isOwner && (
-        <motion.button type="button" aria-label={live.following ? `Unfollow ${name}` : `Follow ${name}`} aria-pressed={live.following} onClick={onFollow}
+        <motion.button type="button" aria-label={live.following ? `Tuned in to ${name}: stop` : `Tune in to ${name}`} aria-pressed={live.following} onClick={onFollow}
           className={`absolute -bottom-3 left-1/2 grid h-6 w-6 -translate-x-1/2 place-items-center rounded-full text-base shadow-[0_0_14px_rgba(198,255,61,0.55)] before:absolute before:-inset-2.5 before:content-[''] ${live.following ? 'bg-white' : 'bg-lime'}`}
           whileTap={{ scale: 0.85 }} whileHover={{ scale: 1.12 }} transition={{ type: 'spring', stiffness: 500, damping: 18 }}>
           <AnimatePresence mode="wait" initial={false}>
@@ -66,7 +66,7 @@ export function ActionRail({ clip, live, onLike, onComment, onSave, onShare, onF
     </div>
   );
   return (
-    <div className={`absolute z-10 flex flex-col items-center lg:bottom-6 ${phone ? 'bottom-[104px] right-1 gap-1.5' : 'bottom-[132px] right-3 gap-4'}`} onClick={(e) => e.stopPropagation()}>
+    <div className={`absolute z-10 flex flex-col items-center lg:bottom-6 ${phone ? 'bottom-[96px] right-1 gap-1.5' : 'bottom-[108px] right-3 gap-4'}`} onClick={(e) => e.stopPropagation()}>
       {!phone && creator}
       <Action phone={phone} label={`${liked ? 'Unlike' : 'Like'}${live.loaded ? `, ${count(live.likes)} likes` : ''}`} text={live.loaded ? count(live.likes) : '…'} on={liked} onClick={onLike} tint="var(--gp-pink)" icon={(n) => <Heart size={n} strokeWidth={2} fill={liked ? 'currentColor' : 'none'} />} />
       <Action phone={phone} label={!live.commentsOpen ? 'Comments are off' : live.loaded ? `Comments, ${count(live.comments)}` : 'Comments'} text={!live.loaded ? '…' : live.commentsOpen ? count(live.comments) : 'Off'} onClick={onComment} tint="var(--gp-lime)" icon={(n) => <MessageCircle size={n} strokeWidth={2} />} />

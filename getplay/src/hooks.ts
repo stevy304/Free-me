@@ -139,12 +139,12 @@ export function useLive(signedIn: boolean, needSignIn: (why: string, intent?: In
       for (const x of theirs) out[x.id] = { ...(l[x.id] ?? blank(x)), following };
       return out;
     });
-    return act(c, 'follow', 'Sign in to follow creators', { following: on }, async () => {
+    return act(c, 'follow', 'Sign in to tune in to creators', { following: on }, async () => {
       spread(on);
       try {
         const r = await api.follow(c.channel.handle, on);
         spread(r.following);
-        say(r.following ? `Following @${c.channel.handle}` : `Unfollowed @${c.channel.handle}`);
+        say(r.following ? `Tuned in to @${c.channel.handle}` : `No longer tuned in to @${c.channel.handle}`);
         return { following: r.following };
       } catch (e) { spread(!on); throw e; }
     });
@@ -166,7 +166,7 @@ export function useLive(signedIn: boolean, needSignIn: (why: string, intent?: In
       } else if (kind === 'save' && !base.saved) {
         await api.save(c.id, true); setLive((l) => ({ ...l, [c.id]: { ...base, saved: true } })); say('Saved to Kept');
       } else if (kind === 'follow' && !base.following) {
-        const r = await api.follow(c.channel.handle, true); setLive((l) => ({ ...l, [c.id]: { ...base, following: r.following } })); say(`Following @${c.channel.handle}`);
+        const r = await api.follow(c.channel.handle, true); setLive((l) => ({ ...l, [c.id]: { ...base, following: r.following } })); say(`Tuned in to @${c.channel.handle}`);
       }
     } catch (e) { say(e instanceof Error ? e.message : 'That did not work.'); }
   };
