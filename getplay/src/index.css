@@ -51,6 +51,14 @@ body {
   .glass { background: rgba(20, 20, 28, 0.85); }
 }
 
+/* Glass for reading over moving video (comments, sign-in): the same frosted edge over a dark tint, so white text keeps
+   at least 4.5:1 contrast even on a bright picture. */
+.glass-reading {
+  background: linear-gradient(rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.10)), rgba(12, 12, 18, 0.66);
+  -webkit-backdrop-filter: blur(32px) saturate(1.4);
+  backdrop-filter: blur(32px) saturate(1.4);
+}
+
 .glass-interactive {
   transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s;
 }
@@ -77,3 +85,10 @@ body {
   .gp-progress, .gp-live-dot { animation: none; }
   .gp-progress { transform: scaleX(0.35); }
 }
+
+/* Loading: a lime ring, and shimmering placeholders for lists. */
+@keyframes gp-spin { to { transform: rotate(360deg); } }
+.gp-spinner { animation: gp-spin 0.8s linear infinite; }
+@keyframes gp-shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+.gp-shimmer { background: linear-gradient(90deg, rgba(255,255,255,0.08) 25%, rgba(255,255,255,0.18) 50%, rgba(255,255,255,0.08) 75%); background-size: 200% 100%; animation: gp-shimmer 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .gp-spinner { animation-duration: 2.4s; } .gp-shimmer { animation: none; } }
