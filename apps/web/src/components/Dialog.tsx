@@ -19,7 +19,7 @@ export function Dialog({ open, onClose, title, children, footer, wide = false }:
     <dialog
       ref={ref} onClose={onClose} onCancel={(e) => { e.preventDefault(); onClose(); }} aria-label={title}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className={`m-0 h-[100dvh] max-h-none w-full max-w-none bg-elevated p-0 text-ink backdrop:bg-black/60 sm:m-auto sm:h-auto sm:max-h-[min(88dvh,820px)] sm:rounded-3xl sm:shadow-[var(--shadow)] ${wide ? 'sm:w-[640px]' : 'sm:w-[440px]'}`}
+      className={`m-0 h-[100dvh] max-h-none w-full max-w-none glass-menu p-0 text-ink backdrop:bg-black/60 sm:m-auto sm:h-auto sm:max-h-[min(88dvh,820px)] sm:rounded-3xl sm:shadow-[var(--shadow)] ${wide ? 'sm:w-[640px]' : 'sm:w-[440px]'}`}
     >
       {open && (
         <div className="flex h-full max-h-[inherit] flex-col">

@@ -14,8 +14,10 @@ import { expectCode } from './codes';
 const LOG = process.env.E2E_API_LOG ?? '';
 const run = Date.now().toString(36);
 
-async function signedIn(browser: Browser, email: string, returnTo = '/'): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
+const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
+
+async function signedIn(browser: Browser, email: string, returnTo = '/', context: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
+  const page = await (await browser.newContext(context)).newPage();
   await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}`);
   await page.getByLabel('Email address').fill(email);
   const code = expectCode(email);
@@ -58,6 +60,27 @@ test('like, save, comment, history, report; a moderator removes the video; the c
   const errors: string[] = [];
   viewer.on('pageerror', (e) => errors.push(e.message));
   await expect(async () => { await viewer.goto(`/watch?v=${videoId}`); await expect(viewer.getByRole('heading', { name: title })).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 30_000 });
+
+  // Phones: menus open as sheets from the bottom, whole on screen (YouTube's pattern). Screenshots go with the results.
+  const onScreen = async (page: Page, name: string) => {
+    const box = (await page.getByRole('menu').boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(PHONE.viewport.width + 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(PHONE.viewport.height + 1);
+    await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
+  };
+  const fanPhone = await signedIn(browser, `fan.${run}@example.com`, `/watch?v=${videoId}`, PHONE);
+  await fanPhone.getByRole('button', { name: 'More actions' }).click();
+  await expect(fanPhone.getByRole('menu').getByRole('menuitem', { name: 'Report' })).toBeVisible();
+  await onScreen(fanPhone, 'phone-watch-more');
+  await fanPhone.getByRole('menu').getByRole('button', { name: 'Close' }).click();
+  await expect(fanPhone.getByRole('menu')).toBeHidden();
+  const creatorPhone = await signedIn(browser, `lake.${run}@example.com`, '/', PHONE);
+  await creatorPhone.getByRole('button', { name: 'Create' }).click();
+  await expect(creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('menuitem', { name: 'Upload video' })).toBeVisible();
+  await onScreen(creatorPhone, 'phone-create');
+  await creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('button', { name: 'Close' }).click();
+  await fanPhone.context().close(); await creatorPhone.context().close();
   await viewer.getByRole('button', { name: /^Spark/ }).click();
   await expect(viewer.getByRole('button', { name: 'Spark (1)' })).toHaveAttribute('aria-pressed', 'true');
 

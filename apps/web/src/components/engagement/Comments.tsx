@@ -144,11 +144,13 @@ function CommentItem({ c, videoId, onChange, onRemoved, onReplied, isReply = fal
           <button type="button" aria-label={t('comments.actions')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)} className="grid h-9 w-9 place-items-center rounded-full opacity-100 hover:bg-surface sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"><Icon.More size={20} /></button>
           {menu && (
             <>
-              <div className="fixed inset-0 z-30" onClick={() => setMenu(false)} />
-              <div role="menu" className="absolute right-0 top-10 z-40 min-w-[160px] rounded-xl bg-elevated py-2 shadow-[var(--shadow)]">
-                {c.can.pin && <button type="button" role="menuitem" onClick={pin} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface"><Icon.Pin size={18} />{c.isPinned ? t('comments.unpin') : t('comments.pin')}</button>}
-                {c.can.edit && <button type="button" role="menuitem" onClick={() => { setMenu(false); setEditing(true); }} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface"><Icon.Pencil size={18} />{t('comments.edit')}</button>}
-                {c.can.delete && <button type="button" role="menuitem" onClick={remove} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface"><Icon.Trash size={18} />{t('comments.remove')}</button>}
+              <div className="fixed inset-0 z-30 max-sm:bg-black/50" onClick={() => setMenu(false)} aria-hidden />
+              {/* Phones: a sheet from the bottom (a menu here would be cut off by the scrolling conversation). */}
+              <div role="menu" className="glass-menu absolute right-0 top-10 z-40 min-w-[160px] rounded-xl border border-line py-2 shadow-[var(--shadow)] max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:px-2 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:pt-2.5">
+                <div className="mx-auto mb-1.5 h-1 w-10 rounded-full bg-muted/40 sm:hidden" aria-hidden />
+                {c.can.pin && <button type="button" role="menuitem" onClick={pin} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:rounded-xl max-sm:py-3.5 max-sm:text-[15px]"><Icon.Pin size={18} />{c.isPinned ? t('comments.unpin') : t('comments.pin')}</button>}
+                {c.can.edit && <button type="button" role="menuitem" onClick={() => { setMenu(false); setEditing(true); }} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:rounded-xl max-sm:py-3.5 max-sm:text-[15px]"><Icon.Pencil size={18} />{t('comments.edit')}</button>}
+                {c.can.delete && <button type="button" role="menuitem" onClick={remove} className="flex w-full items-center gap-3 px-4 py-2 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:rounded-xl max-sm:py-3.5 max-sm:text-[15px]"><Icon.Trash size={18} />{t('comments.remove')}</button>}
               </div>
             </>
           )}
