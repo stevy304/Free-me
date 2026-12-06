@@ -130,8 +130,8 @@ export function UploadDialog() {
   const bar = snap ? (snap.state === 'done' ? (video?.processingProgress ?? 0) : snap.state === 'compressing' ? (snap.compress?.progress ?? 0) * 100 : snap.total ? (snap.sent / snap.total) * 100 : 0) : 0;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="launchpad-title">
-      <div className="flex h-full w-full max-w-[960px] flex-col overflow-hidden bg-elevated sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="launchpad-title">
+      <div className="glass-menu flex h-full w-full max-w-[960px] flex-col overflow-hidden text-ink sm:h-auto sm:border sm:border-line sm:max-h-[92dvh] sm:rounded-2xl">
         <header className="flex items-center justify-between border-b border-line px-6 py-4">
           <div className="min-w-0">
             <h2 id="launchpad-title" className="text-[20px] font-semibold">{t('upload.launchpad')}</h2>

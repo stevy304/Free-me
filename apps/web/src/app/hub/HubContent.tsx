@@ -150,8 +150,8 @@ export function HubContent({ handle }: { handle: string }) {
       )}
       </>}
       {editing && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 sm:p-6" role="dialog" aria-modal="true" aria-label={t('hub.videoDetails')}>
-          <div className="flex h-full w-full max-w-3xl flex-col overflow-hidden bg-elevated sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('hub.videoDetails')}>
+          <div className="glass-menu flex h-full w-full max-w-3xl flex-col overflow-hidden text-ink sm:h-auto sm:border sm:border-line sm:max-h-[92dvh] sm:rounded-2xl">
             <header className="flex items-center justify-between border-b border-line px-6 py-4"><h2 className="text-[20px] font-semibold">{t('hub.videoDetails')}</h2><button type="button" onClick={() => setEditing(null)} aria-label={t('watch.close')} className="rounded-full p-2 hover:bg-surface"><Icon.Close size={22} /></button></header>
             <div className="overflow-y-auto px-6 py-6"><VideoDetailsForm video={editing} onSaved={(v) => { setEditing(v); setVideos((list) => list!.map((x) => (x.id === v.id ? v : x))); }} /></div>
           </div>
