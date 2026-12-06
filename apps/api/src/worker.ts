@@ -208,7 +208,7 @@ async function main() {
         const job = { name: playable ? 'upgrade' : 'transcode', videoId } as const;
         await enqueue(job);
       }
-    } else await Promise.all([jobs.views.flush(), jobs.progress.flush()]); // flush-views: counts and resume positions
+    } else await Promise.all([jobs.views.flush(), jobs.reach.flush(), jobs.progress.flush()]); // flush-views: counts, reach and resume positions
   }, { connection: connection(), prefix: config.media.queuePrefix, concurrency: 1 });
 
   // Live from OBS and TV encoders: nginx-rtmp (on this server) writes HLS to LIVE_RTMP_HLS_DIR; copy it to storage

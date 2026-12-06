@@ -361,6 +361,7 @@ model Video {
   tags                  VideoTag[]
   captions              Caption[]
   dailyStats            VideoDailyStat[]
+  sourceStats           VideoSourceStat[]
   notifications         Notification[]
   /// When followers were told about this video (once, the first time it is public and ready).
   announcedAt           DateTime?
@@ -1015,6 +1016,37 @@ model VideoDailyStat {
 
   @@id([videoId, day])
   @@index([day])
+}
+
+/// Reach per video, day and traffic source (media/sources.ts), like YouTube Studio: impressions (cards seen on screen),
+/// and the views and watch time that came from each source
+model VideoSourceStat {
+  videoId               String
+  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  day                   DateTime          @db.Date
+  /// for-you, home, subscriptions, explore, search, related, channel, playlist, history, moments, notifications, external, direct
+  source                String
+  impressions           Int               @default(0)
+  views                 Int               @default(0)
+  watchSeconds          BigInt            @default(0)
+
+  @@id([videoId, day, source])
+  @@index([day])
+}
+
+/// Every feed together, per day, source, reason shown ("For you") and position: whether the recommendation weights work
+/// (ALGORITHM.md, "Tuning")
+model FeedStat {
+  day                   DateTime          @db.Date
+  source                String
+  reason                String
+  /// 1-based place in the list (50 = 50 and after; 0 = unknown)
+  position              Int
+  impressions           Int               @default(0)
+  views                 Int               @default(0)
+  watchSeconds          BigInt            @default(0)
+
+  @@id([day, source, reason, position])
 }
 
 // -------------------------------------------------------------

@@ -143,9 +143,13 @@ not with the number of viewers.
 
 The weights above are set by hand. To tune them with evidence:
 
-1. **Log impressions and outcomes.** "Shown" is already kept per viewer for two days (`rec:seen:*`). Add, per card
-   shown: position, reason, and whether it was opened and how much was watched.
-2. **Measure per reason and weight set** the share opened and the watch time per impression, and compare two
+1. **Log impressions and outcomes (done).** Every card at least half on screen for a second is an impression
+   (`apps/web/src/lib/reach.ts`, `POST /videos/impressions`), counted once per viewer, video and place each hour. The
+   card's source, reason and position travel with the view it leads to, and later watch time goes to the same source
+   (`apps/api/src/media/sources.ts`). Totals are kept per day in `FeedStat` (source × reason × position) and
+   `VideoSourceStat` (per video and source). `GET /admin/recommendations/report?days=` shows the click-through rate and
+   watch seconds per impression by source, by "For you" reason and by position.
+2. **Measure per reason and weight set** (per reason: the report above) the share opened and the watch time per impression, and compare two
    weight sets on random halves of viewers (A/B), watching session length and "Not for me" rates.
 3. **Learn the weights** (logistic regression on "watched more than 50%" over the features above) once there are
    enough impressions; keep the same features, guards and mix rules.

@@ -11,6 +11,7 @@ import { Header } from './Header';
 import { MobileDock } from './MobileDock';
 import { UploadsProvider } from '../hub/UploadsContext';
 import { UploadDialog } from '../hub/UploadDialog';
+import { startReach } from '@/lib/reach';
 
 export function AppShell({ viewer, locale, lang, children }: { viewer: Viewer | null; locale: string; lang: Lang; children: ReactNode }) {
   // Keeps the theme right if React ever re-renders <html>, and follows the device when it switches light/dark.
@@ -22,6 +23,8 @@ export function AppShell({ viewer, locale, lang, children }: { viewer: Viewer | 
     return () => mq.removeEventListener('change', follow);
   }, []);
   useEffect(() => { setupPwa(); }, []);
+  // Impressions and traffic sources for Creator Hub (lib/reach.ts).
+  useEffect(() => startReach(), []);
   // An image that cannot load (a removed or moved file) is hidden instead of showing a broken icon: the tinted box
   // behind every thumbnail and avatar shows through. One listener for the whole app.
   useEffect(() => {
