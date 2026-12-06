@@ -25,6 +25,25 @@ test('signed in on a small phone: every main page fits the screen and the header
   // Premium is in the account menu on phones, as on YouTube: no Upgrade button squeezing the header.
   await expect(header.getByRole('link', { name: 'Upgrade' })).toBeHidden();
 
+  // Tapping the dock: the next page (or its loading screen) is on screen at once, and going back to a page opened
+  // a moment ago is instant (kept 30 s). Times go in the report.
+  const dock = page.getByRole('navigation', { name: 'Main' }).last();
+  const tap = async (name: string, path: string) => {
+    const start = Date.now();
+    await dock.getByRole('link', { name }).click();
+    await page.waitForURL((u) => u.pathname === path);
+    await expect(dock.getByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    const ms = Date.now() - start;
+    test.info().annotations.push({ type: 'timing', description: `${name}: ${ms} ms` });
+    console.log(`tap ${name} → ${path}: ${ms} ms`);
+    return ms;
+  };
+  await page.waitForLoadState('networkidle');
+  await tap('Following', '/following');
+  await tap('Home', '/');
+  await tap('Following', '/following');
+  expect(await tap('Home', '/'), 'back to a page opened a moment ago').toBeLessThan(1500);
+
   for (const path of ['/', '/explore', '/following', '/trail', '/premium', '/settings']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');

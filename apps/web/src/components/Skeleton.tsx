@@ -129,3 +129,22 @@ export function TableSkeleton({ label = 'Loading' }: { label?: string }) {
     </Loading>
   );
 }
+
+/** Moments: the dark stage and a tall frame, so the feed appears where the skeleton was. */
+export function MomentsSkeleton() {
+  return (
+    <Loading label="Loading Moments" className="grid h-[100dvh] place-items-center bg-black md:h-[calc(100dvh-4rem)]">
+      <div className="aspect-[9/16] h-full max-h-[calc(100dvh-6.5rem)] w-full rounded-none bg-white/[0.06] motion-safe:animate-pulse sm:w-auto sm:rounded-[1.75rem]" />
+    </Loading>
+  );
+}
+
+/** Account pages (You, Settings, Plans, Messages…): a heading and a few rows. */
+export function PageSkeleton({ label = 'Loading' }: { label?: string }) {
+  return (
+    <Loading label={label} className="mx-auto max-w-[960px] px-4 pb-16 pt-6 sm:px-6">
+      <div className="flex items-center gap-4"><Bone className="h-16 w-16 rounded-full" /><div className="flex-1 space-y-2"><Bone className="h-7 w-48" /><Bone className="h-4 w-32" /></div></div>
+      <div className="mt-8 space-y-3">{Array.from({ length: 6 }, (_, i) => <Bone key={i} className="h-14 w-full rounded-2xl" />)}</div>
+    </Loading>
+  );
+}
