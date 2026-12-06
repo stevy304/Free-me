@@ -28,6 +28,17 @@ describe('creator access with approval on', () => {
     await agent.delete(`/api/hub/videos/${ad.videoId}`).set('Origin', WEB).expect((r) => expect(r.status).toBeLessThan(300));
   });
 
+  test('an administrator may do everything, creator work included, without being approved as a creator', async () => {
+    const admin = await signIn(ctx.http, ctx.mail, 'boss@example.com');
+    await admin.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'boss', name: 'Boss' }).expect(201);
+    expect(await roles(admin.agent)).not.toContain('CREATOR');
+    expect((await admin.agent.get('/api/creators/application').expect(200)).body.canUpload).toBe(true);
+    await admin.agent.get('/api/hub/videos').expect(200);
+    await admin.agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'a.mp4', sizeBytes: 1000 }).expect(201);
+    await admin.agent.get('/api/moderation/reports').expect(200);
+    await admin.agent.get('/api/hub/notices').expect(200);
+  });
+
   test('a Space alone does not allow uploading; an approved application does', async () => {
     const admin = await signIn(ctx.http, ctx.mail, 'boss@example.com');
     const { agent } = await signIn(ctx.http, ctx.mail, 'chef@example.com');
