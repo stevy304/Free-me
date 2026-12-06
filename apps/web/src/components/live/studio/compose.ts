@@ -123,7 +123,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: SceneDef, g: Gra
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = g.brand.accent; ctx.fillRect(W / 2 - 60, 250, 120, 6);
       ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-      ctx.font = '800 64px system-ui, sans-serif'; ctx.fillText(scene.card.title || 'Free Me Live', W / 2, 340, W - 160);
+      ctx.font = '800 64px system-ui, sans-serif'; ctx.fillText(scene.card.title || 'Getplay Live', W / 2, 340, W - 160);
       if (scene.card.subtitle) { ctx.font = '500 30px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fillText(scene.card.subtitle, W / 2, 392, W - 200); }
       if (scene.card.countdownMin > 0) {
         const left = Math.max(0, Math.ceil(scene.card.countdownMin * 60 - (now - timing.sceneSince) / 1000));

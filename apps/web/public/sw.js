@@ -1,4 +1,4 @@
-/* Free Me service worker: lets the app be installed, shows a friendly page offline, keeps the app's own files
+/* Getplay service worker: lets the app be installed, shows a friendly page offline, keeps the app's own files
    (scripts, styles, fonts, icons) for faster starts, and shows push notifications. Videos are never cached here. */
 const VERSION = 'fm-v1';
 const OFFLINE = '/offline';
@@ -34,11 +34,11 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
-/* Push notifications: { title, body, url, tag, icon } sent by the Free Me server. */
+/* Push notifications: { title, body, url, tag, icon } sent by the Getplay server. */
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data && event.data.text() }; }
-  const title = data.title || 'Free Me';
+  const title = data.title || 'Getplay';
   event.waitUntil(self.registration.showNotification(title, {
     body: data.body || '', tag: data.tag, renotify: !!data.tag, icon: data.icon || '/icons/icon-192.png', badge: '/icons/maskable-192.png',
     data: { url: data.url || '/' },

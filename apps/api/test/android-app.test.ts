@@ -47,7 +47,7 @@ test('Digital Asset Links: the package and signing fingerprints an administrator
   const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
   const print = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(2, '0')).join(':');
   await admin.put('/api/admin/app/android/link').set('Origin', WEB).send({ packageName: 'rw.freeme.app', fingerprints: ['not-a-fingerprint'] }).expect(400);
-  await admin.put('/api/admin/app/android/link').set('Origin', WEB).send({ packageName: 'Free Me', fingerprints: [print] }).expect(400);
+  await admin.put('/api/admin/app/android/link').set('Origin', WEB).send({ packageName: 'Getplay', fingerprints: [print] }).expect(400);
   await admin.put('/api/admin/app/android/link').set('Origin', WEB).send({ packageName: 'rw.freeme.app', fingerprints: [print] }).expect(200);
   expect((await request(ctx.http).get('/api/app/android/assetlinks').expect(200)).body).toEqual([{
     relation: ['delegate_permission/common.handle_all_urls'],

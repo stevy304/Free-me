@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { BIO_MAX, DISPLAY_NAME_MAX } from '@free-me/shared';
+import { BIO_MAX, DISPLAY_NAME_MAX } from '@getplay/shared';
 
 export class UpdateProfileDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MinLength(1) @MaxLength(DISPLAY_NAME_MAX) displayName?: string;

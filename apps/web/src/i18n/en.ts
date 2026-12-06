@@ -14,7 +14,7 @@ export const en = {
   'header.findShortcut': 'Find (press /)',
   'header.create': 'Create',
   'apply.title': 'Become a creator',
-  'apply.intro': 'Free Me is open to everyone to watch. To upload videos you need an invitation or the approval of our team. This keeps the platform safe and the ad money fair.',
+  'apply.intro': 'Getplay is open to everyone to watch. To upload videos you need an invitation or the approval of our team. This keeps the platform safe and the ad money fair.',
   'apply.canUpload': 'You can upload videos.',
   'apply.openHub': 'Open Creator Hub',
   'apply.makeSpace': 'Create your Space',
@@ -36,7 +36,7 @@ export const en = {
   'header.upgrade': 'Upgrade',
   'header.signIn': 'Sign in',
   'header.notifications': 'Notifications',
-  'header.home': 'Free Me home',
+  'header.home': 'Getplay home',
 
   // Create menu
   'create.uploadVideo': 'Upload video',
@@ -176,7 +176,7 @@ export const en = {
   'time.justNow': 'just now',
 
   // Sign in
-  'login.title': 'Sign in to Free Me',
+  'login.title': 'Sign in to Getplay',
   'login.subtitle': 'Watch, follow and create. New here? Signing in creates your account.',
   'login.email': 'Email address',
   'login.sendCode': 'Email me a sign-in code',
@@ -199,7 +199,7 @@ export const en = {
 
   // Settings
   'settings.language': 'Language',
-  'settings.languageHint': 'The language of Free Me on this device and in your account.',
+  'settings.languageHint': 'The language of Getplay on this device and in your account.',
 
   // Topics (by slug; a new topic without a translation shows its stored name)
   'topic.autos-vehicles': 'Autos & Vehicles',
@@ -381,7 +381,7 @@ export const en = {
   'plans.month.one': '{count} month',
   'plans.month.other': '{count} months',
   'plans.yourFamily': 'Your family',
-  'plans.familyHint': 'Up to {count} more people, by the email of their Free Me account. They get Plus while your plan lasts.',
+  'plans.familyHint': 'Up to {count} more people, by the email of their Getplay account. They get Plus while your plan lasts.',
   'plans.remove': 'Remove',
   'plans.nobody': 'Nobody added yet.',
   'plans.add': 'Add',
@@ -544,7 +544,7 @@ export const en = {
 
   // Premium
   'premium.badge': 'Premium badge',
-  'premium.badgeText': 'A gold Premium seal on your Space, videos and conversations. (The teal Verified seal is only for Spaces whose identity Free Me checked.)',
+  'premium.badgeText': 'A gold Premium seal on your Space, videos and conversations. (The teal Verified seal is only for Spaces whose identity Getplay checked.)',
   'premium.earn': 'Earn from your videos',
   'premium.earnText': 'Earn from the ads that play on your videos and from the time members spend watching them.',
   'premium.live': 'Live Studio',
@@ -682,14 +682,14 @@ export const en = {
   'payout.sApproved': 'Approved for sending',
   'payout.sRejected': 'Returned to balance',
   'payout.aPending': 'Awaiting account review',
-  'payout.aVerified': 'Reviewed by Free Me',
+  'payout.aVerified': 'Reviewed by Getplay',
   'payout.aRejected': 'Details need updating',
   'payout.ready': 'Your reviewed account is ready.',
   'payout.savedForReview': 'Account details saved for review.',
   'payout.requested': 'Withdrawal requested. Track it below.',
   'payout.title': 'Your payout account',
   'payout.pilot': 'Rwanda pilot · MTN Mobile Money · paid in RWF',
-  'payout.ownName': 'Use a wallet in your own name. Free Me reviews the payout details before you can request a withdrawal. Account review is separate from the Premium badge.',
+  'payout.ownName': 'Use a wallet in your own name. Getplay reviews the payout details before you can request a withdrawal. Account review is separate from the Premium badge.',
   'payout.number': 'MTN MoMo number',
   'payout.name': 'Name on the wallet',
   'payout.save': 'Save payout details',
@@ -745,8 +745,8 @@ export const en = {
   'notices.askReview': 'To ask for a review, reply to the removal email.',
 
   // Page titles and sign-in errors
-  'meta.plansDesc': 'Free Me plans for viewers (Free, Plus, Family & TV) and for creators (Starter, Creator pass, Pro).',
-  'meta.premiumDesc': 'Free Me Premium: a Premium badge, earnings from your videos and Live Studio.',
+  'meta.plansDesc': 'Getplay plans for viewers (Free, Plus, Family & TV) and for creators (Starter, Creator pass, Pro).',
+  'meta.premiumDesc': 'Getplay Premium: a Premium badge, earnings from your videos and Live Studio.',
   'login.eGoogleUnavailable': 'Google sign-in is not available right now. Use an email code instead.',
   'login.eGoogleCancelled': 'Google sign-in was cancelled.',
   'login.eGoogleExpired': 'The Google sign-in took too long or was opened in another browser. Please try again.',
@@ -763,7 +763,7 @@ export const en = {
   'foryou.topic': 'More {topic}',
   'foryou.following': 'From a Space you follow',
   'foryou.trending': 'Watched a lot right now',
-  'foryou.new': 'New on Free Me',
+  'foryou.new': 'New on Getplay',
   'foryou.popular': 'Viewers keep watching this',
   'foryou.setting': 'Use what I watch and like for “For you”',
   'foryou.settingHint': 'Off: only the topics you pick and the Spaces you follow are used. Your History is kept either way.',

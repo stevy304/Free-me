@@ -8,7 +8,7 @@ import { notifyComment } from '../notifications/notify';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 import type { Channel, Comment, Profile, User } from '@prisma/client';
-import { COMMENT_MAX } from '@free-me/shared';
+import { COMMENT_MAX } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { RateLimitService } from '../common/rate-limit.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -47,7 +47,7 @@ export class CommentsController {
       id: c.id, parentId: c.parentId, content: deleted ? '' : c.content, deleted, isPinned: c.isPinned, replyCount: c.replyCount,
       createdAt: c.createdAt, editedAt: c.editedAt,
       author: deleted ? null : {
-        name: ch?.name ?? c.user.profile?.displayName ?? 'Free Me member', handle: ch?.handle ?? null,
+        name: ch?.name ?? c.user.profile?.displayName ?? 'Getplay member', handle: ch?.handle ?? null,
         avatarUrl: ch?.avatarUrl ?? c.user.profile?.avatarUrl ?? null, isCreator: ch?.id === video.channelId, isVerified: !!ch?.isVerified, badge: ch ? badgeOf(ch) : null,
       },
       can: { edit: mine && !deleted, delete: !deleted && (mine || owner || isModerator(auth)), pin: owner && !c.parentId && !deleted },

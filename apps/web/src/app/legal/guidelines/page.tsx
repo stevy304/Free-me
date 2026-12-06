@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { REPORT_REASONS } from '@free-me/shared';
+import { REPORT_REASONS } from '@getplay/shared';
 import { LegalPage } from '../LegalPage';
 import { LAST_UPDATED } from '../site';
 
@@ -24,7 +24,7 @@ export default function Guidelines() {
     <LegalPage
       path="/legal/guidelines" title="Community Guidelines" updated={LAST_UPDATED}
       intro={<>
-        <p>Free Me is for everyone, everywhere. These rules keep it a place where creators can share freely and viewers feel safe. They apply to videos, Moments, thumbnails, titles, descriptions, comments and collections.</p>
+        <p>Getplay is for everyone, everywhere. These rules keep it a place where creators can share freely and viewers feel safe. They apply to videos, Moments, thumbnails, titles, descriptions, comments and collections.</p>
         <p>Context matters: education, news, documentary, art and satire can show difficult subjects when the purpose is clear. If you are unsure, add context in the title and description.</p>
       </>}
       sections={[

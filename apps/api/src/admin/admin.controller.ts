@@ -3,7 +3,7 @@ import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsIn, IsString } from 'class-validator';
 import type { Role, UserStatus } from '@prisma/client';
-import { ROLES } from '@free-me/shared';
+import { ROLES } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';

@@ -1,4 +1,4 @@
-import { adRevenuePolicy } from '@free-me/shared';
+import { adRevenuePolicy } from '@getplay/shared';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsEmail, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
@@ -15,7 +15,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 class ReviewDto {
   @ApiProperty() @IsBoolean() approve!: boolean;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
-  @ApiPropertyOptional({ description: 'Approve an unpaid ad without payment (a test, a partner or Free Me itself). It runs at $0 a day, so it adds nothing to the revenue shared with creators.' }) @IsOptional() @IsBoolean() free?: boolean;
+  @ApiPropertyOptional({ description: 'Approve an unpaid ad without payment (a test, a partner or Getplay itself). It runs at $0 a day, so it adds nothing to the revenue shared with creators.' }) @IsOptional() @IsBoolean() free?: boolean;
 }
 class VerificationReviewDto { @IsBoolean() approve!: boolean; @IsOptional() @IsString() @MaxLength(1000) note?: string }
 class GrantDto { @ApiProperty() @IsEmail() email!: string; @ApiProperty({ enum: PREMIUM_MONTHS }) @IsInt() @Min(1) @Max(12) months!: number }
@@ -197,7 +197,7 @@ export class AdminBillingController {
       ? { status: 'ACTIVE', reviewedAt: now, startDate: now, endDate: new Date(now.getTime() + c.days * 86_400_000),
         // Priced per 1,000 views: views not delivered in the days bought may still be delivered for as many days again.
         // Funds left after the days chosen keep being spent for a while: twice as long, and at least 30 days.
-        deliverUntil: c.cpmRateCents ? new Date(now.getTime() + Math.max(2 * c.days, 30) * 86_400_000) : null, reviewNote: body.note?.trim() || (free ? 'Approved without payment by Free Me' : null),
+        deliverUntil: c.cpmRateCents ? new Date(now.getTime() + Math.max(2 * c.days, 30) * 86_400_000) : null, reviewNote: body.note?.trim() || (free ? 'Approved without payment by Getplay' : null),
         // Unpaid: $0 a day, so no revenue (and nothing for creators) is counted for money that never came in.
         ...(free && c.status === 'DRAFT' ? { dailyRateCents: 0 } : {}) }
       : { status: 'REJECTED', reviewedAt: now, reviewNote: body.note!.trim() } });

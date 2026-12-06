@@ -12,7 +12,7 @@ export const fr: Partial<Record<Key, string>> = {
   'header.findShortcut': 'Rechercher (touche /)',
   'header.create': 'Créer',
   'apply.title': 'Devenir créateur',
-  'apply.intro': 'Free Me est ouvert à tous pour regarder. Pour publier des vidéos, il faut une invitation ou l’accord de notre équipe. Cela protège la plateforme et garde l’argent de la publicité équitable.',
+  'apply.intro': 'Getplay est ouvert à tous pour regarder. Pour publier des vidéos, il faut une invitation ou l’accord de notre équipe. Cela protège la plateforme et garde l’argent de la publicité équitable.',
   'apply.canUpload': 'Vous pouvez publier des vidéos.',
   'apply.openHub': 'Ouvrir Creator Hub',
   'apply.makeSpace': 'Créer votre Space',
@@ -34,7 +34,7 @@ export const fr: Partial<Record<Key, string>> = {
   'header.upgrade': 'Passer à Premium',
   'header.signIn': 'Se connecter',
   'header.notifications': 'Notifications',
-  'header.home': 'Accueil Free Me',
+  'header.home': 'Accueil Getplay',
 
   'create.uploadVideo': 'Mettre en ligne une vidéo',
   'create.postMoment': 'Publier un Moment',
@@ -165,7 +165,7 @@ export const fr: Partial<Record<Key, string>> = {
   'space.new': 'Nouvel espace',
   'time.justNow': 'à l’instant',
 
-  'login.title': 'Se connecter à Free Me',
+  'login.title': 'Se connecter à Getplay',
   'login.subtitle': 'Regardez, suivez et créez. Nouveau ? Se connecter crée votre compte.',
   'login.email': 'Adresse e-mail',
   'login.sendCode': 'M’envoyer un code de connexion',
@@ -187,7 +187,7 @@ export const fr: Partial<Record<Key, string>> = {
   'login.or': 'ou',
 
   'settings.language': 'Langue',
-  'settings.languageHint': 'La langue de Free Me sur cet appareil et dans votre compte.',
+  'settings.languageHint': 'La langue de Getplay sur cet appareil et dans votre compte.',
 
   // Topics (by slug; a new topic without a translation shows its stored name)
   'topic.autos-vehicles': 'Auto et véhicules',
@@ -369,7 +369,7 @@ export const fr: Partial<Record<Key, string>> = {
   'plans.month.one': '{count} mois',
   'plans.month.other': '{count} mois',
   'plans.yourFamily': 'Votre famille',
-  'plans.familyHint': 'Jusqu’à {count} personnes de plus, par l’e-mail de leur compte Free Me. Elles ont Plus tant que votre offre dure.',
+  'plans.familyHint': 'Jusqu’à {count} personnes de plus, par l’e-mail de leur compte Getplay. Elles ont Plus tant que votre offre dure.',
   'plans.remove': 'Retirer',
   'plans.nobody': 'Personne n’a encore été ajouté.',
   'plans.add': 'Ajouter',
@@ -532,7 +532,7 @@ export const fr: Partial<Record<Key, string>> = {
 
   // Premium
   'premium.badge': 'Badge Premium',
-  'premium.badgeText': 'Un sceau Premium doré sur votre Space, vos vidéos et vos discussions. (Le sceau Vérifié turquoise est réservé aux Spaces dont Free Me a vérifié l’identité.)',
+  'premium.badgeText': 'Un sceau Premium doré sur votre Space, vos vidéos et vos discussions. (Le sceau Vérifié turquoise est réservé aux Spaces dont Getplay a vérifié l’identité.)',
   'premium.earn': 'Gagnez avec vos vidéos',
   'premium.earnText': 'Gagnez grâce aux publicités diffusées sur vos vidéos et au temps que les membres passent à les regarder.',
   'premium.live': 'Live Studio',
@@ -670,14 +670,14 @@ export const fr: Partial<Record<Key, string>> = {
   'payout.sApproved': 'Approuvé pour envoi',
   'payout.sRejected': 'Rendu au solde',
   'payout.aPending': 'Compte en attente d’examen',
-  'payout.aVerified': 'Vérifié par Free Me',
+  'payout.aVerified': 'Vérifié par Getplay',
   'payout.aRejected': 'Informations à mettre à jour',
   'payout.ready': 'Votre compte vérifié est prêt.',
   'payout.savedForReview': 'Informations du compte enregistrées pour examen.',
   'payout.requested': 'Retrait demandé. Suivez-le ci-dessous.',
   'payout.title': 'Votre compte de versement',
   'payout.pilot': 'Pilote au Rwanda · MTN Mobile Money · payé en RWF',
-  'payout.ownName': 'Utilisez un portefeuille à votre nom. Free Me vérifie les informations avant que vous puissiez demander un retrait. Cette vérification est distincte du badge Premium.',
+  'payout.ownName': 'Utilisez un portefeuille à votre nom. Getplay vérifie les informations avant que vous puissiez demander un retrait. Cette vérification est distincte du badge Premium.',
   'payout.number': 'Numéro MTN MoMo',
   'payout.name': 'Nom du titulaire',
   'payout.save': 'Enregistrer les informations',
@@ -733,8 +733,8 @@ export const fr: Partial<Record<Key, string>> = {
   'notices.askReview': 'Pour demander un réexamen, répondez à l’e-mail de retrait.',
 
   // Page titles and sign-in errors
-  'meta.plansDesc': 'Les offres Free Me pour les spectateurs (Free, Plus, Family & TV) et les créateurs (Starter, Creator pass, Pro).',
-  'meta.premiumDesc': 'Free Me Premium : un badge Premium, des gains sur vos vidéos et Live Studio.',
+  'meta.plansDesc': 'Les offres Getplay pour les spectateurs (Free, Plus, Family & TV) et les créateurs (Starter, Creator pass, Pro).',
+  'meta.premiumDesc': 'Getplay Premium : un badge Premium, des gains sur vos vidéos et Live Studio.',
   'login.eGoogleUnavailable': 'La connexion Google n’est pas disponible pour le moment. Utilisez plutôt un code par e-mail.',
   'login.eGoogleCancelled': 'La connexion Google a été annulée.',
   'login.eGoogleExpired': 'La connexion Google a pris trop de temps ou a été ouverte dans un autre navigateur. Veuillez réessayer.',
@@ -751,7 +751,7 @@ export const fr: Partial<Record<Key, string>> = {
   'foryou.topic': 'Plus de {topic}',
   'foryou.following': 'D’un Space que vous suivez',
   'foryou.trending': 'Très regardé en ce moment',
-  'foryou.new': 'Nouveau sur Free Me',
+  'foryou.new': 'Nouveau sur Getplay',
   'foryou.popular': 'Les spectateurs la regardent jusqu’au bout',
   'foryou.setting': 'Utiliser ce que je regarde et aime pour « Pour vous »',
   'foryou.settingHint': 'Désactivé : seuls les sujets choisis et les Spaces suivis comptent. Votre historique est conservé dans tous les cas.',

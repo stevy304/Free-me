@@ -2,7 +2,7 @@
 
 Going live for the first time? Follow [LAUNCH.md](LAUNCH.md), which links back here.
 
-Free Me runs as plain systemd services on Ubuntu servers. Nothing here has been provisioned yet. Buying servers or storage, pointing a domain and opening the platform to the public each need the owner's go-ahead.
+Getplay runs as plain systemd services on Ubuntu servers. Nothing here has been provisioned yet. Buying servers or storage, pointing a domain and opening the platform to the public each need the owner's go-ahead.
 
 ## Servers
 
@@ -180,7 +180,7 @@ Free Go Live supports a host and two invited guests. Premium Studio allows six g
 
 Browser broadcasts allow 30 seconds to reconnect on the same application server. The host tab keeps a bounded buffer of video and audio, and the watch page and chat stay open while the host reconnects. Route returning broadcaster sockets to the same server in a multi-server deployment because the active encoder runs there. Guest connections use their own signaling session and may need a new invite after the host reconnects.
 
-Guests need an authenticated Free Me account and a private invitation link. Enable the Socket.IO Redis adapter for signaling across API nodes. Direct WebRTC connections use STUN by default. For networks that require relaying, set `LIVE_TURN_URLS` to your comma-separated coturn addresses and set `LIVE_TURN_SECRET` to the coturn `static-auth-secret` on each API node. The API signs temporary credentials. Keep the shared secret on the servers.
+Guests need an authenticated Getplay account and a private invitation link. Enable the Socket.IO Redis adapter for signaling across API nodes. Direct WebRTC connections use STUN by default. For networks that require relaying, set `LIVE_TURN_URLS` to your comma-separated coturn addresses and set `LIVE_TURN_SECRET` to the coturn `static-auth-secret` on each API node. The API signs temporary credentials. Keep the shared secret on the servers.
 
 Browser composition applies to browser broadcasts. External encoders still supply their own composed program feed through Premium RTMP.
 

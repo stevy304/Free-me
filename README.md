@@ -1,8 +1,8 @@
-# Free Me
+# Getplay
 
 > **Your content. Your freedom. Your opportunity.**
 
-Free Me is an independent video-sharing platform where creators publish videos, grow audiences and earn a transparent share of advertising revenue. It launches first in Rwanda and is built for viewers, creators and advertisers in every country: countries, languages, time zones and currencies are data, not assumptions.
+Getplay is an independent video-sharing platform where creators publish videos, grow audiences and earn a transparent share of advertising revenue. It launches first in Rwanda and is built for viewers, creators and advertisers in every country: countries, languages, time zones and currencies are data, not assumptions.
 
 ## Status
 
@@ -16,7 +16,7 @@ Phases 1 (foundation) and 2 (video upload and playback) are built and tested. La
 | **Processing**: FFmpeg worker turns every upload into adaptive HLS from 144p up to 4K (never upscaled), SD playable first, HD follows; thumbnails; Moments (short vertical videos) detected automatically | Monitoring, load tests, production rollout (phase 6) |
 | **Playback**: adaptive player (quality and speed menus, theater, picture-in-picture, keyboard shortcuts, resume where you stopped), Moments feed, home feed, search, Creator Hub to manage videos | |
 | **Community**: Spark (public) and Not for me (private, seen only by the creator), Conversation with replies and pinning, Trail (watch history with resume), Kept and shareable Collections, Tune in to Spaces | |
-| **Own identity**: header tabs (For you, Following, Moments, Explore), Find panel (press `/`), interest-based For you home with no behaviour tracking, stage-style watch page with a floating player capsule, Free Me icon set, Plus Jakarta Sans + Inter, lagoon/saffron/paper palette | |
+| **Own identity**: header tabs (For you, Following, Moments, Explore), Find panel (press `/`), interest-based For you home with no behaviour tracking, stage-style watch page with a floating player capsule, Getplay icon set, Plus Jakarta Sans + Inter, lagoon/saffron/paper palette | |
 | **Trust and safety**: reports, copyright notices and counter-notices, a moderation queue with removal and restore, strikes, decision emails; Terms, Privacy Policy, Community Guidelines and Copyright pages | |
 | Public and unlisted videos from the CDN; private videos only through short-lived signed links; views counted in Redis and written in batches | |
 | Administration: roles, suspension, audit log | |
@@ -53,7 +53,7 @@ To use **http://localhost:3000** explicitly, run `npm run dev:local`. This sets 
 for that run, even if `.env` contains a Codespaces URL. Use Ubuntu or WSL on Windows. If you run this in a
 remote Codespace, forward remote port 3000 to local port 3000 in desktop VS Code before opening localhost.
 
-Plain `npm run dev` in GitHub Codespaces still uses its forwarded HTTPS address. If you installed Free Me
+Plain `npm run dev` in GitHub Codespaces still uses its forwarded HTTPS address. If you installed Getplay
 from that address, open `http://localhost:3000` in your browser and install a new local copy. The old
 installed app belongs to its original address.
 

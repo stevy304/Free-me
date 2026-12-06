@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly logical backup of the Free Me database to S3-compatible storage, kept for BACKUP_KEEP_DAYS.
+# Nightly logical backup of the Getplay database to S3-compatible storage, kept for BACKUP_KEEP_DAYS.
 # Needs: pg_dump (16), aws CLI; env: DATABASE_URL, BACKUP_S3_URI (s3://bucket/path), AWS_ACCESS_KEY_ID,
 # AWS_SECRET_ACCESS_KEY, AWS_ENDPOINT_URL (the storage endpoint), optional BACKUP_KEEP_DAYS (default 30).
 # Cron (server 3): 15 2 * * * /opt/freeme/backup.sh >> /var/log/freeme-backup.log 2>&1

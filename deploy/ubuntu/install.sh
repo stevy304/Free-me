@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Free Me server installer for Ubuntu 24.04 LTS (no containers). Run as root on each server with its role:
+# Getplay server installer for Ubuntu 24.04 LTS (no containers). Run as root on each server with its role:
 #
 #   sudo ROLE=db    PRIVATE_IP=10.0.1.20 DB_PASSWORD=... REDIS_PASSWORD=... ./install.sh
 #   sudo ROLE=app   PRIVATE_IP=10.0.1.11 ./install.sh                  # application node B
@@ -53,15 +53,15 @@ node22() {
 }
 
 code() {
-  log "Free Me code ($FREEME_REF)"
+  log "Getplay code ($FREEME_REF)"
   if [ ! -d /opt/freeme/app/.git ]; then sudo -u freeme git clone --quiet "$FREEME_REPO" /opt/freeme/app; fi
   sudo -u freeme git -C /opt/freeme/app fetch --quiet --tags origin
   sudo -u freeme git -C /opt/freeme/app checkout --quiet --force "$FREEME_REF"
   sudo -u freeme git -C /opt/freeme/app reset --quiet --hard "origin/$FREEME_REF" 2>/dev/null || true
   cd /opt/freeme/app
   sudo -u freeme npm ci --no-audit --no-fund
-  sudo -u freeme npm run build -w @free-me/api
-  if [ "$1" = web ]; then sudo -u freeme NEXT_TELEMETRY_DISABLED=1 npm run build -w @free-me/web; fi
+  sudo -u freeme npm run build -w @getplay/api
+  if [ "$1" = web ]; then sudo -u freeme NEXT_TELEMETRY_DISABLED=1 npm run build -w @getplay/web; fi
 }
 
 envfile() {

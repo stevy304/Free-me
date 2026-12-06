@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { signatureMatches } from '@free-me/shared';
+import { signatureMatches } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { Dialog, buttonClass, inputClass } from '@/components/Dialog';
 import { useShell } from '@/components/shell/ShellContext';

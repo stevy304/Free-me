@@ -111,7 +111,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const isAdmin = viewer.user.roles.includes('ADMIN');
-  /** Administrators can run an ad without payment (tests, partners, Free Me's own ads): it runs at $0 a day. */
+  /** Administrators can run an ad without payment (tests, partners, Getplay's own ads): it runs at $0 a day. */
   const startFree = async (c: Campaign) => {
     setError(null);
     try { await api(`/admin/billing/campaigns/${c.id}/review`, { body: { approve: true, free: true } }); setNotice('Running now, without payment. It plays before videos of Spaces in the monetisation programme.'); await load(); }

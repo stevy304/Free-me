@@ -1,4 +1,4 @@
-# How Free Me recommends videos
+# How Getplay recommends videos
 
 This page describes the whole recommendation system: what it uses, how it decides, and how it keeps working at
 100 million viewers. The code is in `apps/api/src/recommend/` (For you), `apps/api/src/catalog/next.controller.ts`
@@ -9,7 +9,7 @@ This page describes the whole recommendation system: what it uses, how it decide
 1. **Watching well beats clicking.** A video is good when people watch most of it and react well, not when many
    people open it. A misleading thumbnail gets clicks and loses viewers in seconds, so it does not rise.
 2. **Every card says why it is there** ("Because you watched…", "From a Space you follow", "More Music",
-   "New on Free Me"). Nothing is recommended for a reason we would not show.
+   "New on Getplay"). Nothing is recommended for a reason we would not show.
 3. **The viewer is in charge.** "Not for me" hides a video and lowers its Space and topic. Removing a video from
    History, or clearing it, removes its influence. Settings → Recommendations turns history-based picks off; then
    only picked topics and followed Spaces count.

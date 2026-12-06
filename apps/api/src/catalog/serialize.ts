@@ -2,7 +2,7 @@ import type { Channel, Prisma, Video } from '@prisma/client';
 import type { MediaUrls } from '../videos/media-urls';
 
 /**
- * The badge a Space shows: "verified" when Free Me checked who it is (an administrator set it), "premium" when it comes
+ * The badge a Space shows: "verified" when Getplay checked who it is (an administrator set it), "premium" when it comes
  * with a Premium membership. They look different, so a paid badge is never mistaken for a checked identity.
  */
 export const badgeOf = (c: Pick<Channel, 'isVerified' | 'verificationSource'>): 'verified' | 'premium' | null =>

@@ -57,7 +57,7 @@ test('upload, details, publish, processing to every quality, then on the home pa
   await expect(page.getByText('Thumbnail updated')).toBeVisible({ timeout: 20_000 });
   // Captions: an SRT file in English.
   const srt = join(dir, 'captions.srt');
-  writeFileSync(srt, '1\n00:00:00,500 --> 00:00:03,000\nGood morning, Kigali\n\n2\n00:00:03,000 --> 00:00:05,500\nWelcome to Free Me\n');
+  writeFileSync(srt, '1\n00:00:00,500 --> 00:00:03,000\nGood morning, Kigali\n\n2\n00:00:03,000 --> 00:00:05,500\nWelcome to Getplay\n');
   await page.locator('#v-cap-lang').selectOption('en');
   await page.locator('input[type=file][accept^=".vtt"]').setInputFiles(srt);
   await expect(page.getByText('English captions added')).toBeVisible({ timeout: 20_000 });

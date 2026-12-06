@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `npm run dev`: everything Free Me needs on one machine, in one terminal.
+ * `npm run dev`: everything Getplay needs on one machine, in one terminal.
  *   1. reads .env (created from .env.example on the first run, with a random SESSION_SECRET);
  *   2. starts PostgreSQL and Redis if they are installed but stopped (installs them with apt on Ubuntu if missing);
  *   3. creates the database user and database from DATABASE_URL, applies migrations, seeds categories;
@@ -130,7 +130,7 @@ run('npm run -s db:seed');
 
 // 4. The three processes.
 say('Building the shared package and the API…');
-run('npm run -s build -w @free-me/shared');
+run('npm run -s build -w @getplay/shared');
 run('npx swc src -d dist --strip-leading-paths --copy-files -q', { cwd: 'apps/api' });
 // Files a video left in the wrong storage place (an old bug: publishing while processing) are brought back, so
 // thumbnails and playback never 404 locally. Quick when nothing is wrong.
@@ -175,7 +175,7 @@ if (!stopping && (!apiReady || !webReady)) {
   console.error(`${C.err}[dev] Startup timed out. ${!apiReady ? 'The API health check failed.' : 'The web app did not open port 3000.'}${C.off}`);
   stop(1);
 } else if (!stopping) {
-  say(`Free Me is running: ${C.web}${env.APP_URL}${C.off}  (API ${env.API_INTERNAL_URL}/api, docs ${env.API_INTERNAL_URL}/api/docs)`);
+  say(`Getplay is running: ${C.web}${env.APP_URL}${C.off}  (API ${env.API_INTERNAL_URL}/api, docs ${env.API_INTERNAL_URL}/api/docs)`);
   if (env.MAIL_TRANSPORT === 'console') say('Sign-in codes are printed in the [api] lines below.');
   say('Press Ctrl+C to stop everything.');
 }

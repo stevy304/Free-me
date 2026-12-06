@@ -72,7 +72,7 @@ export class UploadsController {
     const partSize = this.config.media.driver === 's3' && body.sizeBytes >= 4 * 1024 ** 3
       ? Math.max(this.config.media.partBytes, 64 * 1024 ** 2)
       : this.config.media.partBytes;
-    // Every channel can try Free Me with a few free uploads; after that, uploading needs the Creator pass (or Premium).
+    // Every channel can try Getplay with a few free uploads; after that, uploading needs the Creator pass (or Premium).
     if (!body.ad) {
       // The prices in force: the environment, overridden by what administrators saved (as BillingService reads them).
       const prices = effective(this.config, await loadStored(this.prisma, this.config));

@@ -30,7 +30,7 @@ export function adTagFor(tagUrl: string, pageUrl: string, muted: boolean): strin
   u.searchParams.set('vpmute', muted ? '1' : '0');
   u.searchParams.set('vpa', 'auto');
   u.searchParams.set('plcmt', '1'); // instream
-  // Free Me does not follow people around: ads are not personalised unless a consent choice is added later.
+  // Getplay does not follow people around: ads are not personalised unless a consent choice is added later.
   u.searchParams.set('npa', '1');
   return u.toString();
 }

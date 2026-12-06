@@ -95,7 +95,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-[14px]">
                 <li>Tap the <b>Share</b> button at the bottom of Safari (a square with an arrow).</li>
                 <li>Choose <b>Add to Home Screen</b>.</li>
-                <li>Tap <b>Add</b>. Free Me opens full screen from its icon.</li>
+                <li>Tap <b>Add</b>. Getplay opens full screen from its icon.</li>
               </ol>
             </div>
           ) : view === 'lang' ? (

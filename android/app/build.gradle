@@ -3,7 +3,7 @@ plugins {
 }
 
 /*
- * Free Me for Android (ANDROID.md): a Trusted Web Activity that opens the Free Me site full screen from its own icon.
+ * Getplay for Android (ANDROID.md): a Trusted Web Activity that opens the Getplay site full screen from its own icon.
  *
  *   ./gradlew assembleRelease -PfreemeHost=freeme.rw -PversionName=1.0.0 -PversionCode=1
  *

@@ -2,9 +2,9 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Free Me design tokens. Light and dark share names; components never hard-code colours. */
+/* Getplay design tokens. Light and dark share names; components never hard-code colours. */
 :root {
-  /* Free Me: the colours of Imigongo (kaolin white, red clay, black) with Lake Kivu teal for actions and sorghum gold
+  /* Getplay: the colours of Imigongo (kaolin white, red clay, black) with Lake Kivu teal for actions and sorghum gold
      for highlights. Clay marks the brand (logo, zigzag, the create button), never errors: errors keep their own red. */
   --bg: #f6f0e7;
   --bg-elevated: #fffdf9;
@@ -82,7 +82,7 @@
   --color-stage: var(--stage);
   --color-clay: var(--clay);
   --color-on-clay: var(--on-clay);
-  /* Sharper than the usual soft cards: Free Me's shapes are cut, not rounded (see .facet). */
+  /* Sharper than the usual soft cards: Getplay's shapes are cut, not rounded (see .facet). */
   --radius-lg: 0.4rem;
   --radius-xl: 0.5rem;
   --radius-2xl: 0.625rem;
@@ -104,7 +104,7 @@ body { -webkit-font-smoothing: antialiased; }
 .thin-scrollbar:hover { scrollbar-color: var(--surface-hover) transparent; }
 
 /*
- * Free Me's signature shapes (BRAND.md): the facet, two corners cut on the diagonal like Imigongo's lines, instead of
+ * Getplay's signature shapes (BRAND.md): the facet, two corners cut on the diagonal like Imigongo's lines, instead of
  * rounded corners; and the Imigongo zigzag. The cut hides the outline at the corners, so focus is drawn inside.
  */
 @utility facet { border-radius: 1.5rem; }
@@ -137,7 +137,7 @@ html.dark { background: #0a0a0f; }
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%2314110f'/%3E%3Cpath d='M0 20 10 2 20 20zm20 0L30 2l10 18z' fill='%23d65f36'/%3E%3Cpath d='M10 38 20 20l10 18zm-20 0L0 20l10 18zm40 0 10-18 10 18z' fill='%23f4ede3'/%3E%3C/svg%3E") 0 0 / 40px 40px;
 }
 
-/* Imigongo: the zigzag of Rwanda's traditional geometric art, Free Me's own accent under card titles. */
+/* Imigongo: the zigzag of Rwanda's traditional geometric art, Getplay's own accent under card titles. */
 .imigongo {
   height: 8px; border-radius: 2px; opacity: 0.55;
   background:

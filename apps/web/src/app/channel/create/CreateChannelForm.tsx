@@ -2,7 +2,7 @@
 
 import * as Icon from '@/components/icons';
 import { useEffect, useState } from 'react';
-import { CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX, handleProblem, normalizeHandle } from '@free-me/shared';
+import { CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX, handleProblem, normalizeHandle } from '@getplay/shared';
 import { Avatar } from '@/components/Avatar';
 import { CountrySelect, LanguageSelect, inputClass } from '@/components/Pickers';
 import { api } from '@/lib/client-api';
@@ -42,7 +42,7 @@ export function CreateChannelForm({ suggestedName, country: c0, language: l0, av
   return (
     <div className="mx-auto max-w-xl px-4 py-10">
       <h1 className="text-[28px] font-semibold tracking-tight">Create your Space</h1>
-      <p className="mt-1.5 text-[15px] text-muted">Your Space is your home on Free Me: where people find your videos and tune in to you.</p>
+      <p className="mt-1.5 text-[15px] text-muted">Your Space is your home on Getplay: where people find your videos and tune in to you.</p>
       <div className="mt-8 flex justify-center"><Avatar name={name || '?'} src={avatarUrl} size={112} /></div>
       <form className="mt-8 space-y-5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <div>

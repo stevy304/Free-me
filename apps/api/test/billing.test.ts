@@ -80,7 +80,7 @@ test('Premium by MTN MoMo: $10 a month charged in RWF, verified badge while it l
   const receipts = new Billing(ctx.prisma as never, ctx.config);
   await Promise.all([receipts.sendReceipts(ctx.mail), receipts.sendReceipts(ctx.mail)]);
   await receipts.sendReceipts(ctx.mail);
-  const delivered = ctx.mail.outbox.filter((m) => m.subject === 'Your Free Me payment receipt');
+  const delivered = ctx.mail.outbox.filter((m) => m.subject === 'Your Getplay payment receipt');
   expect(delivered).toHaveLength(1);
   expect(delivered[0]).toMatchObject({ to: 'maker@example.com', text: expect.stringContaining('RWF 14500') });
 
@@ -290,12 +290,12 @@ test('payment settings in the app: manual payments confirmed by an administrator
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [] } }).expect(400);
   const saved = (await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({
     prices: { premiumUsdCents: 800 },
-    manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Free Me Ltd' }], instructions: 'Confirmed within 2 hours.' },
+    manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Getplay Ltd' }], instructions: 'Confirmed within 2 hours.' },
   }).expect(200)).body;
   expect(saved).toMatchObject({ prices: { premiumUsdCents: 800 }, manual: { active: true, accounts: [{ label: 'MTN MoMo' }] } });
   const plans = (await request(ctx.http).get('/api/billing/plans').expect(200)).body;
   expect(plans.premium.usdCents).toBe(800);
-  expect(plans.methods).toContainEqual({ name: 'manual', currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Free Me Ltd' }], instructions: 'Confirmed within 2 hours.' });
+  expect(plans.methods).toContainEqual({ name: 'manual', currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Getplay Ltd' }], instructions: 'Confirmed within 2 hours.' });
 
   // The buyer pays by hand: a reference code, then the transaction id; an administrator confirms.
   const pay = (await buyer.post('/api/billing/premium').set('Origin', WEB).send({ method: 'manual', months: 1 }).expect(201)).body.payment;
@@ -448,7 +448,7 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   await admin.post('/api/admin/billing/creator-pass').set('Origin', WEB).send({ email: 'passmaker@example.com', months: 1 }).expect(200);
   await start().expect(201);
 
-  // Premium includes the pass, and its badge says Premium; a Space checked by Free Me says verified.
+  // Premium includes the pass, and its badge says Premium; a Space checked by Getplay says verified.
   await ctx.prisma.user.update({ where: { id: makerUser.id }, data: { creatorPassUntil: null } });
   await new Billing(ctx.prisma as never, ctx.config).grantPremium(makerUser.id, 1);
   expect((await maker.get('/api/billing/creator-pass').expect(200)).body.pass).toMatchObject({ active: true, includedWithPremium: true });
@@ -491,7 +491,7 @@ test('ad funds start at $2; a business is checked, then pays for the Verified ba
   expect(new Date(v.verifiedUntil).getTime()).toBeGreaterThan(Date.now() + 359 * 86_400_000);
   expect((await request(ctx.http).get('/api/channels/bankrw').expect(200)).body.channel).toMatchObject({ isVerified: true, badge: 'verified' });
 
-  // Its name is protected: nobody else can take it, and it can only be changed through Free Me.
+  // Its name is protected: nobody else can take it, and it can only be changed through Getplay.
   await ctx.prisma.channel.update({ where: { handle: 'bankrw' }, data: { name: 'Bank of Rwanda Ltd' } });
   expect((await biz.patch('/api/channels/mine').set('Origin', WEB).send({ name: 'Another Name' }).expect(400)).body.message).toContain('verified under this name');
   const copycat = (await signIn(ctx.http, ctx.mail, 'copycat@example.com')).agent;

@@ -1,5 +1,5 @@
 {
-  "name": "@free-me/shared",
+  "name": "@getplay/shared",
   "private": true,
   "version": "0.1.0",
   "main": "./dist/index.js",

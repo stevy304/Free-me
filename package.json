@@ -1,8 +1,8 @@
 {
-  "name": "free-me",
+  "name": "getplay-platform",
   "private": true,
   "version": "0.1.0",
-  "description": "Free Me: a worldwide video-sharing and creator monetization platform.",
+  "description": "Getplay: a worldwide video-sharing and creator monetization platform.",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -15,13 +15,13 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "node --import tsx prisma/seed.ts",
-    "dev:api": "npm run build -w @free-me/shared && npm run dev -w @free-me/api",
-    "dev:web": "npm run build -w @free-me/shared && npm run dev -w @free-me/web",
-    "dev:worker": "npm run build -w @free-me/shared && npm run worker -w @free-me/api",
+    "dev:api": "npm run build -w @getplay/shared && npm run dev -w @getplay/api",
+    "dev:web": "npm run build -w @getplay/shared && npm run dev -w @getplay/web",
+    "dev:worker": "npm run build -w @getplay/shared && npm run worker -w @getplay/api",
     "lint": "npm run lint --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "postinstall": "prisma generate && npm run build -w @free-me/shared",
+    "postinstall": "prisma generate && npm run build -w @getplay/shared",
     "make-admin": "node --import tsx apps/api/src/tools/make-admin.ts",
     "bench:video": "node scripts/benchmark-video.mjs",
     "plan:capacity": "node scripts/capacity.mjs",

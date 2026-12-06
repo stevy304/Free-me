@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <path d="M0 0h54l10 10v54H10L0 54z" fill="#14110f"/>
-  <g transform="translate(8 8)"><g fill="none" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M33 13 24 4 4 24l20 20 9-9" stroke="#f4ede3"/><path d="M29.5 19.5 24 14 14 24l10 10 5.5-5.5" stroke="#d65f36"/><path d="M38 24h6" stroke="#22ada2"/></g><path d="M24 19.6 28.4 24 24 28.4 19.6 24z" fill="#22ada2"/></g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><clipPath id="a"><polygon points="0,0 100,0 100,16 0,36"/></clipPath><clipPath id="b"><polygon points="0,40 100,20 100,46 0,66"/></clipPath><clipPath id="c"><polygon points="0,70 100,50 100,100 0,100"/></clipPath></defs><rect width="100" height="100" rx="22" fill="#0a0a0f"/><g transform="translate(14 14) scale(.72)"><g clip-path="url(#a)"><circle cx="57" cy="50" r="42" fill="#C6FF3D"/></g><g clip-path="url(#b)"><circle cx="50" cy="50" r="42" fill="#FF3D81"/></g><g clip-path="url(#c)"><circle cx="43" cy="50" r="42" fill="#3D5BFF"/></g></g></svg>

@@ -71,7 +71,7 @@ Make an existing account an administrator: `python -m app.make_admin <username o
 ## Platform checkpoint
 
 The FastAPI app in this directory owns the RTMP studio and Hetzner upload routes. Its frontend is in
-`frontend/`; the root Free Me application uses a separate API and frontend.
+`frontend/`; the root Getplay application uses a separate API and frontend.
 
 Set `HETZNER_ENDPOINT`, `HETZNER_REGION`, `HETZNER_BUCKET`, `HETZNER_ACCESS_KEY` and
 `HETZNER_SECRET_KEY` in `.env`, then run `python -m scripts.setup_hetzner`. The stream bucket uses

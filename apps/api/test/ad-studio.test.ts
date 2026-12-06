@@ -58,7 +58,7 @@ test('before payments are switched on, an administrator approves an ad without p
   expect((await admin.get('/api/admin/billing/campaigns?status=DRAFT').expect(200)).body.campaigns.map((c: any) => c.id)).toEqual([camp.id]);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true, free: true }).expect(200);
   const row = await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } });
-  expect(row).toMatchObject({ status: 'ACTIVE', dailyRateCents: 0, days: 3, reviewNote: 'Approved without payment by Free Me' });
+  expect(row).toMatchObject({ status: 'ACTIVE', dailyRateCents: 0, days: 3, reviewNote: 'Approved without payment by Getplay' });
 
   // A viewer without a plan sees it; the Premium creator (Premium includes Plus: no ads) does not.
   const slots = (await request(ctx.http).get(`/api/videos/${v.id}/ads`).expect(200)).body.slots;

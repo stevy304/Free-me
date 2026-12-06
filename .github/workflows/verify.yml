@@ -1,4 +1,4 @@
-name: Verify Free Me
+name: Verify Getplay
 
 on:
   pull_request:

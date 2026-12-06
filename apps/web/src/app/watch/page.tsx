@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const d = r?.data;
   if (!d) return { title: r?.status === 410 ? 'Video removed' : 'Video not available', robots: { index: false } };
   const v = d.video;
-  const description = (v.description?.replace(/\s+/g, ' ').trim() || `Watch ${v.title} from ${v.channel.name} on Free Me.`).slice(0, 200);
+  const description = (v.description?.replace(/\s+/g, ' ').trim() || `Watch ${v.title} from ${v.channel.name} on Getplay.`).slice(0, 200);
   const image = v.thumbnailUrl && v.visibility !== 'PRIVATE' ? [{ url: v.thumbnailUrl, width: 1280, height: 720, alt: v.title }] : undefined;
   const url = `/watch?v=${v.id}`;
   return {
@@ -24,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     alternates: { canonical: url },
     // Unlisted and private videos are for people who have the link, not for search engines.
     robots: v.visibility === 'PUBLIC' ? undefined : { index: false, follow: false },
-    openGraph: { type: 'video.other', url, title: v.title, description, siteName: 'Free Me', images: image },
+    openGraph: { type: 'video.other', url, title: v.title, description, siteName: 'Getplay', images: image },
     twitter: { card: image ? 'summary_large_image' : 'summary', title: v.title, description, images: image?.map((i) => i.url) },
   };
 }

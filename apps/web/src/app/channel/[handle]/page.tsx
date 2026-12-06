@@ -3,7 +3,7 @@ import * as Icon from '@/components/icons';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { countryName } from '@free-me/shared';
+import { countryName } from '@getplay/shared';
 import { Avatar } from '@/components/Avatar';
 import { EmptyState } from '@/components/EmptyState';
 import { FollowButton } from '@/components/FollowButton';
@@ -21,11 +21,11 @@ export async function generateMetadata({ params }: { params: Promise<{ handle: s
   const data = await load((await params).handle);
   if (!data) return { title: 'Channel not found', robots: { index: false } };
   const c = data.channel;
-  const description = (c.description?.replace(/\s+/g, ' ').trim() || `Videos from ${c.name} on Free Me.`).slice(0, 200);
+  const description = (c.description?.replace(/\s+/g, ' ').trim() || `Videos from ${c.name} on Getplay.`).slice(0, 200);
   const image = c.avatarUrl ? [{ url: c.avatarUrl, alt: c.name }] : undefined;
   return {
     title: c.name, description, alternates: { canonical: `/@${c.handle}` },
-    openGraph: { type: 'profile', url: `/@${c.handle}`, title: c.name, description, siteName: 'Free Me', images: image },
+    openGraph: { type: 'profile', url: `/@${c.handle}`, title: c.name, description, siteName: 'Getplay', images: image },
     twitter: { card: 'summary', title: c.name, description, images: image?.map((i) => i.url) },
   };
 }

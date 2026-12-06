@@ -266,7 +266,7 @@ export function StudioLive({ basic = false }: { basic?: boolean }) {
   return (
     <main className={`dark ${desk.shell}`} data-testid="live-studio">
       <header className={desk.header}>
-        <Link href="/" className={desk.brand} aria-label="Free Me home"><Icon.Play size={30} /><span>Free Me</span></Link>
+        <Link href="/" className={desk.brand} aria-label="Getplay home"><Icon.Play size={30} /><span>Getplay</span></Link>
         <h1>Go Live</h1>
         <label className={desk.title}><span className="sr-only">Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} placeholder="Name your broadcast" disabled={state !== 'idle' || live} /><Icon.Pencil size={16} /></label>
         <span className={`${desk.badge} ${live ? desk.onAir : ''}`}>{reconnectUntil ? 'Reconnecting' : live ? `● ON AIR ${clock(st.stream.startedAt, now)}` : '● Private preview'}</span>

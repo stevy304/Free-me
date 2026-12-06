@@ -258,7 +258,7 @@ describe('reports, copyright notices and takedowns', () => {
 
   test('the site endpoint publishes the operator and contact details from configuration only', async () => {
     const site = (await request(ctx.http).get('/api/site').expect(200)).body;
-    expect(site).toMatchObject({ operatorName: 'Free Me', contactEmail: null, copyrightEmail: null, jurisdiction: null });
+    expect(site).toMatchObject({ operatorName: 'Getplay', contactEmail: null, copyrightEmail: null, jurisdiction: null });
     expect(site.reportReasons.map((r: any) => r.code)).toContain('SPAM_OR_SCAM');
   });
 });

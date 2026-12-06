@@ -1,7 +1,7 @@
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import { authChanged } from './session-cache';
 import type { Request } from 'express';
-import { DISPLAY_NAME_MAX, isLanguageCode } from '@free-me/shared';
+import { DISPLAY_NAME_MAX, isLanguageCode } from '@getplay/shared';
 import type { User } from '@prisma/client';
 import { PrismaService } from '../database/prisma.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';

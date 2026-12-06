@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepares the S3-compatible bucket (e.g. Hetzner Object Storage) for Free Me, using the aws CLI:
+# Prepares the S3-compatible bucket (e.g. Hetzner Object Storage) for Getplay, using the aws CLI:
 #  - CORS so browsers can upload parts directly (PUT, reading the ETag header) and play media (GET)
 #  - public read for pub/ only (public and unlisted videos, served through the CDN); src/ and prv/ stay private
 #  - abandoned multipart uploads are cleaned after 7 days

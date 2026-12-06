@@ -1,6 +1,6 @@
 # Storage for long videos (2 hours and more)
 
-This is how a long video travels through Free Me and what it costs in space, time and disk. Everything marked
+This is how a long video travels through Getplay and what it costs in space, time and disk. Everything marked
 **built** is in the code and tested; **to provision** needs paid infrastructure and your decision (see
 [DEPLOYMENT.md](DEPLOYMENT.md)); **gap** is work still to do.
 

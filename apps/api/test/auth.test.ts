@@ -164,7 +164,7 @@ describe('Google sign-in', () => {
     await g.clearLimits();
     const otp = await signIn(g.http, g.mail, 'aline@example.com');
     expect(otp.res.body.newAccount).toBe(false);
-    // Google account renamed its address: still the same Free Me account (linked by Google's id).
+    // Google account renamed its address: still the same Getplay account (linked by Google's id).
     google.profile = { ...google.profile, email: 'aline.new@example.com' };
     const agent2 = request.agent(g.http);
     const s2 = await startAndReturn(agent2);

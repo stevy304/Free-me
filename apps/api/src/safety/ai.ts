@@ -36,7 +36,7 @@ const Verdict = z.object({
 export type AiVerdict = z.infer<typeof Verdict> & { model: string; refused: boolean };
 
 /** The guidelines and how to apply them: the same for every request, so it is cached (prompt caching). */
-const SYSTEM = `You are the content moderator of Free Me, a video platform based in Rwanda and open to the whole world. Decide whether what you are shown may be published, using only these Community Guidelines.
+const SYSTEM = `You are the content moderator of Getplay, a video platform based in Rwanda and open to the whole world. Decide whether what you are shown may be published, using only these Community Guidelines.
 
 Not allowed:
 - Sexual content: pornography and sexually explicit content; nudity for sexual gratification. Educational, documentary, scientific or artistic nudity can stay when the context is clear.

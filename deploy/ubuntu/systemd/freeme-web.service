@@ -1,5 +1,5 @@
 [Unit]
-Description=Free Me web app (Next.js)
+Description=Getplay web app (Next.js)
 After=network-online.target freeme-api.service
 Wants=network-online.target
 

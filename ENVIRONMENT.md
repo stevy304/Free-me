@@ -1,6 +1,6 @@
 # Environment variables
 
-Values for local development are in [.env.example](.env.example). In production every Free Me service on a server reads `/etc/freeme/freeme.env` (owner root, group `freeme`, mode 640; template: `deploy/ubuntu/freeme.env.example`). The API checks them at start-up and stops with a clear message if something required or unsafe is set.
+Values for local development are in [.env.example](.env.example). In production every Getplay service on a server reads `/etc/freeme/freeme.env` (owner root, group `freeme`, mode 640; template: `deploy/ubuntu/freeme.env.example`). The API checks them at start-up and stops with a clear message if something required or unsafe is set.
 
 ## API (apps/api)
 
@@ -20,7 +20,7 @@ Values for local development are in [.env.example](.env.example). In production 
 | `SESSION_TTL_DAYS` | | `30` | Session lifetime, sliding, 1–90 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in | | OAuth client ("Web application"). Authorised redirect URI: `${APP_URL}/api/auth/google/callback`. Easier: set them in the app, **Administration → Sign-in** (stored encrypted; what is saved there wins), which also shows the exact addresses to give Google. Logo for Google's consent screen: `apps/web/public/brand/free-me-logo-120.png` |
 | `MAIL_TRANSPORT` | | `console` (dev), `smtp` (prod) | `smtp`, `console` (prints codes in the log) or `memory` (tests). Production requires `smtp` |
-| `MAIL_FROM` | production | | Sender, e.g. `Free Me <no-reply@freeme.example>` |
+| `MAIL_FROM` | production | | Sender, e.g. `Getplay <no-reply@freeme.example>` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | with smtp | port 587 | Mail provider credentials (`SMTP_SECURE=true` or port 465 for implicit TLS) |
 | `ADMIN_EMAILS` | | | Addresses that get the administrator role when they sign in |
 | `CREATOR_APPROVAL` | | `on` | Uploading needs an invitation code or an application an administrator approved (Administration, Creators tab). `off`: making a Space is enough, as before |
@@ -28,7 +28,7 @@ Values for local development are in [.env.example](.env.example). In production 
 | `ADSENSE_CLIENT` | | | Web app only. Your AdSense publisher ID (`ca-pub-…`), for the banner under the video. Needs `ADSENSE_SLOT_WATCH` too |
 | `ADSENSE_SLOT_WATCH` | | | Web app only. The numeric ad unit ID of the banner under the video |
 | `ADS_TXT` | | | Web app only. The line(s) Google gives you for `/ads.txt`, separated by `\|` (e.g. `google.com, pub-123, DIRECT, f08c47fec0942fa0`) |
-| `LEGAL_OPERATOR_NAME` | | `Free Me` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
+| `LEGAL_OPERATOR_NAME` | | `Getplay` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
 | `LEGAL_CONTACT_EMAIL` | | | Contact address shown on the legal pages (privacy requests, account closure) |
 | `COPYRIGHT_EMAIL` | | `LEGAL_CONTACT_EMAIL` | Where copyright notices and counter-notices can also be sent; named in counter-notice emails |
 | `LEGAL_POSTAL_ADDRESS` | | | Postal address for legal notices |
@@ -108,7 +108,7 @@ Values for local development are in [.env.example](.env.example). In production 
 
 Premium, ad campaigns and creator earnings are priced in US dollars. **The easiest way: Administration → Money → Payment settings**, in the app. There, administrators set the prices, switch on *Send money (manual)* (people pay to your MoMo, Airtel Money or bank account with a reference code, and you confirm each payment; no provider account needed), create MTN MoMo sandbox keys from a Collections subscription key in one click, or paste live MoMo and Flutterwave keys. Keys are stored encrypted with SESSION_SECRET. Settings saved in the app win over the variables below, which remain for servers configured from files. MONETISATION.md explains the numbers.
 
-To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Free Me" --handle freeme` (the person must have signed in once).
+To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Getplay" --handle freeme` (the person must have signed in once).
 
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |

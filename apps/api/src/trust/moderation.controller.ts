@@ -5,7 +5,7 @@ import { AUTOMATED_MATCH } from '../media/screening';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Equals, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import type { Prisma, Report } from '@prisma/client';
-import { reportReasonLabel, signatureMatches } from '@free-me/shared';
+import { reportReasonLabel, signatureMatches } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -114,8 +114,8 @@ export class ModerationController {
       }
       const copyright = r.reason === 'COPYRIGHT';
       await this.mail.send(noticeMail(creatorEmail, `Your video "${v.title}" was removed`, [
-        `Your video "${v.title}" was removed from Free Me.`,
-        copyright ? `Reason: a copyright notice from ${r.claimantName}, about this work: ${r.originalWork}` : `Reason: ${r.reason === AUTOMATED_MATCH ? 'it matched content that is not allowed on Free Me' : reportReasonLabel(r.reason)} (Community Guidelines).`,
+        `Your video "${v.title}" was removed from Getplay.`,
+        copyright ? `Reason: a copyright notice from ${r.claimantName}, about this work: ${r.originalWork}` : `Reason: ${r.reason === AUTOMATED_MATCH ? 'it matched content that is not allowed on Getplay' : reportReasonLabel(r.reason)} (Community Guidelines).`,
         `Moderator's note: ${notes}`,
         copyright
           ? 'If you believe the video was removed by mistake or misidentification, you can send a counter-notice from Creator Hub. We forward it to the person who sent the notice; unless they tell us within 10 to 14 business days that they have started court action, the video can be restored.'

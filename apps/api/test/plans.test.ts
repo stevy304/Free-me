@@ -201,5 +201,5 @@ test('one renewal reminder, three days before a plan ends', async () => {
   expect(await billing.sendRenewalReminders(ctx.mail as never, remember)).toBe(1);
   expect(await billing.sendRenewalReminders(ctx.mail as never, remember)).toBe(0);
   const mail = ctx.mail.outbox.at(-1)!;
-  expect(mail).toMatchObject({ to: 'renew@example.com', subject: `Your Free Me Plus ends on ${until.toISOString().slice(0, 10)}` });
+  expect(mail).toMatchObject({ to: 'renew@example.com', subject: `Your Getplay Plus ends on ${until.toISOString().slice(0, 10)}` });
 });

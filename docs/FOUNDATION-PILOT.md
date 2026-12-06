@@ -1,4 +1,4 @@
-# Free Me: a foundation to prove
+# Getplay: a foundation to prove
 
 ## First product promise
 
@@ -7,7 +7,7 @@ for the next event. Test this with one community before opening many content cat
 This is a product hypothesis, not a claim of market demand or a list of completed integrations.
 
 For the first pilot, use creators and organizers you can support personally. Ask for permission to
-publish their content. They can keep their existing platforms; Free Me must earn repeat use.
+publish their content. They can keep their existing platforms; Getplay must earn repeat use.
 
 ## What exists and what still needs proof
 
