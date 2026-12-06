@@ -105,7 +105,7 @@ export const fr: Partial<Record<Key, string>> = {
   'home.explore': 'Explorer',
   'home.liveNow': 'En direct',
   'home.emptyTitle': 'Aucune vidéo pour l’instant',
-  'home.emptyText': 'Les vidéos apparaissent ici dès que les créateurs les publient. Créez votre espace maintenant pour être parmi les premiers.',
+  'home.emptyText': 'Créez votre espace et soyez parmi les premiers.',
   'home.uploadVideo': 'Mettre en ligne une vidéo',
   'home.createSpace': 'Créer votre espace',
 
