@@ -15,6 +15,12 @@ export function useMedia(query: string): boolean {
   );
 }
 
+/**
+ * Phones (narrower than 640px), as on Freeme's Moments: the video takes the whole screen and the controls float over
+ * it with a shadow instead of sitting on glass, so more of the picture shows.
+ */
+export const usePhone = () => !useMedia('(min-width: 640px)');
+
 const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'narrow' });
 /** "3h ago", "yesterday": how long ago an ISO time was. */
 export function ago(iso: string): string {
