@@ -12,7 +12,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { RateLimitService } from '../common/rate-limit.service';
-import { CurrentAuth, RequireAuth } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, requireCreatorUnlessAd } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { VIDEO_TYPES, sourceKey } from '../media/keys';
 import { MediaQueue, STORAGE } from '../media/queue';
@@ -43,7 +43,8 @@ class CompleteDto {
  */
 @ApiTags('uploads')
 @Controller('uploads')
-@RequireAuth('CREATOR')
+// Signed in; creators for everything except ad videos, which any account with a Space can upload (Ad Studio).
+@RequireAuth()
 export class UploadsController {
   private readonly log = new Logger(UploadsController.name);
   constructor(
@@ -54,12 +55,14 @@ export class UploadsController {
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } } });
     if (!v) throw new NotFoundException('Upload not found.');
+    requireCreatorUnlessAd(auth, v.isAd);
     return v;
   }
 
   @Post()
   @ApiOperation({ summary: 'Start an upload: creates a private draft video and a multipart upload' })
   async start(@CurrentAuth() auth: AuthContext, @Body() body: StartUploadDto, @Req() req: AppRequest) {
+    requireCreatorUnlessAd(auth, !!body.ad);
     const channel = await this.prisma.channel.findUnique({ where: { userId: auth.user.id } });
     if (!channel) throw new BadRequestException('Create your channel before uploading.');
     const ext = extname(body.fileName).toLowerCase();

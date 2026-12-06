@@ -22,5 +22,13 @@ export class AuthGuard implements CanActivate {
   }
 }
 
+/**
+ * Creator Hub and uploads are for creators, except ad videos: any signed-in account with a Space can upload, list and
+ * delete the videos it advertises with (Ad Studio), without being approved as a creator.
+ */
+export function requireCreatorUnlessAd(auth: AuthContext, isAd: boolean): void {
+  if (!isAd && !auth.user.roles.includes('CREATOR')) throw new ForbiddenException('Only creators can do this. Ads can be made from Ad Studio by any account.');
+}
+
 /** The signed-in account (routes with @RequireAuth), or null on public routes. */
 export const CurrentAuth = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthContext | null => ctx.switchToHttp().getRequest<AppRequest>().auth ?? null);

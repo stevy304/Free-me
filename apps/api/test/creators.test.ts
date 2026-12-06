@@ -9,6 +9,25 @@ const roles = async (agent: any) => (await agent.get('/api/me')).body.user.roles
 const about = 'I film cooking lessons in Kinyarwanda every week.';
 
 describe('creator access with approval on', () => {
+  test('a Space that is not an approved creator can still use Ad Studio: its ad videos, never its other videos', async () => {
+    const { agent } = await signIn(ctx.http, ctx.mail, 'shop@example.com');
+    await agent.post('/api/channels').set('Origin', WEB).send({ handle: 'shop', name: 'Shop' }).expect(201);
+    expect(await roles(agent)).toEqual(['VIEWER']);
+
+    await agent.get('/api/hub/videos?ads=true').expect(200);
+    const ad = (await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'sale.mp4', sizeBytes: 1000, ad: true }).expect(201)).body;
+    await agent.get(`/api/uploads/${ad.videoId}`).expect(200);
+    await agent.patch(`/api/hub/videos/${ad.videoId}`).set('Origin', WEB).send({ title: 'Sale' }).expect(200);
+
+    // The rest of Creator Hub stays for creators.
+    await agent.get('/api/hub/videos').expect(403);
+    await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'vlog.mp4', sizeBytes: 1000 }).expect(403);
+    const own = await ctx.prisma.video.create({ data: { channel: { connect: { handle: 'shop' } }, title: 'Vlog', status: 'READY', visibility: 'PRIVATE' } });
+    await agent.get(`/api/hub/videos/${own.id}`).expect(403);
+
+    await agent.delete(`/api/hub/videos/${ad.videoId}`).set('Origin', WEB).expect((r) => expect(r.status).toBeLessThan(300));
+  });
+
   test('a Space alone does not allow uploading; an approved application does', async () => {
     const admin = await signIn(ctx.http, ctx.mail, 'boss@example.com');
     const { agent } = await signIn(ctx.http, ctx.mail, 'chef@example.com');

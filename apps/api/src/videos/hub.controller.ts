@@ -11,7 +11,7 @@ import type { Video, Visibility } from '@prisma/client';
 import { isLanguageCode } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
-import { CurrentAuth, RequireAuth } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, requireCreatorUnlessAd } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { mediaPrefix, wantedLocation } from '../media/keys';
 import { MediaQueue, STORAGE } from '../media/queue';
@@ -39,7 +39,8 @@ const IMAGE: Array<[string, number[], string]> = [['image/jpeg', [0xff, 0xd8, 0x
 /** Creator Hub: the creator's own videos in every status and visibility; editing, thumbnails, deletion. */
 @ApiTags('creator hub')
 @Controller('hub/videos')
-@RequireAuth('CREATOR')
+// Signed in; creators for everything except ad videos (checked per video in mine(), and on the list below).
+@RequireAuth()
 export class HubController {
   constructor(
     private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly queue: MediaQueue,
@@ -49,6 +50,7 @@ export class HubController {
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } }, include: { category: true, tags: { include: { tag: true } }, renditions: true } });
     if (!v) throw new NotFoundException('Video not found.');
+    requireCreatorUnlessAd(auth, v.isAd);
     return v;
   }
 
@@ -76,6 +78,7 @@ export class HubController {
   @Get()
   @ApiOperation({ summary: 'My videos, newest first' })
   async list(@CurrentAuth() auth: AuthContext, @Query('cursor') cursor?: string, @Query('status') status?: string, @Query('ads') ads?: string) {
+    requireCreatorUnlessAd(auth, ads === 'true');
     const rows = await this.prisma.video.findMany({
       // Ads live in Ad Studio (?ads=true), not with the Space's videos.
       where: { channel: { userId: auth.user.id }, isAd: ads === 'true', ...(status === 'UPLOADING' ? { status: 'UPLOADING' } : {}) },
