@@ -28,6 +28,10 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
   // The screen on view (a video or an ad); `active` stays the last video, for the rest of the app.
   const [pos, setPos] = useState(initial);
   const [ads, setAds] = useState<Record<number, MomentAd | null>>({});
+  // An ad on screen holds the feed still until it can be skipped.
+  const [locked, setLocked] = useState(false);
+  const lockedRef = useRef(false); lockedRef.current = locked;
+  const next = (p: number) => { setLocked(false); const root = box.current!; requestAnimationFrame(() => root.scrollTo({ top: (p + 1) * root.clientHeight, behavior: 'smooth' })); };
   const rows = useMemo(() => {
     const out: Row[] = [];
     clips.forEach((clip, i) => {
@@ -75,6 +79,7 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
       if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
       if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'j' && e.key !== 'k') return;
       e.preventDefault();
+      if (lockedRef.current) return;
       const root = box.current!;
       root.scrollBy({ top: (e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1) * root.clientHeight, behavior: 'smooth' });
     };
@@ -83,9 +88,10 @@ export function Feed({ clips, initial = 0, active, onActive, live, muted, onMute
   }, []);
 
   return (
-    <div ref={box} className="scrollbar-none h-full snap-y snap-mandatory overflow-y-auto overscroll-contain" tabIndex={0} aria-label="Video feed" aria-busy={loading}>
+    <div ref={box} className={`scrollbar-none h-full snap-y snap-mandatory overscroll-contain ${locked ? 'touch-none overflow-hidden' : 'overflow-y-auto'}`} tabIndex={0} aria-label="Video feed" aria-busy={loading}>
       {rows.map((row, p) => row.kind === 'ad'
-        ? <AdCard key={`ad-${row.slot}`} ad={row.ad} after={row.after} index={p} active={p === pos} muted={muted} onMutedChange={onMutedChange} progress={progress} />
+        ? <AdCard key={`ad-${row.slot}`} ad={row.ad} after={row.after} index={p} active={p === pos} muted={muted} onMutedChange={onMutedChange} progress={progress}
+          onLock={(l) => { if (p === pos || !l) setLocked(l); }} onSkip={() => next(p)} />
         : <VideoCard key={row.clip.id} clip={row.clip} index={p} active={p === pos} near={Math.abs(p - pos) === 1} live={live(row.clip)}
           muted={muted} onMutedChange={onMutedChange} progress={progress}
           onLike={() => onLike(row.clip)} onDoubleTapLike={(at) => onDoubleTapLike(row.clip, at)} onSave={() => onSave(row.clip)} onFollow={() => onFollow(row.clip)}

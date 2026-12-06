@@ -70,7 +70,7 @@ export interface Account {
 }
 
 /** A paid ad shown between Moments (none for Plus members, or when no campaign can show). */
-export interface MomentAd { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number }
+export interface MomentAd { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds?: number }
 export type AdEnd = 'COMPLETE' | 'SKIP' | 'CLICK';
 
 /** Home: shelves of videos like a video site (from GET /feed/home). */
@@ -127,6 +127,9 @@ export const api = {
   /** Ads: one to show between Moments; that it started playing (after the Moment `after`); how it ended. */
   momentAd: () => request<{ ad: MomentAd | null }>('/moments/ads'),
   adShown: (campaignId: string, after: string) => request<{ impressionId: string | null }>('/ads/impressions', { method: 'POST', json: { campaignId, videoId: after, placement: 'MOMENTS' } }),
+  /** The ad to play before a video (a business campaign; none for Plus members or when nothing can show). */
+  preRoll: (videoId: string) => request<{ slots: Array<{ at: number; ad?: MomentAd }> }>(`/videos/${videoId}/ads`).then((r) => r.slots.find((x) => x.at === 0 && x.ad?.playbackUrl)?.ad ?? null),
+  preRollShown: (campaignId: string, videoId: string) => request<{ impressionId: string | null }>('/ads/impressions', { method: 'POST', json: { campaignId, videoId } }),
   adEnded: (impressionId: string, type: AdEnd, ms: number) => request<{ ok: true }>(`/ads/impressions/${impressionId}/events`, { method: 'POST', json: { type, ms: Math.round(ms) } }),
 
   deleteComment: (id: string) => request<{ removed: true }>(`/comments/${id}`, { method: 'DELETE' }),

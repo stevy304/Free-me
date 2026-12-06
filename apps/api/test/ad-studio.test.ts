@@ -66,6 +66,14 @@ test('before payments are switched on, an administrator approves an ad without p
   expect((await maker.agent.get(`/api/videos/${v.id}/ads`).expect(200)).body.slots).toEqual([]);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true, free: true }).expect(400); // already running
 
+  // A campaign that names no creators plays before every video, also those of creators outside the programme
+  // (they are not paid for it), with a skip after 10 seconds.
+  const other = await signIn(ctx.http, ctx.mail, 'other@example.com');
+  const otherCh = (await other.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'other', name: 'Other' }).expect(201)).body.channel;
+  const plain = await ctx.prisma.video.create({ data: { channelId: otherCh.id, title: 'Market day', durationSeconds: 90, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).expect(200)).body).toMatchObject({ banner: false, slots: [{ at: 0, ad: expect.objectContaining({ campaignId: camp.id, skipAfterSeconds: 10 }) }] });
+  expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: plain.id }).expect(201)).body.impressionId).toBeTruthy();
+
   // The day it ran is settled with $0: creators are not paid for money that never came in.
   await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { startDate: new Date(Date.now() - 2 * 86_400_000) } });
   await new Billing(ctx.prisma as never, ctx.config).settleAds();
