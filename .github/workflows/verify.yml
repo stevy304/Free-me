@@ -88,6 +88,8 @@ jobs:
           export APP_URL=http://localhost:3000 MAIL_TRANSPORT=console SESSION_SECRET=ci-session-secret-0123456789abcdefghij STORAGE_DRIVER=local LOCAL_STORAGE_DIR=/tmp/fm-storage SCRATCH_DIR=/tmp/fm-scratch ADMIN_EMAILS=admin@example.com,live-admin@example.com,encoder-admin@example.com,secrets-admin@example.com
           # The browser tests publish videos from brand-new accounts with no picture-checking engine: let the text check decide.
           export SAFETY_UNSCANNED_REVIEW=none
+          # The browser tests upload from brand-new Spaces: no administrator approval step (as in the API tests).
+          export CREATOR_APPROVAL=off
           # The browser tests play videos in headless Chrome, which the view checks treat as automated (media/view-quality.ts).
           export VIEWS_ALLOW_AUTOMATED=true
           (cd apps/api && node dist/main.js > /tmp/api.log 2>&1 &)
