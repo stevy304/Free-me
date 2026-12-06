@@ -152,7 +152,7 @@ export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress
       {/* Subtitles, above the caption. */}
       {active && subtitle.text && (
         <p className="pointer-events-none absolute inset-x-8 bottom-[200px] z-[5] text-center sm:bottom-[212px] lg:bottom-[120px]" aria-live="off">
-          <span className="whitespace-pre-line rounded-lg bg-black/65 px-2 py-0.5 text-[15px] font-semibold leading-relaxed [box-decoration-break:clone]">{subtitle.text}</span>
+          <span className="whitespace-pre-line px-2 text-[16px] font-bold [text-shadow:0_0_2px_#000,0_0_4px_#000,0_1px_3px_rgb(0_0_0/0.9),0_0_10px_rgb(0_0_0/0.55)] leading-relaxed [box-decoration-break:clone]">{subtitle.text}</span>
         </p>
       )}
 

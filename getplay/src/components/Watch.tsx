@@ -84,7 +84,7 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
           <video ref={el} controls={!ad} playsInline poster={video.thumbnailUrl ?? undefined} aria-label={video.title} className="absolute inset-0 h-full w-full bg-black object-contain" />
           {subtitle.text && !ad && (
             <p className="pointer-events-none absolute inset-x-6 bottom-12 z-[5] text-center">
-              <span className="whitespace-pre-line rounded-md bg-black/70 px-2 py-0.5 text-[14px] font-semibold leading-relaxed [box-decoration-break:clone] sm:text-[17px]">{subtitle.text}</span>
+              <span className="whitespace-pre-line px-2 text-[15px] font-bold [text-shadow:0_0_2px_#000,0_0_4px_#000,0_1px_3px_rgb(0_0_0/0.9),0_0_10px_rgb(0_0_0/0.55)] leading-relaxed [box-decoration-break:clone] sm:text-[17px]">{subtitle.text}</span>
             </p>
           )}
           {subtitle.has && !ad && (
