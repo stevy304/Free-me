@@ -16,8 +16,8 @@ const run = Date.now().toString(36);
 
 const PHONE = { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true };
 
-async function signedIn(browser: Browser, email: string, returnTo = '/', context: Parameters<Browser['newContext']>[0] = {}): Promise<Page> {
-  const page = await (await browser.newContext(context)).newPage();
+async function signedIn(browser: Browser, email: string, returnTo = '/'): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
   await page.goto(`/login?returnTo=${encodeURIComponent(returnTo)}`);
   await page.getByLabel('Email address').fill(email);
   const code = expectCode(email);
@@ -69,17 +69,26 @@ test('like, save, comment, history, report; a moderator removes the video; the c
     expect(box.y + box.height).toBeLessThanOrEqual(PHONE.viewport.height + 1);
     await page.screenshot({ path: test.info().outputPath(`${name}.png`) });
   };
-  const fanPhone = await signedIn(browser, `fan.${run}@example.com`, `/watch?v=${videoId}`, PHONE);
+  // The same accounts on a phone: their sessions are reused (a second sign-in code would be refused so soon).
+  const onPhone = async (page: Page, path: string) => {
+    const p = await (await browser.newContext({ ...PHONE, storageState: await page.context().storageState() })).newPage();
+    await p.goto(path);
+    return p;
+  };
+  const fanPhone = await onPhone(viewer, `/watch?v=${videoId}`);
   await fanPhone.getByRole('button', { name: 'More actions' }).click();
   await expect(fanPhone.getByRole('menu').getByRole('menuitem', { name: 'Report' })).toBeVisible();
   await onScreen(fanPhone, 'phone-watch-more');
   await fanPhone.getByRole('menu').getByRole('button', { name: 'Close' }).click();
   await expect(fanPhone.getByRole('menu')).toBeHidden();
-  const creatorPhone = await signedIn(browser, `lake.${run}@example.com`, '/', PHONE);
+  const creatorPhone = await onPhone(creator, '/');
   await creatorPhone.getByRole('button', { name: 'Create' }).click();
   await expect(creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('menuitem', { name: 'Upload video' })).toBeVisible();
   await onScreen(creatorPhone, 'phone-create');
-  await creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('button', { name: 'Close' }).click();
+  // Upload video opens the Launchpad over the page, frosted (the page behind must not read through it).
+  await creatorPhone.getByRole('menu', { name: 'Create' }).getByRole('menuitem', { name: 'Upload video' }).click();
+  await expect(creatorPhone.getByRole('dialog', { name: 'Launchpad' })).toBeVisible();
+  await creatorPhone.screenshot({ path: test.info().outputPath('phone-launchpad.png') });
   await fanPhone.context().close(); await creatorPhone.context().close();
   await viewer.getByRole('button', { name: /^Spark/ }).click();
   await expect(viewer.getByRole('button', { name: 'Spark (1)' })).toHaveAttribute('aria-pressed', 'true');
