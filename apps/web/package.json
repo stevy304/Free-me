@@ -3,7 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev --turbopack -p 3000",
+    "dev:webpack": "next dev -p 3000",
     "build": "next build && node scripts/standalone-assets.mjs",
     "start": "node .next/standalone/apps/web/server.js",
     "lint": "tsc --noEmit",
