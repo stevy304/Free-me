@@ -40,13 +40,14 @@ export function Thumbnail({ v, className = '', progress, title = false, rounded 
 }
 
 /** Grid card: the title sits inside the frame; the creator and numbers sit below. */
-export function VideoCard({ v, locale, progress }: { v: VideoCardData; locale: string; progress?: number }) {
+export function VideoCard({ v, locale, progress, bleed = false }: { v: VideoCardData; locale: string; progress?: number; bleed?: boolean }) {
+  // `bleed`: in a page-wide feed on phones the picture spans the screen edge to edge, as on YouTube.
   return (
-    <article className="group">
+    <article className={`group ${bleed ? 'max-sm:-mx-4' : ''}`}>
       <Link href={`/watch?v=${v.id}`} aria-label={v.title} className="block transition-transform duration-200 group-hover:-translate-y-0.5">
-        <Thumbnail v={v} title progress={progress} className="group-hover:brightness-110" />
+        <Thumbnail v={v} title progress={progress} className={`group-hover:brightness-110 ${bleed ? 'max-sm:rounded-none max-sm:border-x-0' : ''}`} />
       </Link>
-      <div className="mt-2.5 flex items-center gap-2 text-[13px] text-muted">
+      <div className={`mt-2.5 flex items-center gap-2 text-[13px] text-muted ${bleed ? 'max-sm:px-4' : ''}`}>
         <Link href={`/@${v.channel.handle}`} className="flex min-w-0 items-center gap-2 hover:text-ink">
           <Avatar name={v.channel.name} src={v.channel.avatarUrl} size={22} />
           <span className="truncate font-medium">{v.channel.name}</span>
