@@ -34,7 +34,7 @@ export function HistoryList() {
 
   if (error) return <EmptyState icon={<Icon.Offline size={36} strokeWidth={1.4} />} title="Your Trail could not be loaded">{error}</EmptyState>;
   if (!items) return <div className="grid place-items-center py-20"><Icon.Spinner className="animate-spin text-muted" /></div>;
-  if (!items.length) return <EmptyState icon={<Icon.Trail size={36} strokeWidth={1.4} />} title="Your Trail is empty">Videos you watch while signed in appear here, so you can find them again and continue where you stopped.</EmptyState>;
+  if (!items.length) return <EmptyState icon={<Icon.Trail size={36} strokeWidth={1.4} />} title="Your Trail is empty">Videos you watch appear here.</EmptyState>;
 
   const groups: Array<[string, Item[]]> = [];
   for (const i of items) { const k = dayLabel(i.watchedAt, locale); const g = groups.at(-1); if (g && g[0] === k) g[1].push(i); else groups.push([k, [i]]); }
