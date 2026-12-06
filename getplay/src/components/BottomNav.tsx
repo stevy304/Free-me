@@ -21,11 +21,11 @@ export function BottomNav({ screen, onScreen, onCreate, progress, progressKey, s
     );
   };
   return (
-    <div className="absolute inset-x-4 bottom-4 z-20 pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <div className="absolute inset-x-3 bottom-3 z-20 pb-[env(safe-area-inset-bottom)] sm:inset-x-4 sm:bottom-4 lg:hidden">
       {showProgress && (
         <ProgressLine progress={progress} progressKey={progressKey} className="mx-3 mb-2" />
       )}
-      <GlassCard className="flex items-center justify-between gap-1 rounded-[28px] px-2 py-2">
+      <GlassCard className="flex items-center justify-between gap-1 rounded-[26px] px-1.5 py-1.5 sm:rounded-[28px] sm:px-2 sm:py-2">
         {item(NAV[0])}{item(NAV[1])}
         <div className="flex flex-1 justify-center"><CreateButton onClick={onCreate} /></div>
         {item(NAV[2])}{item(NAV[3])}

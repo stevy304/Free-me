@@ -3,7 +3,7 @@ import { AnimatePresence, MotionConfig, motion, useMotionValue } from 'framer-mo
 import { ArrowLeft, Volume2, VolumeX } from 'lucide-react';
 import type { Clip } from './data';
 import { useFeed, useLive, useSession, type Intent } from './hooks';
-import { useMedia } from './lib';
+import { useMedia, usePhone } from './lib';
 import { BottomNav, ProgressLine } from './components/BottomNav';
 import { CommentsPanel } from './components/CommentsPanel';
 import { Feed } from './components/Feed';
@@ -37,6 +37,7 @@ export function App() {
   const timer = useRef<number>(0);
   const search = useRef<HTMLInputElement>(null);
   const wide = useMedia('(min-width: 1280px)');
+  const phone = usePhone();
 
   const say = useCallback((text: string) => { setToast(text); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => setToast(null), 2400); }, []);
   // What the viewer was doing when asked to sign in: done for them once they are in.
@@ -114,11 +115,17 @@ export function App() {
                 ? <div className="absolute left-4 top-4 z-20 pt-[env(safe-area-inset-top)]"><GlassButton label="Back to Explore" onClick={back} className="rounded-full"><ArrowLeft size={20} /></GlassButton></div>
                 : <TopBar tab={tab} onTab={changeTab} onSearch={openSearch} />}
               {playing && clip?.playbackUrl && (
-                <div className="absolute right-4 top-[84px] z-20 pt-[env(safe-area-inset-top)]">
-                  <GlassButton label={muted ? 'Turn sound on' : 'Mute'} aria-pressed={!muted} onClick={() => setMuted(!muted)} className="rounded-full">
-                    {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
-                  </GlassButton>
-                </div>
+                phone
+                  // Phones: the bare icon under search, over the video (as Freeme's Moments).
+                  ? <button type="button" aria-label={muted ? 'Turn sound on' : 'Mute'} aria-pressed={!muted} onClick={() => setMuted(!muted)}
+                      className="icon-shadow absolute right-2 top-[60px] z-20 mt-[env(safe-area-inset-top)] grid h-11 w-11 place-items-center text-white">
+                      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+                    </button>
+                  : <div className="absolute right-4 top-[84px] z-20 pt-[env(safe-area-inset-top)]">
+                      <GlassButton label={muted ? 'Turn sound on' : 'Mute'} aria-pressed={!muted} onClick={() => setMuted(!muted)} className="rounded-full">
+                        {muted ? <VolumeX size={20} /> : <Volume2 size={20} />}
+                      </GlassButton>
+                    </div>
               )}
               {feed.demo && !picked && (
                 <div className="pointer-events-none absolute inset-x-0 top-[84px] z-20 flex justify-center pt-[env(safe-area-inset-top)]">

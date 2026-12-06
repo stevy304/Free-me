@@ -61,7 +61,7 @@ export function AdCard({ ad, after, index, active, muted, onMutedChange, progres
         onClick={() => { const v = el.current; if (v) { if (v.paused) void v.play().catch(() => undefined); else v.pause(); } }} />
       <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
 
-      <div className="glass glass-reading absolute bottom-[124px] left-3 right-3 z-10 flex items-center gap-3 rounded-3xl p-3.5 lg:bottom-5">
+      <div className="glass glass-reading absolute bottom-[100px] left-3 right-3 z-10 sm:bottom-[124px] flex items-center gap-3 rounded-3xl p-3.5 lg:bottom-5">
         <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-lime font-display text-[20px] font-extrabold text-base">{ad.businessName.trim().charAt(0).toUpperCase() || 'A'}</span>
         <div className="min-w-0 flex-1 leading-tight">
           <p className="flex items-center gap-2 text-[12px] font-semibold text-white/85">
