@@ -181,8 +181,11 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
 }
 
 /** Vertical feed: scroll, swipe or use the arrow keys; the Moment on screen plays, the others pause. */
-/** One ad after this many Moments. */
+/** The first ad comes after AD_FIRST Moments, then one after every AD_EVERY more; a short feed gets one at its end. */
+const AD_FIRST = 3;
 const AD_EVERY = 6;
+const adAt = (slot: number) => AD_FIRST + (slot - 1) * AD_EVERY;
+const slotAfter = (n: number) => (n >= AD_FIRST && (n - AD_FIRST) % AD_EVERY === 0 ? (n - AD_FIRST) / AD_EVERY + 1 : null);
 
 export function MomentsFeed({ first }: { first: VideoPage }) {
   const { t } = useShell();
@@ -191,7 +194,7 @@ export function MomentsFeed({ first }: { first: VideoPage }) {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const box = useRef<HTMLDivElement>(null);
-  // Ads between Moments: one after every AD_EVERY Moments, asked for just before it is reached (none for Plus members).
+  // Ads between Moments while scrolling (AD_FIRST, then every AD_EVERY), asked for just before they are reached (none for Plus members).
   const [ads, setAds] = useState<Record<number, MomentAdData | null>>({});
   // An ad on screen holds the feed still until it can be skipped (10 seconds, or its end).
   const [locked, setLocked] = useState(false);
@@ -199,18 +202,19 @@ export function MomentsFeed({ first }: { first: VideoPage }) {
     const out: Array<{ kind: 'moment'; v: VideoCardData } | { kind: 'ad'; ad: MomentAdData; after: string; slot: number }> = [];
     items.forEach((v, i) => {
       out.push({ kind: 'moment', v });
-      const slot = (i + 1) / AD_EVERY;
-      if (Number.isInteger(slot) && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: v.id, slot });
+      const slot = slotAfter(i + 1) ?? (!cursor && i === items.length - 1 && items.length < AD_FIRST ? 1 : null);
+      if (slot && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: v.id, slot });
     });
     return out;
-  }, [items, ads]);
+  }, [items, ads, cursor]);
   useEffect(() => {
     const seen = list.slice(0, active + 1).filter((x) => x.kind === 'moment').length;
-    const slot = Math.floor(seen / AD_EVERY) + 1;
-    if (seen < slot * AD_EVERY - 3 || slot in ads || items.length < slot * AD_EVERY) return;
+    const slot = seen < AD_FIRST ? 1 : Math.floor((seen - AD_FIRST) / AD_EVERY) + 2;
+    const at = slot === 1 && !cursor && items.length < AD_FIRST ? items.length : adAt(slot);
+    if (!at || seen < at - 2 || slot in ads || items.length < at) return;
     setAds((a) => ({ ...a, [slot]: null }));
     fetch('/api/moments/ads', { credentials: 'same-origin' }).then((r) => r.json()).then((d: { ad: MomentAdData | null }) => { if (d.ad?.playbackUrl) setAds((a) => ({ ...a, [slot]: d.ad })); }).catch(() => undefined);
-  }, [active, list, ads, items.length]);
+  }, [active, list, ads, items.length, cursor]);
 
   useEffect(() => {
     const root = box.current!;

@@ -107,7 +107,7 @@ export function App() {
         : <Soon title="No Moments yet" text="Be the first: tap the diamond and post a short vertical video." />;
     }
     return (
-      <Feed key={picked ? `picked-${picked.clips[0]?.id}` : tab} ads={!picked && !feed.demo} clips={clips} initial={picked?.index ?? 0} active={active} onActive={setActive} live={live.get}
+      <Feed key={picked ? `picked-${picked.clips[0]?.id}` : tab} ads={!feed.demo} clips={clips} initial={picked?.index ?? 0} active={active} onActive={setActive} live={live.get}
         muted={muted} onMutedChange={setMuted} progress={progress}
         loading={picked ? false : feed.loading} error={picked ? null : feed.error} done={picked ? true : feed.done} onMore={picked ? noop : feed.more} onRetry={feed.retry}
         onLike={(c) => void live.like(c)} onDoubleTapLike={(c, at) => { if (live.get(c).reaction !== 'like') void live.like(c, at); }}
