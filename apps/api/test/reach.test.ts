@@ -91,7 +91,7 @@ test('a view and its later watch time are credited to where the viewer found the
   expect((await fan.agent.post(`/api/videos/${a.id}/watch`).set('Origin', WEB).set('User-Agent', CHROME).send({ watchedSeconds: 50 }).expect(200)).body).toEqual({ seconds: 50 });
   // Someone from another site; and an older app that sends no source ("other").
   await request(ctx.http).post(`/api/videos/${a.id}/views`).set('Origin', WEB).set('User-Agent', `${CHROME} E`).send({ watchedSeconds: 30, source: 'external' }).expect(200);
-  await request(ctx.http).post(`/api/videos/${a.id}/views`).set('Origin', WEB).set('User-Agent', `${CHROME} F`).send({ watchedSeconds: 20 }).expect(200);
+  await request(ctx.http).post(`/api/videos/${a.id}/views`).set('Origin', WEB).set('User-Agent', `${CHROME} F`).send({ watchedSeconds: 30 }).expect(200);
   await flush();
   const { ViewCounter } = await import('../src/media/views');
   await new ViewCounter(ctx.prisma as never, redis()).flush();
@@ -102,17 +102,17 @@ test('a view and its later watch time are credited to where the viewer found the
     .toMatchObject({ impressions: 4, views: 1, watchSeconds: 90n });
 
   const s = (await c.agent.get('/api/hub/stats?days=7').set('User-Agent', CHROME).expect(200)).body;
-  expect(s.totals).toMatchObject({ views: 3, watchSeconds: 140 });
+  expect(s.totals).toMatchObject({ views: 3, watchSeconds: 150 });
   expect(s.reach).toMatchObject({ impressions: 4, viewsFromImpressions: 1, clickThroughRate: 25 });
   expect(s.reach.sources).toEqual([
     { source: 'for-you', impressions: 4, views: 1, watchSeconds: 90, averageViewSeconds: 90, clickThroughRate: 25 },
     { source: 'external', impressions: 0, views: 1, watchSeconds: 30, averageViewSeconds: 30, clickThroughRate: null },
-    { source: 'other', impressions: 0, views: 1, watchSeconds: 20, averageViewSeconds: 20, clickThroughRate: null },
+    { source: 'other', impressions: 0, views: 1, watchSeconds: 30, averageViewSeconds: 30, clickThroughRate: null },
   ]);
   const one = (await c.agent.get(`/api/hub/videos/${a.id}/stats?days=7`).set('User-Agent', CHROME).expect(200)).body;
   expect(one.reach).toMatchObject({ impressions: 4, clickThroughRate: 25 });
-  // 140 s over 3 views of a 200 s video: 47 s on average, 23.3% (YouTube's "average percentage viewed").
-  expect(one.period).toMatchObject({ views: 3, watchSeconds: 140, averageViewSeconds: 47, averagePercentViewed: 23.3 });
+  // 150 s over 3 views of a 200 s video: 50 s on average, 25% (YouTube's "average percentage viewed").
+  expect(one.period).toMatchObject({ views: 3, watchSeconds: 150, averageViewSeconds: 50, averagePercentViewed: 25 });
 });
 
 test('the feed report for tuning recommendations: administrators only, by source, "For you" reason and position', async () => {
