@@ -1,4 +1,10 @@
 // Copied from apps/web/src/lib/playback-counts.ts so the glass app counts views and watch time exactly like the web app.
+/**
+ * Where the viewer found the video, sent with the view so creators see their traffic sources and reach (the API's
+ * media/sources.ts; the same names as the web app's lib/reach.ts).
+ */
+export interface From { source: 'home' | 'subscriptions' | 'explore' | 'search' | 'related' | 'moments' | 'external' | 'direct'; position?: number }
+
 /** One playback's counting state. Position jumps, pauses and ads never add watch time. */
 export class PlaybackCounts {
   private ticket: Promise<string | null> | null = null;
@@ -12,7 +18,7 @@ export class PlaybackCounts {
   private sampledAt = 0;
   private lastBeat = 0;
   private viewSeconds = 0;
-  constructor(private readonly id: string) {}
+  constructor(private readonly id: string, private readonly from?: From) {}
 
   sample(position: number, duration: number, playing: boolean, rate = 1) {
     const now = performance.now();
@@ -46,7 +52,7 @@ export class PlaybackCounts {
       const ticket = await this.ticket;
       if (!ticket) { this.ticket = null; return; }
       const r = await fetch(`/api/videos/${this.id}/views`, { method: 'POST', credentials: 'same-origin', keepalive: true,
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, watchedSeconds: this.viewSeconds }) });
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, watchedSeconds: this.viewSeconds, ...this.from }) });
       if (!r.ok) return;
       const d = await r.json();
       if (d.counted || d.reason === 'duplicate' || d.reason === 'ticket-used') {

@@ -4,7 +4,7 @@ import { Heart, Pause, Play, RotateCw } from 'lucide-react';
 import type Hls from 'hls.js';
 import type { Clip } from '../data';
 import { hlsSettings, networkRecoveries, weakConnection } from '../network';
-import { PlaybackCounts } from '../playback-counts';
+import { PlaybackCounts, type From } from '../playback-counts';
 import { GlassCard } from './GlassCard';
 import { VideoScene } from './VideoScene';
 
@@ -16,7 +16,9 @@ const nativeHls = () => typeof document !== 'undefined' && !!document.createElem
  * the clip on screen, unloads when it is far away, and counts views and watch time like the web app.
  * Tap pauses or plays; a double tap likes.
  */
-export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress, onLike }: {
+export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress, onLike, from }: {
+  /** Where the viewer found it (sent with the view). */
+  from?: From;
   clip: Clip; active: boolean; near: boolean; muted: boolean; onMutedChange: (m: boolean) => void;
   /** 0 to 1, set while this clip is the one on screen (the lime line above the nav). */
   progress: MotionValue<number>;
@@ -40,7 +42,7 @@ export function VideoPlayer({ clip, active, near, muted, onMutedChange, progress
   // Views and watch time: sent when the page is hidden or closed, and when the clip is left.
   useEffect(() => {
     if (!src || clip.demo) return;
-    const tracker = new PlaybackCounts(clip.id); counts.current = tracker;
+    const tracker = new PlaybackCounts(clip.id, from); counts.current = tracker;
     const leave = () => { void tracker.flush(); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);

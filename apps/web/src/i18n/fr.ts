@@ -420,6 +420,8 @@ export const fr: Partial<Record<Key, string>> = {
   'upload.selectSound': 'Choisir le fichier audio',
   'upload.dropMoment': 'Glissez-déposez une vidéo verticale, jusqu’à 3 minutes',
   'upload.dropVideo': 'Glissez-déposez un fichier vidéo à mettre en ligne',
+  'upload.pickMoment': 'Choisissez une vidéo verticale, jusqu’à 3 minutes',
+  'upload.pickVideo': 'Choisissez une vidéo à mettre en ligne',
   'upload.momentHint': 'Les vidéos verticales de 3 minutes ou moins apparaissent dans Moments.',
   'upload.privateHint': 'Votre vidéo reste privée jusqu’à sa publication.',
   'upload.selectFile': 'Choisir un fichier',

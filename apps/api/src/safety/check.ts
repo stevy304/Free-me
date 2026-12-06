@@ -4,7 +4,7 @@ import type { AppConfig } from '../config/config';
 import { POLICY, decide, type Decision, type Scores } from './policy';
 import { moderatorTerms, scoreText } from './rules';
 import { engineFrom, type Engine } from './engines';
-import { aiModerator, type AiVerdict } from './ai';
+import { aiModerator, explain, type AiVerdict } from './ai';
 import { secret } from '../settings/secrets';
 import { feedsChanged } from '../catalog/feed-cache';
 
@@ -167,7 +167,12 @@ export async function checkVideo(prisma: PrismaClient, config: AppConfig, video:
       return { ...combined, hold: v.decision === 'reject', action: v.decision, category, score: v.confidence, priority: category ? POLICY[category].priority : 0, reason: v.reason, model: v.model, scanned: true, unscanned: false };
     } catch (e) {
       if (signal?.aborted) throw e;
-      log.warn(`${video.id}: AI moderator unavailable: ${(e as Error).message}`);
+      log.error({ event: 'ai_moderation_failed', videoId: video.id, error: explain(e) });
+      // A key is set, so the pictures were meant to be looked at: nothing is published unseen. Held for a moderator
+      // (who can release it), unless a picture classifier already looked and found nothing.
+      if (!scanned) {
+        return { ...combined, hold: true, action: 'hold', priority: 40, reason: `The AI check could not run (${explain(e)}); held until a moderator looks at it`, model: null, scanned: false, unscanned: true };
+      }
     }
   }
 

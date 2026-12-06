@@ -165,7 +165,11 @@ export function UploadDialog() {
             ) : (
               <>
                 <div className="grid h-32 w-32 place-items-center rounded-full bg-surface text-muted">{kind === 'moment' ? <Icon.Moments size={52} strokeWidth={1.4} /> : <Icon.Upload size={52} strokeWidth={1.4} />}</div>
-                <p className="mt-6 text-[15px]">{kind === 'moment' ? t('upload.dropMoment') : t('upload.dropVideo')}</p>
+                <p className="mt-6 text-[15px]">
+                  {/* Phones cannot drag files: there it says to choose one. */}
+                  <span className="max-sm:hidden">{kind === 'moment' ? t('upload.dropMoment') : t('upload.dropVideo')}</span>
+                  <span className="sm:hidden">{kind === 'moment' ? t('upload.pickMoment') : t('upload.pickVideo')}</span>
+                </p>
                 <p className="mt-1 text-[13px] text-muted">{kind === 'moment' ? t('upload.momentHint') : t('upload.privateHint')}</p>
                 <button type="button" onClick={() => input.current?.click()} className="mt-6 h-10 rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand hover:opacity-90">{t('upload.selectFile')}</button>
                 <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
