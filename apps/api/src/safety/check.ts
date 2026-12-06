@@ -67,13 +67,15 @@ export const vttText = (vtt: string) => vtt.split('\n').filter((l) => l.trim() &
  * the video is hidden and the creator told why (they can appeal); limited, it leaves feeds and search. Without it,
  * over a line the video is hidden for a moderator. Returns whether the video was hidden.
  */
-export async function checkTranscript(prisma: PrismaClient, config: AppConfig, videoId: string, vtt: string, signal?: AbortSignal): Promise<boolean> {
+export async function checkTranscript(prisma: PrismaClient, config: AppConfig, videoId: string, vtt: string, signal?: AbortSignal, englishVtt?: string | null): Promise<boolean> {
   const video = await prisma.video.findUnique({ where: { id: videoId }, select: { title: true } });
   const words = vttText(vtt).slice(0, 50_000);
+  // The English translation too, when there is one: it helps with languages the moderator reads less well.
+  const english = englishVtt ? vttText(englishVtt).slice(0, 50_000) : '';
   const ai = await aiModerator(prisma, config);
   if (ai && video) {
     try {
-      const v = await ai.decide({ kind: 'transcript', text: `Title: ${video.title}\n\n${words}`, hints: hintsOf(scoreText(words, await moderatorTerms(prisma)).scores) }, signal);
+      const v = await ai.decide({ kind: 'transcript', text: `Title: ${video.title}\n\n${words}${english ? `\n\nEnglish translation:\n${english}` : ''}`, hints: hintsOf(scoreText(`${words}\n${english}`, await moderatorTerms(prisma)).scores) }, signal);
       if (v.decision === 'publish') return false;
       const now = new Date();
       if (v.decision === 'limit') {
@@ -90,7 +92,7 @@ export async function checkTranscript(prisma: PrismaClient, config: AppConfig, v
       return held.count > 0;
     } catch (e) { if (signal?.aborted) throw e; log.warn(`${videoId}: AI moderator unavailable for the transcript: ${(e as Error).message}`); }
   }
-  const verdict = await checkText(prisma, config, words, signal, { ai: false });
+  const verdict = await checkText(prisma, config, english ? `${words}\n${english}` : words, signal, { ai: false });
   if (!verdict.hold) return false;
   const held = await prisma.video.updateMany({ where: { id: videoId, reviewHoldAt: null, takenDownAt: null }, data: { reviewHoldAt: new Date() } });
   if (held.count) await prisma.report.create({ data: { videoId, reason: 'AUTOMATED_MATCH', details: `${verdict.reason} — in what is said (automatic transcript)`, priority: verdict.priority } });

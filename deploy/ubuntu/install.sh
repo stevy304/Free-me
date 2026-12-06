@@ -146,10 +146,29 @@ edge() {
   ufw allow 80/tcp; ufw allow 443/tcp; ufw allow 443/udp
 }
 
+# Subtitles: whisper.cpp and a speech model on every media server (automatic captions, their English translation and
+# the check of what is said in each video). WHISPER=off skips it; WHISPER_MODEL_SIZE=base|small|medium (default small).
+whisper() {
+  [ "${WHISPER:-on}" = off ] && { echo "Whisper skipped (WHISPER=off): no automatic subtitles."; return; }
+  log "Whisper (automatic subtitles)"
+  apt-get install -yq build-essential cmake
+  local dir=/opt/whisper.cpp size=${WHISPER_MODEL_SIZE:-small}
+  if [ -d "$dir/.git" ]; then git -C "$dir" pull -q --ff-only || true; else git clone -q --depth 1 https://github.com/ggml-org/whisper.cpp "$dir"; fi
+  cmake -S "$dir" -B "$dir/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+  cmake --build "$dir/build" -j "$(nproc)" --config Release --target whisper-cli >/dev/null
+  [ -f "$dir/models/ggml-$size.bin" ] || (cd "$dir" && bash ./models/download-ggml-model.sh "$size" >/dev/null)
+  local env=/etc/freeme/freeme.env
+  grep -q '^WHISPER_CPP_PATH=' "$env" || echo "WHISPER_CPP_PATH=$dir/build/bin/whisper-cli" >> "$env"
+  grep -q '^WHISPER_MODEL=' "$env" || echo "WHISPER_MODEL=$dir/models/ggml-$size.bin" >> "$env"
+  grep -q '^WHISPER_THREADS=' "$env" || echo "WHISPER_THREADS=$(( $(nproc) / 2 > 0 ? $(nproc) / 2 : 1 ))" >> "$env"
+  "$dir/build/bin/whisper-cli" --help >/dev/null 2>&1 && echo "Whisper ready: $dir/models/ggml-$size.bin"
+}
+
 media() {
   envfile; node22
   log "FFmpeg"
   apt-get install -yq ffmpeg
+  whisper
   code api; units
   install -d -o freeme -g freeme /var/lib/freeme/scratch
   local n=${WORKERS:-$(( $(nproc) / 8 > 0 ? $(nproc) / 8 : 1 ))}
