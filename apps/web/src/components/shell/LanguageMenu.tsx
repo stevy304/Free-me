@@ -50,7 +50,7 @@ export function LanguageMenu() {
         <Icon.Globe size={20} />{lang}
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-line bg-elevated p-1.5 shadow-[var(--shadow)]">
+        <div role="menu" className="absolute right-0 top-12 z-50 w-52 rounded-2xl border border-line glass-menu p-1.5 shadow-[var(--shadow)]">
           {LANGS.map((l) => (
             <button key={l.code} type="button" role="menuitemradio" aria-checked={lang === l.code} lang={l.code} onClick={() => { setOpen(false); setLang(l.code); }}
               className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[14px] hover:bg-surface">
