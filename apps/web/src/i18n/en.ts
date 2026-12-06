@@ -111,7 +111,7 @@ export const en = {
   'home.explore': 'Explore',
   'home.liveNow': 'Live now',
   'home.emptyTitle': 'No videos yet',
-  'home.emptyText': 'Videos appear here as creators publish them. Start your Space now to be among the first.',
+  'home.emptyText': 'Start your Space and be among the first.',
   'home.uploadVideo': 'Upload a video',
   'home.createSpace': 'Create your Space',
 
