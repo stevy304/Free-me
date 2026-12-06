@@ -49,7 +49,8 @@ export class HubController {
 
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } }, include: { category: true, tags: { include: { tag: true } }, renditions: true } });
-    if (!v) throw new NotFoundException('Video not found.');
+    // Someone who is not a creator only reaches their own ad videos; anything else is refused before saying whether it exists.
+    if (!v) { requireCreatorUnlessAd(auth, false); throw new NotFoundException('Video not found.'); }
     requireCreatorUnlessAd(auth, v.isAd);
     return v;
   }
