@@ -543,11 +543,12 @@ export class Billing {
       WHERE "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : [];
     // A monetized rights claim pays the owner rather than the uploader.
-    const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint }>>`
-      SELECT i."campaignId", COALESCE(cl."ownerChannelId", v."channelId") AS "channelId", count(*)::bigint AS n FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
+    const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint; paid: boolean }>>`
+      SELECT i."campaignId", COALESCE(cl."ownerChannelId", v."channelId") AS "channelId", count(*)::bigint AS n,
+        bool_or(cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL) AS paid FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
       LEFT JOIN LATERAL (SELECT c."ownerChannelId" FROM "ContentClaim" c WHERE c."videoId" = v.id AND c."policy" = 'MONETIZE' AND c."status" = 'ACTIVE' ORDER BY c."createdAt" LIMIT 1) cl ON true
       LEFT JOIN "CreatorEligibility" e ON e."channelId" = v."channelId" AND e."isEligible"
-      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL' AND (cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL)
+      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
         AND i."createdAt" >= ${day.toISOString()}::timestamp AND i."createdAt" < ${end.toISOString()}::timestamp GROUP BY 1, 2` : [];
     const placementByCampaign = new Map(placements.map((p) => [p.campaignId, p]));
     const hostsByCampaign = new Map<string, typeof deliveries>();
@@ -568,7 +569,9 @@ export class Billing {
       split.platform += part.platform; split.reinvestment += part.reinvestment;
       const hosts = hostsByCampaign.get(campaignId) ?? [];
       const allocated = allocatePool(part.creatorPool, Object.fromEntries(hosts.map((r) => [r.channelId, r.n])));
+      // Every video that showed the ad weighs in, but only monetised hosts are paid: the shares of the others stay with Getplay.
       for (const host of hosts) {
+        if (!host.paid) continue;
         rowCounts.set(host.channelId, (rowCounts.get(host.channelId) ?? 0n) + host.n);
         shares[host.channelId] = (shares[host.channelId] ?? 0n) + (allocated[host.channelId] ?? 0n);
       }

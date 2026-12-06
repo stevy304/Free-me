@@ -22,7 +22,7 @@ export const MAX_ADS_PER_VIDEO = 2;
 export const MID_ROLL_MIN_SECONDS = 8 * 60;
 export const AD_MIN_SECONDS = 5;
 export const AD_MAX_SECONDS = 90;
-export const SKIP_AFTER_SECONDS = 5;
+export const SKIP_AFTER_SECONDS = 10;
 
 class CampaignDto {
   @ApiProperty() @IsString() @Length(2, 100) businessName!: string;
@@ -261,8 +261,11 @@ export class AdsController {
     if (auth && await hasPlus(this.prisma, auth.user)) return { slots: [] };
     const v = await this.prisma.video.findFirst({ where: { id, ...LINKED_VIDEO }, include: { channel: { include: { eligibility: true, user: { select: { premiumUntil: true, roles: true } } } } } });
     const now = new Date();
-    // Ads play on monetised creators' videos, and on copies a rights holder claimed to earn from (Content ID).
-    if (!v || v.isShort || v.isAd || (!(v.channel.eligibility?.isEligible && hasPremiumAccess(v.channel.user, now)) && !(await earningClaim(this.prisma, v.id)))) return { slots: [] };
+    if (!v || v.isShort || v.isAd) return { slots: [] };
+    // Business campaigns play before every video (untargeted ones anywhere, targeted ones where they aim). Google only
+    // fills slots on monetised creators' videos and on copies a rights holder claimed to earn from (Content ID). Only
+    // monetised hosts share ad money (BillingService.adDayShares); on the rest it stays with Getplay.
+    const monetised = !!(v.channel.eligibility?.isEligible && hasPremiumAccess(v.channel.user, now)) || !!(await earningClaim(this.prisma, v.id));
     const country = await this.viewerCountry(auth, req);
     const candidates = await this.prisma.campaign.findMany({
       where: { status: 'ACTIVE', startDate: { lte: now }, videoId: { not: id }, AND: [
@@ -280,10 +283,10 @@ export class AdsController {
     const open = candidates.filter((c, i) => { const l = adViewLimits(c); return running(c, now) && (!l || today[i] < l.perDay); });
     const usable = open.filter((c) => c.videoId && byId.has(c.videoId)).sort(() => Math.random() - 0.5);
     const at = [0, ...(v.durationSeconds >= MID_ROLL_MIN_SECONDS ? [Math.floor(v.durationSeconds / 2)] : [])].slice(0, MAX_ADS_PER_VIDEO);
-    const google = !v.madeForKids ? this.config.googleAds.vastTagUrl : null;
+    const google = !v.madeForKids && monetised ? this.config.googleAds.vastTagUrl : null;
     return {
       // A banner (AdSense) may show beside the video: same rules as the video ads, so Plus members and children's videos never get one.
-      banner: !v.madeForKids,
+      banner: !v.madeForKids && monetised,
       slots: at.map((t, i) => {
         const c = usable[i];
         // No business campaign for this slot: Google may fill it (never on videos made for children).
@@ -315,7 +318,7 @@ export class AdsController {
     const c = usable[Math.floor(Math.random() * usable.length)];
     if (!c) return { ad: null };
     const a = byId.get(c.videoId!)!;
-    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, destinationUrl: c.destinationUrl, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds } };
+    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, destinationUrl: c.destinationUrl, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
   }
 
   @Post('ads/impressions')
@@ -333,7 +336,7 @@ export class AdsController {
       // Between Moments: any public Moment; untargeted campaigns only. Creators are paid from the Moments pool.
       if (v.visibility !== 'PUBLIC' || c.targetVideoIds.length || c.targetChannelIds.length) return { impressionId: null };
     } else {
-      if (!(v.channel.eligibility?.isEligible && hasPremiumAccess(v.channel.user, now)) && !(await earningClaim(this.prisma, v.id))) return { impressionId: null };
+      // Before any video (monetised or not: BillingService.adDayShares pays only monetised hosts).
       if ((c.targetVideoIds.length || c.targetChannelIds.length) &&
           (v.visibility !== 'PUBLIC' || (!c.targetVideoIds.includes(v.id) && !c.targetChannelIds.includes(v.channelId)))) return { impressionId: null };
     }

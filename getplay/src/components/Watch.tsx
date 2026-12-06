@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, Check, Heart, Plus, Share2 } from 'lucide-react';
 import type Hls from 'hls.js';
-import { api, type VideoCard } from '../api';
+import { api, type MomentAd, type VideoCard } from '../api';
 import { toClip, type Clip } from '../data';
 import type { Live } from '../hooks';
 import { count } from '../lib';
@@ -10,6 +10,7 @@ import { PlaybackCounts } from '../playback-counts';
 import { Avatar, Verified } from './ActionRail';
 import { CommentsPanel } from './CommentsPanel';
 import { GlassCard } from './GlassCard';
+import { PreRoll } from './PreRoll';
 import { meta, VideoRow } from './Home';
 
 const nativeHls = () => !!document.createElement('video').canPlayType('application/vnd.apple.mpegurl') && !/Chrome|Firefox|Edg/.test(navigator.userAgent);
@@ -28,6 +29,16 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
   const top = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   const [description, setDescription] = useState<string | null>(null);
+  // The ad before the video: undefined while asking (the video waits, at most 2 seconds), null once there is none or it is over.
+  const [ad, setAd] = useState<MomentAd | null | undefined>(undefined);
+  const adRef = useRef(ad); adRef.current = ad;
+  useEffect(() => {
+    let on = true; setAd(undefined);
+    const give = setTimeout(() => { if (on) setAd((a) => (a === undefined ? null : a)); }, 2000);
+    api.preRoll(video.id).then((a) => { if (on) setAd((cur) => (cur === undefined ? a : cur)); }).catch(() => { if (on) setAd(null); });
+    return () => { on = false; clearTimeout(give); };
+  }, [video.id]);
+  useEffect(() => { if (ad === null) { const v = el.current; if (v && (v.src || v.currentSrc || v.readyState)) void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); }); } }, [ad]);
   useEffect(() => { let on = true; setDescription(null); api.video(video.id).then((d) => { if (on) setDescription(d.video.description); }).catch(() => undefined); return () => { on = false; }; }, [video.id]);
 
   // The stream, and views and watch time counted like everywhere else.
@@ -41,7 +52,8 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
     v.addEventListener('timeupdate', sample); v.addEventListener('pause', leave);
     window.addEventListener('pagehide', leave); document.addEventListener('visibilitychange', leave);
     let hls: Hls | null = null; let cancelled = false;
-    const play = () => { void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); }); };
+    // Plays at once unless the ad before it is still to come (the effect on `ad` starts it then).
+    const play = () => { if (adRef.current !== null) return; void v.play().catch(() => { v.muted = true; void v.play().catch(() => undefined); }); };
     if (nativeHls()) { v.src = video.playbackUrl; play(); }
     else void import('hls.js/light').then(({ default: H }) => {
       if (cancelled) return;
@@ -63,8 +75,9 @@ export function Watch({ video, upNext, live, signedIn, onBack, onOpen, onLike, o
     <div ref={top} className="scrollbar-none h-full overflow-y-auto pb-28 lg:pb-6">
       <div className="sticky top-0 z-10 bg-black pt-[env(safe-area-inset-top)]">
         <div className="relative aspect-video w-full">
-          <video ref={el} controls playsInline poster={video.thumbnailUrl ?? undefined} aria-label={video.title} className="absolute inset-0 h-full w-full bg-black object-contain" />
-          <button type="button" onClick={onBack} aria-label="Back to Home" className="icon-shadow absolute left-2 top-2 grid h-11 w-11 place-items-center rounded-full text-white hover:bg-white/15"><ArrowLeft size={22} /></button>
+          {ad && <PreRoll key={`${video.id}-${ad.campaignId}`} ad={ad} videoId={video.id} onDone={() => setAd(null)} />}
+          <video ref={el} controls={!ad} playsInline poster={video.thumbnailUrl ?? undefined} aria-label={video.title} className="absolute inset-0 h-full w-full bg-black object-contain" />
+          <button type="button" onClick={onBack} aria-label="Back to Home" className="icon-shadow absolute left-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full text-white hover:bg-white/15"><ArrowLeft size={22} /></button>
         </div>
       </div>
 
