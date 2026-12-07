@@ -15,6 +15,7 @@ import { AdminLaunch } from './AdminLaunch';
 import { AdminSecrets } from './AdminSecrets';
 import { AdminRights } from './AdminRights';
 import { AdminAndroid } from './AdminAndroid';
+import { AdminOverview, type AdminTab } from './AdminOverview';
 
 interface UserRow { id: string; email: string; roles: Role[]; status: string; createdAt: string; lastLoginAt: string | null; displayName: string | null; channelHandle: string | null }
 interface AuditRow { id: string; action: string; entityType: string; entityId: string | null; ipAddress: string | null; createdAt: string; actorEmail: string | null; detailsJson: string | null }
@@ -23,7 +24,7 @@ const EDITABLE: Role[] = ['MODERATOR', 'ADVERTISER', 'ADMIN'];
 /** Accounts (roles, suspension) and the audit log. Every change is checked and recorded by the API. */
 export function AdminConsole({ selfId }: { selfId: string }) {
   const { locale } = useShell();
-  const [tab, setTab] = useState<'users' | 'creators' | 'money' | 'signin' | 'launch' | 'secrets' | 'rights' | 'android' | 'health' | 'audit'>('users');
+  const [tab, setTab] = useState<AdminTab>('overview');
   const [q, setQ] = useState('');
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [audit, setAudit] = useState<AuditRow[] | null>(null);
@@ -45,13 +46,28 @@ export function AdminConsole({ selfId }: { selfId: string }) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   };
 
-  const tabClass = (on: boolean) => `border-b-2 px-1 pb-3 text-[15px] font-medium ${on ? 'border-ink' : 'border-transparent text-muted'}`;
+  const item = (k: AdminTab, label: string, I: (p: { size?: number; className?: string }) => React.ReactNode) => (
+    <button key={k} type="button" onClick={() => setTab(k)} aria-current={tab === k ? 'page' : undefined}
+      className={`flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-[14px] font-medium transition ${tab === k ? 'bg-ink text-bg shadow-sm' : 'text-muted hover:bg-surface hover:text-ink'}`}><I size={18} />{label}</button>
+  );
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <h1 className="text-[28px] font-semibold tracking-tight">Administration</h1>
-      <nav className="mt-4 flex gap-6 overflow-x-auto whitespace-nowrap border-b border-line"><button className={tabClass(tab === 'users')} onClick={() => setTab('users')}>Accounts</button><button className={tabClass(tab === 'creators')} onClick={() => setTab('creators')}>Creators</button><button className={tabClass(tab === 'money')} onClick={() => setTab('money')}>Money</button><button className={tabClass(tab === 'signin')} onClick={() => setTab('signin')}>Sign-in</button><button className={tabClass(tab === 'launch')} onClick={() => setTab('launch')}>Launch</button><button className={tabClass(tab === 'secrets')} onClick={() => setTab('secrets')}>Secrets</button><button className={tabClass(tab === 'rights')} onClick={() => setTab('rights')}>Rights</button><button className={tabClass(tab === 'android')} onClick={() => setTab('android')}>Android app</button><button className={tabClass(tab === 'health')} onClick={() => setTab('health')}>Playback Health</button><button className={tabClass(tab === 'audit')} onClick={() => setTab('audit')}>Audit log</button></nav>
+    <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:grid lg:grid-cols-[232px_1fr] lg:gap-8">
+      <aside className="lg:sticky lg:top-20 lg:self-start">
+        <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-gradient-to-br from-brand to-accent text-on-brand shadow"><Icon.Shield size={20} /></span><div><h1 className="text-[20px] font-semibold leading-tight tracking-tight">Administration</h1><p className="text-[12px] text-muted">Control center</p></div></div>
+        <nav aria-label="Administration" className="mt-5 flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none] lg:flex-col lg:overflow-visible">
+          {item('overview', 'Overview', Icon.Home)}
+          <p className="hidden px-3 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint lg:block">People</p>
+          {item('users', 'Accounts', Icon.Person)}{item('creators', 'Creators', Icon.Hub)}{item('signin', 'Sign-in', Icon.Lock)}
+          <p className="hidden px-3 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint lg:block">Business</p>
+          {item('money', 'Money', Icon.Wallet)}{item('rights', 'Rights', Icon.Copyright)}
+          <a href="/moderation" className="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-[14px] font-medium text-muted hover:bg-surface hover:text-ink"><Icon.Flag size={18} />Moderation<Icon.ExternalLink size={13} className="ml-auto" /></a>
+          <p className="hidden px-3 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint lg:block">Platform</p>
+          {item('health', 'Playback Health', Icon.Play)}{item('launch', 'Launch', Icon.Megaphone)}{item('secrets', 'Secrets', Icon.Lock)}{item('android', 'Android app', Icon.Phone)}{item('audit', 'Audit log', Icon.Scale)}
+        </nav>
+      </aside>
+      <main className="min-w-0">
       {error && <p role="alert" className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
-      {tab === 'health' ? <><AdminQoe /><AdminPlaybackHealth /></> : tab === 'creators' ? <div className="mt-5"><AdminCreators /></div> : tab === 'money' ? <AdminMoney /> : tab === 'signin' ? <AdminSignIn /> : tab === 'launch' ? <AdminLaunch /> : tab === 'secrets' ? <AdminSecrets /> : tab === 'rights' ? <AdminRights /> : tab === 'android' ? <AdminAndroid /> : tab === 'users' ? (
+      {tab === 'overview' ? <AdminOverview go={setTab} /> : tab === 'health' ? <><AdminQoe /><AdminPlaybackHealth /></> : tab === 'creators' ? <div className="mt-5"><AdminCreators /></div> : tab === 'money' ? <AdminMoney /> : tab === 'signin' ? <AdminSignIn /> : tab === 'launch' ? <AdminLaunch /> : tab === 'secrets' ? <AdminSecrets /> : tab === 'rights' ? <AdminRights /> : tab === 'android' ? <AdminAndroid /> : tab === 'users' ? (
         <>
           <form className="mt-5 flex max-w-md items-center gap-2 rounded-full border border-line px-4" onSubmit={(e) => { e.preventDefault(); void loadUsers(q); }}>
             <Icon.Search size={18} className="text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Email, name or @handle" aria-label="Find accounts" className="h-10 flex-1 bg-transparent text-[15px] outline-none" />
@@ -105,6 +121,7 @@ export function AdminConsole({ selfId }: { selfId: string }) {
           {!audit.length && <li className="px-4 py-8 text-center text-muted">No entries yet.</li>}
         </ul>
       )}
+      </main>
     </div>
   );
 }
