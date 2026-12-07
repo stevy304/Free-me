@@ -63,6 +63,15 @@ test('before payments are switched on, an administrator approves an ad without p
   // A viewer without a plan sees it; the Premium creator (Premium includes Plus: no ads) does not.
   const slots = (await request(ctx.http).get(`/api/videos/${v.id}/ads`).expect(200)).body.slots;
   expect(slots).toEqual([expect.objectContaining({ at: 0, ad: expect.objectContaining({ campaignId: camp.id, headline: 'Summer sale' }) })]);
+  // The ad shows who is advertising (their Space's picture and handle) and the button they chose.
+  expect(slots[0].ad).toMatchObject({ action: 'WEBSITE', destinationUrl: 'https://shop.example.com', advertiser: { name: 'Shop', handle: 'shop', avatarUrl: null, verified: false } });
+  // "Send message" needs no website; "Visit website" does.
+  const base = { businessName: 'Shop', country: 'RW', headline: 'Talk to us', videoId: ad.id, budgetUsdCents: 900, days: 3, targetCountries: [] };
+  await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'WEBSITE' }).expect(400);
+  await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'SHOUT' }).expect(400);
+  const talk = (await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'MESSAGE' }).expect(201)).body.campaign;
+  expect(talk).toMatchObject({ action: 'MESSAGE', destinationUrl: '' });
+  await ctx.prisma.campaign.delete({ where: { id: talk.id } });
   expect((await maker.agent.get(`/api/videos/${v.id}/ads`).expect(200)).body.slots).toEqual([]);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true, free: true }).expect(400); // already running
 

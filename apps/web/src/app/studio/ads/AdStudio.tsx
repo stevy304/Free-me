@@ -44,7 +44,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const [adVideos, setAdVideos] = useState<HubVideo[]>([]);
   const [spaceVideos, setSpaceVideos] = useState<HubVideo[]>([]);
   const [uploads, setUploads] = useState<Array<{ key: number; upload: VideoUpload; snap: UploadSnapshot }>>([]);
-  const [form, setForm] = useState({ businessName: '', country: viewer.profile?.country ?? null as string | null, headline: '', destinationUrl: 'https://', videoId: '', funds: '', days: 7, placements: '', channels: '', target: null as string | null });
+  const [form, setForm] = useState({ businessName: '', country: viewer.profile?.country ?? null as string | null, headline: '', action: 'WEBSITE' as 'WEBSITE' | 'MESSAGE' | 'NONE', destinationUrl: 'https://', videoId: '', funds: '', days: 7, placements: '', channels: '', target: null as string | null });
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<Campaign | null>(null);
   // Add funds: which paid ad, and how much (dollars, as typed).
@@ -111,7 +111,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const create = async () => {
     setBusy(true); setError(null);
     try {
-      const r = await api<{ campaign: Campaign }>('/ads/campaigns', { body: { businessName: form.businessName, country: form.country, headline: form.headline, destinationUrl: form.destinationUrl, videoId: form.videoId, budgetUsdCents: Math.round(Number(form.funds) * 100), days: form.days, targetCountries: form.target ? [form.target] : [], targetVideoIds: form.placements.split(/[,\s]+/).filter(Boolean).map((value) => value.match(/\/watch\/([^/?#]+)/)?.[1] ?? value), targetChannelHandles: form.channels.split(/[,\s]+/).filter(Boolean) } });
+      const r = await api<{ campaign: Campaign }>('/ads/campaigns', { body: { businessName: form.businessName, country: form.country, headline: form.headline, action: form.action, ...(form.action === 'WEBSITE' ? { destinationUrl: form.destinationUrl } : {}), videoId: form.videoId, budgetUsdCents: Math.round(Number(form.funds) * 100), days: form.days, targetCountries: form.target ? [form.target] : [], targetVideoIds: form.placements.split(/[,\s]+/).filter(Boolean).map((value) => value.match(/\/watch\/([^/?#]+)/)?.[1] ?? value), targetChannelHandles: form.channels.split(/[,\s]+/).filter(Boolean) } });
       setCreating(false); setPaying(r.campaign); await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
@@ -303,7 +303,16 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
                 <label className="block"><span className="text-[13px] font-semibold">Business name</span><input className={`mt-1 ${inputClass}`} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} maxLength={100} /></label>
                 <label className="block"><span className="text-[13px] font-semibold">Business country</span><span className="mt-1 block"><CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} emptyLabel="Choose" /></span></label>
                 <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Headline</span><input className={`mt-1 ${inputClass}`} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={90} placeholder="What you offer, in a few words" /></label>
-                <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Website (where “Visit” goes)</span><input className={`mt-1 ${inputClass}`} value={form.destinationUrl} onChange={(e) => setForm({ ...form, destinationUrl: e.target.value })} inputMode="url" /></label>
+                <fieldset className="sm:col-span-2"><legend className="text-[13px] font-semibold">Button under the ad</legend>
+                  <div role="radiogroup" className="mt-1 grid gap-2 sm:grid-cols-3">
+                    {([['WEBSITE', 'Visit website', 'Opens your website', Icon.Globe], ['MESSAGE', 'Send message', 'Viewers message your Space on Getplay', Icon.Message], ['NONE', 'No button', 'Just your name and picture', Icon.Close]] as const).map(([v, l, d, I]) => (
+                      <button key={v} type="button" role="radio" aria-checked={form.action === v} onClick={() => setForm({ ...form, action: v })}
+                        className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${form.action === v ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface'}`}>
+                        <I size={20} className={form.action === v ? 'text-brand' : 'text-muted'} /><span><span className="block text-[14px] font-semibold">{l}</span><span className="block text-[12px] text-muted">{d}</span></span></button>
+                    ))}
+                  </div>
+                </fieldset>
+                {form.action === 'WEBSITE' && <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Website (where “Visit website” goes)</span><input className={`mt-1 ${inputClass}`} value={form.destinationUrl} onChange={(e) => setForm({ ...form, destinationUrl: e.target.value })} inputMode="url" /></label>}
                 <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Ad video</span>
                   <select className={`mt-1 ${inputClass}`} value={form.videoId} onChange={(e) => setForm({ ...form, videoId: e.target.value })}>
                     <option value="">{readyAds.length || spaceVideos.length ? 'Choose a video' : 'Upload an ad video first'}</option>

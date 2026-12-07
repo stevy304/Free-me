@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AdActionBar, AdAvatar, type AdAction, type AdAdvertiser } from './AdActionBar';
 import type Hls from 'hls.js';
 import * as Icon from '@/components/icons';
 import { hlsSettings } from '@/lib/network';
@@ -8,7 +10,7 @@ import { hlsSettings } from '@/lib/network';
 /** A business's campaign, played from our own storage. */
 export interface HouseSlot {
   at: number;
-  ad: { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds: number };
+  ad: { campaignId: string; headline: string; businessName: string; advertiser?: AdAdvertiser; action?: AdAction; destinationUrl: string | null; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds: number };
 }
 /** A slot no campaign filled: Google's ad tag, played with Google's IMA SDK (GoogleAdBreak). */
 export interface GoogleSlot { at: number; google: { tagUrl: string } }
@@ -16,7 +18,6 @@ export type AdSlot = HouseSlot | GoogleSlot;
 
 const post = (path: string, body: object) => fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
 /**
  * One ad over the player, before (or part-way through) the video: the ad plays full-frame with a small
@@ -62,7 +63,14 @@ export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; vid
   const left = Math.max(0, Math.ceil(slot.ad.skipAfterSeconds - t));
   const remaining = Math.max(0, Math.ceil(length - t));
   const progress = length > 0 ? Math.min(100, (t / length) * 100) : 0;
-  const site = host(slot.ad.destinationUrl);
+  // The action bar docks under the player (#ad-dock, on the watch page) so it never covers the ad; in full screen, or
+  // where there is no dock, it sits at the bottom of the ad instead.
+  const [dock, setDock] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const pick = () => setDock(document.fullscreenElement ? null : document.getElementById('ad-dock'));
+    pick(); document.addEventListener('fullscreenchange', pick);
+    return () => document.removeEventListener('fullscreenchange', pick);
+  }, []);
 
   return (
     <div className="absolute inset-0 z-30 bg-black text-white" role="region" aria-label={`Sponsored: ${slot.ad.businessName}`}>
@@ -77,29 +85,23 @@ export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; vid
       <button type="button" onClick={() => { const v = el.current; if (v) { v.muted = !v.muted; setSound(!v.muted); } }} aria-label={sound ? 'Mute ad' : 'Turn ad sound on'}
         className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-black/55 hover:bg-black/75 sm:right-4 sm:top-4">{sound ? <Icon.VolumeHigh size={20} /> : <Icon.VolumeOff size={20} />}</button>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/75 to-transparent" />
 
-      {/* Bottom-left: who is advertising, and where "Visit" goes. */}
-      <div className="absolute bottom-4 left-3 flex max-w-[calc(100%-6.5rem)] items-center gap-2 rounded-xl bg-black/60 p-1.5 pr-2 sm:max-w-sm sm:gap-2.5 sm:p-2 sm:pr-2.5 backdrop-blur-sm sm:bottom-5 sm:left-4">
-        <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#e8b04a] font-display text-[16px] font-extrabold text-[#2a1a02]">{slot.ad.businessName.trim().charAt(0).toUpperCase() || 'A'}</span>
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[13px] font-bold">{slot.ad.headline}</span>
-          <span className="flex items-center gap-1.5 text-[11.5px] text-white/75">
-            <span className="rounded bg-[#e8b04a] px-1 text-[10px] font-extrabold uppercase tracking-wide text-[#2a1a02]">Sponsored</span>
-            <span className="hidden truncate sm:inline">{site}</span>
-            <span className="tabular-nums"><span className="hidden sm:inline">· </span>{clock(remaining)}</span>
-          </span>
-        </span>
-        <a href={slot.ad.destinationUrl} target="_blank" rel="noopener noreferrer nofollow sponsored" onClick={visit}
-          className="ml-1 inline-flex h-8 shrink-0 items-center rounded-full bg-[#3ea6ff] px-3.5 text-[12.5px] font-bold text-[#04121f] hover:bg-[#65b8ff]">Visit</a>
+      {/* Top-left: who is advertising, small, so the ad itself stays clear. */}
+      <div className="pointer-events-none absolute left-3 top-3 flex max-w-[calc(100%-5rem)] items-center gap-2 rounded-full bg-black/55 py-1 pl-1 pr-3 backdrop-blur-sm sm:left-4 sm:top-4">
+        <AdAvatar ad={slot.ad} size={26} />
+        <span className="truncate text-[12.5px] font-semibold">{slot.ad.advertiser?.name ?? slot.ad.businessName}</span>
+        <span className="rounded bg-[#e8b04a] px-1 text-[9.5px] font-extrabold uppercase tracking-wide text-[#2a1a02]">Ad</span>
+        <span className="text-[12px] tabular-nums text-white/80">{clock(remaining)}</span>
       </div>
 
       {/* Bottom-right: a countdown, then "Skip". */}
-      <div className="absolute bottom-4 right-0 sm:bottom-5">
+      <div className={`absolute right-0 ${dock ? 'bottom-4 sm:bottom-5' : 'bottom-[4.5rem]'}`}>
         {left > 0
           ? <span className="flex h-9 items-center rounded-l-md bg-black/65 px-3 text-[12.5px] sm:h-10 sm:px-4 sm:text-[13px] font-semibold tabular-nums text-white/90" aria-live="polite">Skip in {left}</span>
           : <button type="button" onClick={() => finish('SKIP')} className="flex h-9 items-center gap-1.5 rounded-l-md border border-r-0 border-white/40 bg-black/70 px-3 text-[13px] sm:h-10 sm:px-4 sm:text-[14px] font-semibold hover:bg-black/90">Skip <span aria-hidden className="text-[16px]">›|</span></button>}
       </div>
+
+      {dock ? createPortal(<AdActionBar ad={slot.ad} onAction={visit} />, dock) : <div className="absolute inset-x-0 bottom-1"><AdActionBar ad={slot.ad} onAction={visit} overlay /></div>}
 
       {/* A thin yellow bar shows how much of the ad is left. */}
       <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20" aria-hidden><div className="h-full bg-[#e8b04a] transition-[width] duration-200 ease-linear" style={{ width: `${progress}%` }} /></div>
