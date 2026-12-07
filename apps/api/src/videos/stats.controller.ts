@@ -6,6 +6,7 @@ import type { AuthContext } from '../common/request';
 import { MediaUrls } from './media-urls';
 import { Prisma } from '@prisma/client';
 import { CARD_SOURCES, type TrafficSource } from '../media/sources';
+import { monthOf } from '../engagement/sparks';
 
 const PERIODS = [7, 28, 90, 365];
 const DAY = 86_400_000;
@@ -106,6 +107,36 @@ export class StatsController {
         return { id: v.id, title: v.title, thumbnailUrl: await this.urls.thumb(v), durationSeconds: v.durationSeconds, views, watchSeconds: Number(t.watch), averageViewSeconds,
           averagePercentViewed: v.durationSeconds ? Math.min(100, pct(averageViewSeconds, v.durationSeconds) ?? 0) : null };
       })),
+    };
+  }
+
+  @Get('sparks')
+  @ApiOperation({ summary: 'Sparks my Space received: this month, last month, all time, per day for 30 days, by video, and the last community pool payment' })
+  async sparks(@CurrentAuth() auth: AuthContext) {
+    const channel = await this.prisma.channel.findUnique({ where: { userId: auth.user.id } });
+    if (!channel) throw new NotFoundException('Create your Space first.');
+    const month = monthOf();
+    const lastMonth = monthOf(new Date(month.getTime() - DAY));
+    const { start, list } = window(30);
+    const [thisM, lastM, all, givers, daily, byVideo, pool] = await Promise.all([
+      this.prisma.sparkGift.aggregate({ where: { channelId: channel.id, month }, _sum: { amount: true } }),
+      this.prisma.sparkGift.aggregate({ where: { channelId: channel.id, month: lastMonth }, _sum: { amount: true } }),
+      this.prisma.sparkGift.aggregate({ where: { channelId: channel.id }, _sum: { amount: true } }),
+      this.prisma.sparkGift.groupBy({ by: ['userId'], where: { channelId: channel.id, month } }),
+      this.prisma.$queryRaw<Array<{ day: Date; n: bigint }>>`
+        SELECT "createdAt"::date AS day, SUM("amount")::bigint AS n FROM "SparkGift" WHERE "channelId" = ${channel.id} AND "createdAt" >= ${iso(start)}::date GROUP BY 1`,
+      this.prisma.sparkGift.groupBy({ by: ['videoId'], where: { channelId: channel.id, month }, _sum: { amount: true }, orderBy: { _sum: { amount: 'desc' } }, take: 5 }),
+      this.prisma.revenueLedger.findFirst({ where: { channelId: channel.id, sourceType: 'COMMUNITY_POOL' }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    const byDay = new Map(daily.map((d) => [iso(d.day), Number(d.n)]));
+    const videos = byVideo.length ? await this.prisma.video.findMany({ where: { id: { in: byVideo.map((v) => v.videoId) } } }) : [];
+    const vById = new Map(videos.map((v) => [v.id, v]));
+    return {
+      thisMonth: thisM._sum.amount ?? 0, lastMonth: lastM._sum.amount ?? 0, allTime: all._sum.amount ?? 0, supporters: givers.length,
+      resetsAt: new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1)),
+      series: list.map((day) => ({ day, sparks: byDay.get(day) ?? 0 })),
+      topVideos: await Promise.all(byVideo.filter((b) => vById.has(b.videoId)).map(async (b) => { const v = vById.get(b.videoId)!; return { id: v.id, title: v.title, thumbnailUrl: await this.urls.thumb(v), sparks: b._sum.amount ?? 0 }; })),
+      lastPool: pool ? { month: pool.referenceId?.slice(0, 7) ?? null, amountCents: Number(pool.creatorShareCents), description: pool.description, at: pool.createdAt } : null,
     };
   }
 

@@ -65,6 +65,9 @@ describe('Sparks, end to end', () => {
     // Own videos get none.
     expect((await a.agent.post(`/api/videos/${own.id}/sparks`).set('Origin', WEB).send({ amount: 3 }).expect(200)).body).toMatchObject({ given: 0, reason: 'own' });
     await viewer.post(`/api/videos/${vb.id}/sparks`).set('Origin', WEB).send({ amount: 0 }).expect(400);
+    // The creator's dashboard: what the Space received this month, from whom (a count), and on which video.
+    expect((await a.agent.get('/api/hub/sparks').expect(200)).body).toMatchObject({ thisMonth: 4, lastMonth: 0, allTime: 4, supporters: 1, topVideos: [{ id: va.id, sparks: 4 }], lastPool: null });
+    expect((await b.agent.get('/api/hub/sparks').expect(200)).body.series.reduce((n: number, d: { sparks: number }) => n + d.sparks, 0)).toBe(4);
   });
 
   test('a month\'s money is shared by watch time, valid Sparks and views, once; fake or unwatched Sparks earn nothing', async () => {
@@ -112,6 +115,12 @@ describe('Sparks, end to end', () => {
     const thisMonth = monthOf().toISOString().slice(0, 7);
     await admin.post('/api/admin/billing/community-pool').set('Origin', WEB).send({ month: thisMonth, usdCents: 10_000, source: 'adsense' }).expect(400);
     await a.agent.post('/api/admin/billing/community-pool').set('Origin', WEB).send({ month: label, usdCents: 1, source: 'other' }).expect(403);
+    expect((await b.agent.get('/api/hub/sparks').expect(200)).body.lastPool).toMatchObject({ month: label, amountCents: 1729 });
+    const ov = (await admin.get('/api/admin/overview').expect(200)).body;
+    expect(ov).toMatchObject({ creators: { spaces: 3, monetised: 2 }, money: { owedToCreatorsCents: 5000 } });
+    expect(ov.people.users).toBeGreaterThanOrEqual(7);
+    expect(ov.series).toHaveLength(30);
+    await a.agent.get('/api/admin/overview').expect(403);
     expect((await admin.get('/api/admin/billing/community-pool').expect(200)).body.pools).toEqual([expect.objectContaining({ month: label, source: 'adsense', allocatedCents: 5000, channels: 2 })]);
   });
 });

@@ -66,7 +66,7 @@ test('upload, details, publish, processing to every quality, then on the home pa
   await expect(page.getByText('Published')).toBeVisible();
   await page.getByRole('button', { name: 'Close' }).click();
 
-  await page.goto('/hub');
+  await page.goto('/hub?tab=videos');
   await expect(page.getByText(`Morning in Kigali ${run}`)).toBeVisible();
   await expect(page.getByRole('cell', { name: '720p' })).toBeVisible();
   // Media (and the custom thumbnail) moves to the public prefix in the background; then the video is on the home page.
