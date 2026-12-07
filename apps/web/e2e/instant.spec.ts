@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 /**
  * Opens like a chat app: once a main page has been seen, opening it again shows the kept copy at once (public/sw.js),
  * even with no connection, and then brings it up to date. Pages never seen still need the network.
+ * (Playwright's offline switch does not reach the service worker's own requests in Chromium, so the offline page for
+ * a page never seen cannot be checked here.)
  */
 test('a main page opened before opens again at once from the kept copy, even offline', async ({ browser }) => {
   const context = await browser.newContext();
@@ -21,8 +23,9 @@ test('a main page opened before opens again at once from the kept copy, even off
   await expect(page.getByText('You are offline')).toBeHidden();
   console.log(`explore from the kept copy: ${Date.now() - started} ms`);
 
-  // A page never opened: the friendly offline page.
-  await page.goto('/premium').catch(() => undefined);
-  await expect(page.getByText('You are offline')).toBeVisible();
+  // Settings are never kept: a form must show what was just saved.
+  await context.setOffline(false);
+  await page.goto('/settings');
+  expect(await page.evaluate(async () => !!(await caches.match(new URL('/settings', location.origin).href)))).toBe(false);
   await context.close();
 });
