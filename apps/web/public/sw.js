@@ -1,12 +1,13 @@
 /* Getplay service worker: lets the app be installed, opens it instantly (like a chat app: the last copy of a page at
    once, then the fresh one), shows a friendly page offline, keeps the app's own files (scripts, styles, fonts, icons)
    and shows push notifications. Videos and the API are never cached here. */
-const VERSION = 'fm-v2';
+const VERSION = 'fm-v3';
 const OFFLINE = '/offline';
 const STATIC = `${VERSION}-static`;
 const PAGES = `${VERSION}-pages`;
-/* Pages opened from the cache: the main ones people come back to. Sign-in, admin and moderation are always fresh. */
-const INSTANT = /^\/(|moments|following|explore|trail|you|collections|hub|messages|premium|settings)$/;
+/* Pages opened from the cache: the main ones people come back to. Sign-in, settings (forms must show what was just
+   saved), admin and moderation are always fresh. */
+const INSTANT = /^\/(|moments|following|explore|trail|you|collections|hub|messages|premium)$/;
 /* A cached page older than this is not shown (it would look out of date): the network answers instead. */
 const MAX_AGE_MS = 7 * 86400 * 1000;
 
