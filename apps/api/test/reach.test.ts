@@ -85,7 +85,7 @@ test('a view and its later watch time are credited to where the viewer found the
   await impress(request.agent(ctx.http), [{ videoId: a.id, source: 'for-you', reason: 'related', position: 2 }], `${CHROME} D`);
 
   // The fan opens it from "For you": the view (40 s) and then 50 s more of watching go to For you.
-  expect((await fan.agent.post(`/api/videos/${a.id}/views`).set('Origin', WEB).set('User-Agent', CHROME).send({ watchedSeconds: 40, source: 'for-you', reason: 'related', position: 2 }).expect(200)).body).toEqual({ counted: true });
+  expect((await fan.agent.post(`/api/videos/${a.id}/views`).set('Origin', WEB).set('User-Agent', CHROME).send({ watchedSeconds: 40, source: 'for-you', reason: 'related', position: 2 }).expect(200)).body).toMatchObject({ counted: true });
   const fanUser = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'fan@example.com' } });
   await redis().hset(`fm:beat:${a.id}:u:${fanUser.id}`, 'at', String(Date.now() - 60_000)); // a minute of real time has passed
   expect((await fan.agent.post(`/api/videos/${a.id}/watch`).set('Origin', WEB).set('User-Agent', CHROME).send({ watchedSeconds: 50 }).expect(200)).body).toEqual({ seconds: 50 });

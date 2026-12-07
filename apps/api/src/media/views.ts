@@ -26,6 +26,17 @@ async function addDaily(prisma: PrismaClient, videoId: string, day: string, view
 }
 
 /**
+ * Views counted but not yet written to the database (they are written every 15 seconds): added to the stored count so
+ * every page shows a view the moment it counts.
+ */
+export async function pendingViews(redis: Redis | null, videoId: string, now = Date.now()): Promise<number> {
+  if (!redis) return 0;
+  const days = [new Date(now).toISOString().slice(0, 10), new Date(now - 86_400_000).toISOString().slice(0, 10)];
+  const r = await redis.hmget(PENDING_VIEWS, ...days.map((d) => `${videoId}|${d}`)).catch(() => [] as Array<string | null>);
+  return r.reduce((a, x) => a + (Number(x) || 0), 0);
+}
+
+/**
  * View and watch-time counting without a database write per view: views are de-duplicated and added up in Redis,
  * then written to PostgreSQL in one batch every few seconds (flush). Without Redis (development) they are written directly.
  */

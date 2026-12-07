@@ -41,7 +41,7 @@ test('a view needs a genuine play ticket, real watching time since it, and count
 
   // 40 s after playback started, claiming 290 s watched: counted, with at most 2 x 40 s + 2 s.
   const t = ticketFrom(v.id, CHROME);
-  expect(await view(anon, v.id, { ticket: t, watchedSeconds: 290 })).toEqual({ counted: true });
+  expect(await view(anon, v.id, { ticket: t, watchedSeconds: 290 })).toEqual(expect.objectContaining({ counted: true }));
   expect(await view(anon, v.id, { ticket: t })).toEqual({ counted: false, reason: 'ticket-used' });
   await flush();
   const row = await ctx.prisma.video.findUniqueOrThrow({ where: { id: v.id } });
@@ -59,14 +59,14 @@ test('automated browsers, and floods from one network or one account, are record
   // Signed out, one network: the first 2 views of the video count, more are not valid (each "browser" different).
   const results = [];
   for (let i = 0; i < 4; i++) { const ua = `${CHROME} build/${i}`; results.push(await view(request.agent(ctx.http), v.id, { ticket: ticketFrom(v.id, ua) }, ua)); }
-  expect(results).toEqual([{ counted: true }, { counted: true }, { counted: false, reason: 'invalid' }, { counted: false, reason: 'invalid' }]);
+  expect(results).toEqual([expect.objectContaining({ counted: true }), expect.objectContaining({ counted: true }), { counted: false, reason: 'invalid' }, { counted: false, reason: 'invalid' }]);
 
   // Signed in: 3 views a day count; the 4th video's view does not.
   const me = await signIn(ctx.http, ctx.mail, 'fan@example.com');
   const fan = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'fan@example.com' } });
   const mine = [];
   for (const x of vs.slice(1, 5)) mine.push(await view(me.agent, x.id, { ticket: ticketFrom(x.id, CHROME, fan.id) }));
-  expect(mine).toEqual([{ counted: true }, { counted: true }, { counted: true }, { counted: false, reason: 'invalid' }]);
+  expect(mine).toEqual([expect.objectContaining({ counted: true }), expect.objectContaining({ counted: true }), expect.objectContaining({ counted: true }), { counted: false, reason: 'invalid' }]);
 
   await flush();
   const stat = await ctx.prisma.videoDailyStat.findFirstOrThrow({ where: { videoId: v.id } });
