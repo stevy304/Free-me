@@ -1,4 +1,10 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, HttpCode, Inject, Post, Query, Req } from '@nestjs/common';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { AuditService } from '../common/audit.service';
+import { CurrentAuth } from '../common/auth.guard';
+import type { AppRequest, AuthContext } from '../common/request';
+import { W } from './rank';
+import { forgetWeights, tune } from './tune';
 import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../database/prisma.service';
 import { RequireAuth } from '../common/auth.guard';
@@ -24,7 +30,7 @@ const add = (m: Map<string, Cell>, k: string, r: Cell) => { const c = m.get(k) ?
 @Controller('admin/recommendations')
 @RequireAuth('ADMIN')
 export class RecommendReportController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   @Get('report')
   @ApiOperation({ summary: 'Feed performance over 1-90 days: impressions, click-through rate and watch time per impression, by source, by "For you" reason and by position' })
@@ -50,5 +56,47 @@ export class RecommendReportController {
         byPosition: list(byPosition).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key)).map(({ key, ...c }) => ({ position: key, ...c })),
       },
     };
+  }
+
+  @Get('tuning')
+  @ApiOperation({ summary: 'Self-tuning: cards recorded and labelled, the live and testing weights against the hand-set ones, and past tests' })
+  async tuning() {
+    const since7 = new Date(Date.now() - 7 * DAY);
+    const [total, labelled, last7, watched, rows] = await Promise.all([
+      this.prisma.recSample.count(),
+      this.prisma.recSample.count({ where: { opened: { not: null } } }),
+      this.prisma.recSample.count({ where: { shownAt: { gte: since7 } } }),
+      this.prisma.recSample.count({ where: { watchedHalf: true } }),
+      this.prisma.recWeights.findMany({ orderBy: { createdAt: 'desc' }, take: 12 }),
+    ]);
+    const c = this.config.recTuning;
+    const view = (r: (typeof rows)[number]) => ({ id: r.id, status: r.status, weights: r.weights, trainedOn: r.trainedOn, note: r.note, result: r.result, createdAt: r.createdAt, startedAt: r.startedAt, decidedAt: r.decidedAt });
+    return {
+      settings: c, hand: W,
+      samples: { total, labelled, last7Days: last7, watchedHalf: watched, needed: c.minSamples },
+      live: rows.find((r) => r.status === 'LIVE') ? view(rows.find((r) => r.status === 'LIVE')!) : null,
+      testing: rows.find((r) => r.status === 'TESTING') ? view(rows.find((r) => r.status === 'TESTING')!) : null,
+      history: rows.filter((r) => r.status === 'RETIRED').map(view),
+    };
+  }
+
+  @Post('tuning/run')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Run the nightly tuner now: label, learn or decide the running test' })
+  async runTuning(@CurrentAuth() auth: AuthContext, @Req() req: AppRequest) {
+    const r = await tune(this.prisma, this.config.recTuning);
+    forgetWeights();
+    await this.audit.record({ userId: auth.user.id, action: 'REC_TUNING_RUN', entityType: 'RecWeights', req, details: r as Record<string, unknown> });
+    return r;
+  }
+
+  @Post('tuning/reset')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Stop any test and go back to the hand-set weights (learning starts again from them)' })
+  async resetTuning(@CurrentAuth() auth: AuthContext, @Req() req: AppRequest) {
+    const r = await this.prisma.recWeights.updateMany({ where: { status: { in: ['LIVE', 'TESTING'] } }, data: { status: 'RETIRED', decidedAt: new Date(), note: 'Reset by an administrator.' } });
+    forgetWeights();
+    await this.audit.record({ userId: auth.user.id, action: 'REC_TUNING_RESET', entityType: 'RecWeights', req, details: { retired: r.count } });
+    return { retired: r.count };
   }
 }

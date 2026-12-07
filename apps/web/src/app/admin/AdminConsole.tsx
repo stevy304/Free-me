@@ -16,6 +16,7 @@ import { AdminSecrets } from './AdminSecrets';
 import { AdminRights } from './AdminRights';
 import { AdminAndroid } from './AdminAndroid';
 import { AdminOverview, type AdminTab } from './AdminOverview';
+import { AdminRecTuning } from './AdminRecTuning';
 
 interface UserRow { id: string; email: string; roles: Role[]; status: string; createdAt: string; lastLoginAt: string | null; displayName: string | null; channelHandle: string | null }
 interface AuditRow { id: string; action: string; entityType: string; entityId: string | null; ipAddress: string | null; createdAt: string; actorEmail: string | null; detailsJson: string | null }
@@ -62,12 +63,12 @@ export function AdminConsole({ selfId }: { selfId: string }) {
           {item('money', 'Money', Icon.Wallet)}{item('rights', 'Rights', Icon.Copyright)}
           <a href="/moderation" className="flex shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2 text-[14px] font-medium text-muted hover:bg-surface hover:text-ink"><Icon.Flag size={18} />Moderation<Icon.ExternalLink size={13} className="ml-auto" /></a>
           <p className="hidden px-3 pt-4 text-[11px] font-semibold uppercase tracking-[0.12em] text-faint lg:block">Platform</p>
-          {item('health', 'Playback Health', Icon.Play)}{item('launch', 'Launch', Icon.Megaphone)}{item('secrets', 'Secrets', Icon.Lock)}{item('android', 'Android app', Icon.Phone)}{item('audit', 'Audit log', Icon.Scale)}
+          {item('recs', 'Recommendations', Icon.Compass)}{item('health', 'Playback Health', Icon.Play)}{item('launch', 'Launch', Icon.Megaphone)}{item('secrets', 'Secrets', Icon.Lock)}{item('android', 'Android app', Icon.Phone)}{item('audit', 'Audit log', Icon.Scale)}
         </nav>
       </aside>
       <main className="min-w-0">
       {error && <p role="alert" className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
-      {tab === 'overview' ? <AdminOverview go={setTab} /> : tab === 'health' ? <><AdminQoe /><AdminPlaybackHealth /></> : tab === 'creators' ? <div className="mt-5"><AdminCreators /></div> : tab === 'money' ? <AdminMoney /> : tab === 'signin' ? <AdminSignIn /> : tab === 'launch' ? <AdminLaunch /> : tab === 'secrets' ? <AdminSecrets /> : tab === 'rights' ? <AdminRights /> : tab === 'android' ? <AdminAndroid /> : tab === 'users' ? (
+      {tab === 'overview' ? <AdminOverview go={setTab} /> : tab === 'recs' ? <AdminRecTuning /> : tab === 'health' ? <><AdminQoe /><AdminPlaybackHealth /></> : tab === 'creators' ? <div className="mt-5"><AdminCreators /></div> : tab === 'money' ? <AdminMoney /> : tab === 'signin' ? <AdminSignIn /> : tab === 'launch' ? <AdminLaunch /> : tab === 'secrets' ? <AdminSecrets /> : tab === 'rights' ? <AdminRights /> : tab === 'android' ? <AdminAndroid /> : tab === 'users' ? (
         <>
           <form className="mt-5 flex max-w-md items-center gap-2 rounded-full border border-line px-4" onSubmit={(e) => { e.preventDefault(); void loadUsers(q); }}>
             <Icon.Search size={18} className="text-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Email, name or @handle" aria-label="Find accounts" className="h-10 flex-1 bg-transparent text-[15px] outline-none" />

@@ -110,6 +110,8 @@ export interface AppConfig {
   geoCountryHeader: string | null;
   /** Videos kept in the recommendation feature store (the active part of the catalogue, most watched first). */
   recActiveMax: number;
+  /** Self-tuning recommendations (recommend/tune.ts): share of signed-in viewers whose cards are recorded, how many labelled cards before learning, how long a test runs at least. */
+  recTuning: { enabled: boolean; samplePercent: number; minSamples: number; testDays: number };
   google: { clientId: string; clientSecret: string } | null;
   mail: { transport: 'smtp' | 'console' | 'memory'; from: string; smtp: { host: string; port: number; secure: boolean; user?: string; pass?: string } | null };
   /** Accounts that are administrators (their email addresses). Applied each time they sign in. */
@@ -406,6 +408,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionTtlDays: Math.min(90, Math.max(1, Number(env.SESSION_TTL_DAYS || 30))),
     geoCountryHeader: env.GEO_COUNTRY_HEADER === 'none' ? null : (env.GEO_COUNTRY_HEADER?.trim().toLowerCase() || 'cf-ipcountry'),
     recActiveMax: Math.max(1000, count('REC_ACTIVE_MAX', 200_000)),
+    recTuning: { enabled: env.REC_TUNING !== 'off', samplePercent: Math.min(100, count('REC_SAMPLE_PERCENT', 20)), minSamples: Math.max(1000, count('REC_TUNE_MIN_SAMPLES', 50_000)), testDays: Math.max(1, count('REC_TEST_DAYS', 7)) },
     sessionCacheSeconds: nodeEnv === 'test' && !env.SESSION_CACHE_SECONDS ? 0 : Math.min(60, count('SESSION_CACHE_SECONDS', 15)),
     google: googleId && googleSecret ? { clientId: googleId, clientSecret: googleSecret } : null,
     mail: { transport, from, smtp }, adminEmails, trustProxy: Number(env.TRUST_PROXY ?? (prod ? 1 : 0)), feedCacheSeconds: nodeEnv === 'test' && !env.FEED_CACHE_SECONDS ? 0 : count('FEED_CACHE_SECONDS', 60), metricsToken, workerMetricsPort, workerMetricsHost: env.WORKER_METRICS_HOST?.trim() || '127.0.0.1',

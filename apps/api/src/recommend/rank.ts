@@ -61,14 +61,21 @@ export type Reason =
   | { kind: 'new' }
   | { kind: 'popular' };
 
-export interface Scored extends Candidate { score: number; reason: Reason }
+export interface Scored extends Candidate { score: number; reason: Reason; x?: number[] }
 
 const DAY = 86_400_000;
-/** The weights. Tuned by hand to start with; ALGORITHM.md says how to tune them from what people watch. */
+/** The hand-set weights: the starting point, and the fallback. The nightly tuner (tune.ts) learns new ones from what people watched. */
 export const W = {
   related: 3.0, following: 1.6, channel: 2.2, topic: 1.8, picked: 0.8, tags: 1.0, quality: 1.6, momentum: 0.7, fresh: 1.0,
   language: 0.4, country: 0.3, avoidChannel: 2.5, avoidTopic: 1.0, finished: 5, started: 1.5, seen: 0.8, proven: 1.5,
 };
+export type Weights = typeof W;
+export type WeightKey = keyof Weights;
+const HAND = W;
+/** The order of the parts in a feature vector (what the tuner learns from). */
+export const FEATURES = Object.keys(W) as WeightKey[];
+/** Parts that lower a score: their weights are kept positive and subtracted. */
+export const NEGATIVE: ReadonlySet<WeightKey> = new Set(['avoidChannel', 'avoidTopic', 'finished', 'started', 'seen']);
 
 /** A number from 0 to 1 that only depends on the video and the hour: a little variety that stays put while paging. */
 export function jitter(id: string, seed: number): number {
@@ -85,32 +92,45 @@ export function jitter(id: string, seed: number): number {
 export interface TasteSets { follows: Set<string>; picked: Set<string>; finished: Set<string>; started: Set<string> }
 export const tasteSets = (t: Taste): TasteSets => ({ follows: new Set(t.follows), picked: new Set(t.picked), finished: new Set(t.finished), started: new Set(t.started) });
 
-export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<string, number>; seed?: number; sets?: TasteSets }): Scored {
+export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<string, number>; seed?: number; sets?: TasteSets; weights?: Weights; features?: boolean }): Scored {
   // Plain numbers, no objects per part: this runs for every candidate of every feed (about a thousand each time).
   const sets = ctx.sets ?? tasteSets(t);
+  const W = ctx.weights ?? HAND;
   const follows = sets.follows.has(c.channelId);
-  const related = W.related * c.related;
-  const channel = (follows ? W.following : 0) + W.channel * (t.channels[c.channelId] ?? 0);
-  const topic = c.categoryId ? W.topic * (t.topics[c.categoryId] ?? 0) + (sets.picked.has(c.categoryId) ? W.picked : 0) : 0;
+  // The parts before weighting (each 0–1, "seen" 0–3), in FEATURES order: what the tuner learns from.
+  const xFollow = follows ? 1 : 0;
+  const xChannel = t.channels[c.channelId] ?? 0;
+  const xTopic = c.categoryId ? t.topics[c.categoryId] ?? 0 : 0;
+  const xPicked = c.categoryId && sets.picked.has(c.categoryId) ? 1 : 0;
   let tagMatch = 0;
   for (const id of c.tagIds) tagMatch += t.tags[id] ?? 0;
-  const tags = W.tags * Math.min(1, tagMatch / 2);
-  const quality = W.quality * c.quality;
+  const xTags = Math.min(1, tagMatch / 2);
   // Momentum: views in the last two days, on a log scale (10 → 0.33, 1,000 → 1).
-  const momentum = W.momentum * Math.min(1, Math.log10(1 + c.recentViews) / 3);
+  const xMomentum = Math.min(1, Math.log10(1 + c.recentViews) / 3);
   const ageDays = Math.max(0, (ctx.now - c.publishedAt) / DAY);
-  const fresh = W.fresh * Math.exp(-ageDays / 7);
-  const local = (t.language && c.language === t.language ? W.language : 0) + (t.country && c.country === t.country ? W.country : 0);
-
-  // Passed its first-chance test well: shown to many more people while it is new.
-  const rising = W.proven * proven(c, ctx.now);
-  let s = related + channel + topic + tags + quality + momentum + fresh + local + rising;
-  s -= W.avoidChannel * (t.avoidChannels[c.channelId] ?? 0);
-  if (c.categoryId) s -= W.avoidTopic * (t.avoidTopics[c.categoryId] ?? 0);
-  if (sets.finished.has(c.id)) s -= W.finished;
-  else if (sets.started.has(c.id)) s -= W.started; // already in "Continue watching"
+  const xFresh = Math.exp(-ageDays / 7);
+  const xLang = t.language && c.language === t.language ? 1 : 0;
+  const xCountry = t.country && c.country === t.country ? 1 : 0;
+  const xAvoidC = t.avoidChannels[c.channelId] ?? 0;
+  const xAvoidT = c.categoryId ? t.avoidTopics[c.categoryId] ?? 0 : 0;
+  const xFinished = sets.finished.has(c.id) ? 1 : 0;
+  const xStarted = !xFinished && sets.started.has(c.id) ? 1 : 0; // already in "Continue watching"
   // Shown recently and not opened: a little lower each time, so the feed moves on.
-  s -= W.seen * Math.min(3, ctx.seen?.[c.id] ?? 0);
+  const xSeen = Math.min(3, ctx.seen?.[c.id] ?? 0);
+  // Passed its first-chance test well: shown to many more people while it is new.
+  const xProven = proven(c, ctx.now);
+
+  const related = W.related * c.related;
+  const channel = W.following * xFollow + W.channel * xChannel;
+  const topic = W.topic * xTopic + W.picked * xPicked;
+  const tags = W.tags * xTags;
+  const quality = W.quality * c.quality;
+  const momentum = W.momentum * xMomentum;
+  const fresh = W.fresh * xFresh;
+  const local = W.language * xLang + W.country * xCountry;
+  const rising = W.proven * xProven;
+  let s = related + channel + topic + tags + quality + momentum + fresh + local + rising;
+  s -= W.avoidChannel * xAvoidC + W.avoidTopic * xAvoidT + W.finished * xFinished + W.started * xStarted + W.seen * xSeen;
   s += 0.3 * jitter(c.id, ctx.seed ?? 0);
 
   // The reason: the biggest personal part when it is strong enough, else what the video itself has going for it.
@@ -129,6 +149,7 @@ export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<
   if (c.sources.has('fresh') && inTest(c, ctx.now) && reason.kind === 'popular') reason = { kind: 'new' };
   const out = c as Scored;
   out.score = s; out.reason = reason;
+  if (ctx.features) out.x = [c.related, xFollow, xChannel, xTopic, xPicked, xTags, c.quality, xMomentum, xFresh, xLang, xCountry, xAvoidC, xAvoidT, xFinished, xStarted, xSeen, xProven];
   return out;
 }
 

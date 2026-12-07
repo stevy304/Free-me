@@ -1,3 +1,4 @@
+import { tune } from './recommend/tune';
 import { MailService } from './mail/mail.service';
 import { QoeCounter, summarise } from './media/qoe';
 import { refreshSignals } from './recommend/signals';
@@ -148,6 +149,8 @@ async function main() {
   // Recommendations: the feature store and pools every 5 minutes, related lists every 2 (the ones viewers needed first, then popular videos).
   await maintenance.upsertJobScheduler('rec-signals', { every: 5 * 60_000 }, { name: 'rec-signals' });
   await maintenance.upsertJobScheduler('rec-related', { every: 2 * 60_000 }, { name: 'rec-related' });
+  // Self-tuning: label what sampled viewers watched, learn new weights, test them on half the viewers (recommend/tune.ts). Once a day.
+  await maintenance.upsertJobScheduler('rec-tune', { every: 24 * 3600_000 }, { name: 'rec-tune' });
   // AV1 for videos that reached AV1_MIN_VIEWS: fewer bytes for every later viewer whose device decodes it.
   if (config.media.av1.minViews) await maintenance.upsertJobScheduler('av1-upgrades', { every: 5 * 60_000 }, { name: 'av1-upgrades' });
   else await maintenance.removeJobScheduler('av1-upgrades').catch(() => undefined);
@@ -192,6 +195,7 @@ async function main() {
     else if (job.name === 'release-limited') { const r = await jobs.releaseLimited(); if (r.released || r.hidden) log.log({ event: 'limited_videos_settled', ...r }); }
     else if (job.name === 'qoe-flush') { await qoe.flush(); await updateQoeGauges(); }
     else if (job.name === 'rec-signals') { const n = await refreshSignals(prisma, recRedis, { maxActive: config.recActiveMax }); log.log({ event: 'rec_signals_built', videos: n }); }
+    else if (job.name === 'rec-tune') log.log({ event: 'rec_tuned', ...(await tune(prisma, config.recTuning)) });
     else if (job.name === 'rec-related') { const n = await refreshRelated(prisma, recRedis); if (n) log.log({ event: 'rec_related_built', videos: n }); }
     else if (job.name === 'av1-upgrades') {
       const ids = await jobs.popularAv1();
