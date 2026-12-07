@@ -414,6 +414,8 @@ export const rw: Partial<Record<Key, string>> = {
   'upload.formats': 'MP4, MOV, MKV, WebM, AVI n’izindi zisanzwe. Dosiye nini zijyaho mu bice kandi zikomeza niba umurongo ucitse: ongera uhitemo dosiye imwe ukomeze.',
   'upload.preparing': 'Turategura ibyo ushyiraho…',
   'upload.processing': 'Biri gutegurwa…',
+  'upload.publishedLocal': 'Yashyizwe ahagaragara. Irakinirwa hano ivuye ku gikoresho cyawe; abandi bazayireba mu munota umwe, imaze gusuzumwa.',
+  'watch.fromDevice': 'Irakinirwa ku gikoresho cyawe. Abandi bazayireba imaze gutegurwa no gusuzumwa.',
   'upload.uploadingDots': 'Biri kujyaho…',
   'upload.videoLink': 'Link ya videwo',
   'upload.openVideo': 'Fungura videwo',

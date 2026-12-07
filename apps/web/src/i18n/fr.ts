@@ -429,6 +429,8 @@ export const fr: Partial<Record<Key, string>> = {
   'upload.formats': 'MP4, MOV, MKV, WebM, AVI et autres formats courants. Les gros fichiers s’envoient par parties et reprennent si la connexion coupe : choisissez le même fichier pour continuer.',
   'upload.preparing': 'Préparation de l’envoi…',
   'upload.processing': 'Traitement…',
+  'upload.publishedLocal': 'Publiée. Elle se lit ici depuis votre appareil ; les autres pourront la regarder dans environ une minute, après la vérification.',
+  'watch.fromDevice': 'Lecture depuis votre appareil. Les autres pourront la regarder une fois traitée et vérifiée.',
   'upload.uploadingDots': 'Envoi…',
   'upload.videoLink': 'Lien de la vidéo',
   'upload.openVideo': 'Ouvrir la vidéo',

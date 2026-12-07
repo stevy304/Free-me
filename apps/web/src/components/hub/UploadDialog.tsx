@@ -7,6 +7,7 @@ import { api } from '@/lib/client-api';
 import { formatBytes, formatEta } from '@/lib/uploader';
 import { useUploads } from './UploadsContext';
 import { VideoDetailsForm, prepareThumbnail } from './VideoDetailsForm';
+import { LocalPreview } from './LocalPreview';
 import type { UploadKind } from './UploadsContext';
 import type { HubVideo } from './types';
 import { useRealtime } from '@/lib/realtime';
@@ -198,8 +199,14 @@ export function UploadDialog() {
             <aside className="lg:w-[320px] lg:shrink-0">
               <div className="overflow-hidden rounded-xl bg-surface">
                 <div className="grid aspect-video place-items-center bg-black/80 text-[13px] text-white/80">
-                  {video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" /> : snap?.state === 'done' ? <span className="flex items-center gap-2"><Icon.Spinner size={16} className="animate-spin" />{t('upload.processing')}</span> : t('upload.uploadingDots')}
+                  {/* Until the server has a playable version, the creator watches their own file from this device. */}
+                  {playable && video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                    : <LocalPreview file={snap?.state === 'cancelled' ? null : item.upload.original} className="h-full w-full bg-black object-contain"
+                        fallback={video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" /> : snap?.state === 'done' ? <span className="flex items-center gap-2"><Icon.Spinner size={16} className="animate-spin" />{t('upload.processing')}</span> : t('upload.uploadingDots')} />}
                 </div>
+                {video && !playable && video.visibility !== 'PRIVATE' && ['UPLOADING', 'PROCESSING'].includes(video.status) && snap?.state !== 'error' && snap?.state !== 'cancelled' && (
+                  <p role="status" className="flex gap-2 bg-brand-soft px-3 py-2 text-[13px] leading-5 text-brand"><Icon.CheckCircle size={16} className="mt-0.5 shrink-0" />{t('upload.publishedLocal')}</p>
+                )}
                 <div className="space-y-2 p-3 text-[13px]">
                   {video && <div><p className="text-muted">{t('upload.videoLink')}</p>{playable ? <Link href={`/watch?v=${video.id}`} target="_blank" className="flex items-center gap-1 break-all text-brand">{t('upload.openVideo')}<Icon.ExternalLink size={13} /></Link> : <p className="break-all text-faint">/watch?v={video.id}</p>}</div>}
                   <div><p className="text-muted">{t('upload.file')}</p><p className="break-all">{item.upload.original.name} · {formatBytes(item.upload.original.size)}{item.upload.file !== item.upload.original ? ` · ${t('upload.sendingCopy', { size: formatBytes(item.upload.file.size) })}` : ''}</p></div>
