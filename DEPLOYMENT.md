@@ -2,6 +2,8 @@
 
 Going live for the first time? Follow [LAUNCH.md](LAUNCH.md), which links back here.
 
+Starting small? [SMALL-SETUP.md](SMALL-SETUP.md) runs Getplay on two servers (main + media) with Cloudflare R2, for about $30–35 a month.
+
 Getplay runs as plain systemd services on Ubuntu servers. Nothing here has been provisioned yet. Buying servers or storage, pointing a domain and opening the platform to the public each need the owner's go-ahead.
 
 ## Servers
