@@ -30,6 +30,7 @@ import { createServer } from 'node:http';
 import { Counter, Gauge, Histogram } from 'prom-client';
 import { createRegistry, tokenMatches } from './metrics/metrics';
 import { forgetFeedKeys, setFeedCacheSink } from './catalog/feed-cache';
+import { gpuKeys, maybeStartGpu } from './media/gpu-burst';
 
 /**
  * The media worker (server 4): transcodes uploads, moves media on visibility changes, deletes removed videos and
@@ -42,6 +43,10 @@ async function main() {
   await verifyEncoder(config.media.ffmpegPath, config.media.encoder);
   if (config.logFormat === 'json') Logger.overrideLogger(new ConsoleLogger({ json: true }));
   const log = new Logger('Worker');
+  // A GPU worker started on demand (media/gpu-burst.ts): takes media jobs only, and exits once the queue stays empty.
+  const idleExitSeconds = Math.max(0, Math.floor(Number(process.env.WORKER_EXIT_WHEN_IDLE_SECONDS) || 0));
+  const burst = idleExitSeconds > 0;
+  let running = 0; // jobs this process is working on now
   const prisma = new PrismaClient();
   const connection = () => new Redis(config.redisUrl!, { maxRetriesPerRequest: null });
   // Plans bought or granted here (payments, administrators) reach the API processes' session caches at once.
@@ -73,7 +78,7 @@ async function main() {
   // Every node handles CPU fallback. Hardware queues are consumed only by a verified compatible node.
   const encoders = config.media.encoder === 'libx264' ? ['libx264'] as const : ['libx264', config.media.encoder] as const;
   const chunkWorkers = encoders.map((encoder) => {
-    const worker = new Worker<ChunkTask, ChunkResult>(chunkQueueName(encoder), (job, _token, signal) => runChunk(job.data, { ffmpegPath: config.media.ffmpegPath, storage, scratchDir: config.media.scratchDir }, signal),
+    const worker = new Worker<ChunkTask, ChunkResult>(chunkQueueName(encoder), async (job, _token, signal) => { running++; try { return await runChunk(job.data, { ffmpegPath: config.media.ffmpegPath, storage, scratchDir: config.media.scratchDir }, signal); } finally { running--; } },
       { connection: connection(), prefix: config.media.queuePrefix, concurrency: config.media.chunkConcurrency, lockDuration: 60_000 });
     worker.on('failed', (j, e) => log.warn(`piece ${j?.data.index} of ${j?.data.videoId} (${encoder}) attempt ${j?.attemptsMade}: ${e.message.slice(0, 300)}`));
     return worker;
@@ -115,13 +120,14 @@ async function main() {
       log.log({ event: job.data.name === 'upgrade' ? 'upgrade_started' : 'transcode_started', videoId: job.data.videoId, attempt: job.attemptsMade + 1, queueWaitMs: Math.max(0, (job.processedOn ?? Date.now()) - job.timestamp) });
     }
     const end = jobTime.startTimer({ job: job.data.name });
+    running++;
     try { await jobs.run(job.data, job.attemptsMade + 1 >= (job.opts.attempts ?? 1), signal); end(); jobsDone.inc({ job: job.data.name, result: 'done' }); }
     catch (e) {
       jobsDone.inc({ job: job.data.name, result: e instanceof VideoBusy ? 'busy' : 'failed' });
       if (e instanceof MediaError) throw new UnrecoverableError(e.message); // a bad file: retrying will not help
       if (e instanceof VideoBusy) throw e; // retried with backoff
       throw e;
-    }
+    } finally { running--; }
   };
   const consume = (name: string, concurrency: number) => {
     const worker = new Worker<MediaJob>(name, processMedia, { connection: connection(), prefix: config.media.queuePrefix, concurrency, lockDuration: 60_000 });
@@ -133,39 +139,44 @@ async function main() {
   const upgradeWorker = consume(MEDIA_UPGRADE_QUEUE, config.media.upgradeConcurrency);
 
   const maintenance = new Queue('maintenance', { connection: connection(), prefix: config.media.queuePrefix });
-  await maintenance.upsertJobScheduler('flush-views', { every: 15_000 }, { name: 'flush-views' });
-  await maintenance.upsertJobScheduler('stale-uploads', { every: 3600_000 }, { name: 'stale-uploads' });
-  await maintenance.upsertJobScheduler('recover-stuck', { every: 5 * 60_000 }, { name: 'recover-stuck' });
+  // Only the always-on workers plan and run the periodic jobs; a GPU worker started on demand leaves them alone.
+  const schedule = async (id: string, every: number) => { if (!burst) await maintenance.upsertJobScheduler(id, { every }, { name: id }); };
+  await schedule('flush-views', 15_000);
+  await schedule('stale-uploads', 3600_000);
+  await schedule('recover-stuck', 5 * 60_000);
   // Popularity-based encoding: videos that reached HD_MIN_VIEWS get their 1080p and above.
   // Playback quality: finished hours to the database, and the gauges the alerts read.
   // Limited videos (AI moderator) join feeds after 3 days unless people reported them.
-  await maintenance.upsertJobScheduler('release-limited', { every: 3600_000 }, { name: 'release-limited' });
+  await schedule('release-limited', 3600_000);
   // Comments shown before the AI checked them, which the API did not get to (engagement/comment-check.ts).
-  await maintenance.upsertJobScheduler('comment-sweep', { every: 60_000 }, { name: 'comment-sweep' });
+  await schedule('comment-sweep', 60_000);
   // Content ID: fingerprint videos published before it existed (a few at a time, most watched first).
-  await maintenance.upsertJobScheduler('fingerprint-backfill', { every: 10 * 60_000 }, { name: 'fingerprint-backfill' });
-  await maintenance.upsertJobScheduler('qoe-flush', { every: 5 * 60_000 }, { name: 'qoe-flush' });
-  await maintenance.upsertJobScheduler('hd-upgrades', { every: 60_000 }, { name: 'hd-upgrades' });
+  await schedule('fingerprint-backfill', 10 * 60_000);
+  await schedule('qoe-flush', 5 * 60_000);
+  await schedule('hd-upgrades', 60_000);
   // Recommendations: the feature store and pools every 5 minutes, related lists every 2 (the ones viewers needed first, then popular videos).
-  await maintenance.upsertJobScheduler('rec-signals', { every: 5 * 60_000 }, { name: 'rec-signals' });
-  await maintenance.upsertJobScheduler('rec-related', { every: 2 * 60_000 }, { name: 'rec-related' });
+  await schedule('rec-signals', 5 * 60_000);
+  await schedule('rec-related', 2 * 60_000);
   // Self-tuning: label what sampled viewers watched, learn new weights, test them on half the viewers (recommend/tune.ts). Once a day.
-  await maintenance.upsertJobScheduler('rec-tune', { every: 24 * 3600_000 }, { name: 'rec-tune' });
+  await schedule('rec-tune', 24 * 3600_000);
   // AV1 for videos that reached AV1_MIN_VIEWS: fewer bytes for every later viewer whose device decodes it.
-  if (config.media.av1.minViews) await maintenance.upsertJobScheduler('av1-upgrades', { every: 5 * 60_000 }, { name: 'av1-upgrades' });
-  else await maintenance.removeJobScheduler('av1-upgrades').catch(() => undefined);
+  if (config.media.av1.minViews) await schedule('av1-upgrades', 5 * 60_000);
+  else if (!burst) await maintenance.removeJobScheduler('av1-upgrades').catch(() => undefined);
   // Storage saving: originals of ready videos older than SOURCE_RETENTION_DAYS (off by default).
-  if (config.media.sourceRetentionDays) await maintenance.upsertJobScheduler('expire-sources', { every: 3600_000 }, { name: 'expire-sources' });
+  if (config.media.sourceRetentionDays) await schedule('expire-sources', 3600_000);
   // Money: check pending payments every minute; end memberships and share yesterday's ad revenue every 15 minutes.
   const billing = new Billing(prisma, config);
   const mail = new MailService(config);
-  await maintenance.upsertJobScheduler('billing-receipts', { every: 60_000 }, { name: 'billing-receipts' });
-  await maintenance.upsertJobScheduler('billing-payments', { every: 60_000 }, { name: 'billing-payments' });
-  await maintenance.upsertJobScheduler('billing-daily', { every: 15 * 60_000 }, { name: 'billing-daily' });
+  await schedule('billing-receipts', 60_000);
+  await schedule('billing-payments', 60_000);
+  await schedule('billing-daily', 15 * 60_000);
   // Plans are paid ahead (mobile money does not renew by itself): a reminder three days before one ends.
-  await maintenance.upsertJobScheduler('renewal-reminders', { every: 3600_000 }, { name: 'renewal-reminders' });
+  await schedule('renewal-reminders', 3600_000);
   const reminders = new Redis(config.redisUrl);
-  if (config.media.whisper) await maintenance.upsertJobScheduler('caption-backfill', { every: 5 * 60_000 }, { name: 'caption-backfill' });
+  if (config.media.whisper) await schedule('caption-backfill', 5 * 60_000);
+  // GPU on demand: start the rented GPU when uploads pile up (only once GPU_START_URL is set in Administration → Secrets).
+  await schedule('gpu-burst', 60_000);
+  const gpuRedis = new Redis(config.redisUrl);
   const maint = new Worker('maintenance', async (job) => {
     if (job.name === 'stale-uploads') await jobs.cleanupStaleUploads();
     else if (job.name === 'caption-backfill') {
@@ -178,6 +189,7 @@ async function main() {
       const n = await billing.sendRenewalReminders(mail, async (key) => (await reminders.set(key, '1', 'EX', 10 * 86_400, 'NX')) === 'OK');
       if (n) log.log({ event: 'renewal_reminders_sent', count: n });
     }
+    else if (job.name === 'gpu-burst') { const r = await maybeStartGpu(prisma, config, gpuRedis, media); if (r) log.log(r); }
     else if (job.name === 'billing-payments') await billing.reconcile();
     else if (job.name === 'billing-daily') { await billing.expirePremium(); const n = await billing.settleAds(); if (n) log.log(`Settled ${n} day(s) of ad revenue`); }
     else if (job.name === 'expire-sources') await jobs.expireSources();
@@ -213,7 +225,7 @@ async function main() {
         await enqueue(job);
       }
     } else await Promise.all([jobs.views.flush(), jobs.reach.flush(), jobs.progress.flush()]); // flush-views: counts, reach and resume positions
-  }, { connection: connection(), prefix: config.media.queuePrefix, concurrency: 1 });
+  }, { connection: connection(), prefix: config.media.queuePrefix, concurrency: 1, autorun: !burst });
 
   // Live from OBS and TV encoders: nginx-rtmp (on this server) writes HLS to LIVE_RTMP_HLS_DIR; copy it to storage
   // while the stream runs, and save the recording as a video when it ends.
@@ -252,8 +264,23 @@ async function main() {
     } catch (e) { log.warn(`live: ${(e as Error).message}`); } finally { liveBusy = false; }
   }, 1500) : null;
 
+  // GPU on demand: say it is alive (so no second one is started) and exit once nothing has waited for a while.
+  let idleSince = Date.now();
+  const burstTimer = burst ? setInterval(async () => {
+    try {
+      await gpuRedis.set(gpuKeys(config.media.queuePrefix).alive, '1', 'EX', 60);
+      const queues = [media, upgrades, ...encoders.map((e) => chunkDestinations[e].queue)];
+      const counts = await Promise.all(queues.map((q) => q.getJobCounts('waiting', 'prioritized', 'delayed')));
+      const waiting = counts.reduce((n, c) => n + (c.waiting ?? 0) + (c.prioritized ?? 0) + (c.delayed ?? 0), 0);
+      if (running > 0 || waiting > 0) idleSince = Date.now();
+      else if (Date.now() - idleSince >= idleExitSeconds * 1000) { log.log({ event: 'gpu_worker_idle_exit', idleSeconds: idleExitSeconds }); void stop(); }
+    } catch (e) { log.warn(`idle check: ${(e as Error).message}`); }
+  }, 20_000) : null;
+  if (burst) await gpuRedis.set(gpuKeys(config.media.queuePrefix).alive, '1', 'EX', 60);
+
   log.log(`Media worker running (concurrency ${config.media.workerConcurrency} foreground / ${config.media.upgradeConcurrency} background, storage ${config.media.driver}, preset ${config.media.preset})`);
-  const stop = async () => { log.log('Stopping…'); if (liveTimer) clearInterval(liveTimer); metricsServer?.close(); await Promise.allSettled([worker.close(), upgradeWorker.close(), maint.close(), maintenance.close(), media.close(), upgrades.close(), ...chunkWorkers.map((w) => w.close()), ...Object.values(chunkDestinations).flatMap((d) => [d.queue.close(), d.events.close()])]); await prisma.$disconnect(); process.exit(0); };
+  let stopping = false;
+  const stop = async () => { if (stopping) return; stopping = true; log.log('Stopping…'); if (liveTimer) clearInterval(liveTimer); if (burstTimer) clearInterval(burstTimer); metricsServer?.close(); await Promise.allSettled([worker.close(), upgradeWorker.close(), maint.close(), maintenance.close(), media.close(), upgrades.close(), ...chunkWorkers.map((w) => w.close()), ...Object.values(chunkDestinations).flatMap((d) => [d.queue.close(), d.events.close()])]); await prisma.$disconnect(); process.exit(0); };
   process.on('SIGTERM', stop); process.on('SIGINT', stop);
 }
 
