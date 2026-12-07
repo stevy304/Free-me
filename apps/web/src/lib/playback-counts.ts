@@ -51,6 +51,8 @@ export class PlaybackCounts {
         headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ticket, watchedSeconds: this.viewSeconds, ...this.from }) });
       if (!r.ok) return;
       const d = await r.json();
+      // Counted: the watch page shows the new number at once (WatchView listens for this).
+      if (d.counted && d.viewCount) window.dispatchEvent(new CustomEvent('fm:views', { detail: { id: this.id, viewCount: String(d.viewCount) } }));
       if (d.counted || d.reason === 'duplicate' || d.reason === 'ticket-used') {
         this.accepted = true;
         this.pending += Math.max(0, this.watched - this.viewSeconds);

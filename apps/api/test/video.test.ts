@@ -168,7 +168,7 @@ test('upload in parts, resume, process to adaptive HLS, play privately, publish 
 
   // Views: only after real watching; the owner's own views do not count.
   await request(ctx.http).post(`/api/videos/${id}/views`).set('Origin', WEB).send({ watchedSeconds: 0.5 }).expect(400);
-  expect((await request(ctx.http).post(`/api/videos/${id}/views`).set('Origin', WEB).send({ watchedSeconds: 3 }).expect(200)).body).toEqual({ counted: true });
+  expect((await request(ctx.http).post(`/api/videos/${id}/views`).set('Origin', WEB).send({ watchedSeconds: 3 }).expect(200)).body).toEqual({ counted: true, viewCount: '1' }); // shown at once, before the next write to the database
   expect((await agent.post(`/api/videos/${id}/views`).set('Origin', WEB).send({ watchedSeconds: 4 }).expect(200)).body).toEqual({ counted: false });
   expect((await request(ctx.http).get(`/api/videos/${id}`)).body.video.viewCount).toBe('1');
 

@@ -12,7 +12,8 @@ import { clientIp, userAgent, type AppRequest, type AuthContext } from '../commo
 import { mediaPrefix } from '../media/keys';
 import { STORAGE } from '../media/queue';
 import type { Storage } from '../media/storage';
-import { ViewCounter } from '../media/views';
+import { ViewCounter, pendingViews } from '../media/views';
+import { publish, room } from '../realtime/publish';
 import { ReachCounter, SOURCES, REASONS, MAX_POSITION, attribution } from '../media/sources';
 import { invalidReason, isAutomated, playTicket, readTicket, spendTicket, ticketHolder } from '../media/view-quality';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -173,7 +174,18 @@ export class PlaybackController {
     const counted = await this.views.record(id, viewer, watched, plus, invalid);
     // Players that do not send a source (older apps) are left out: Creator Hub shows those views as "other".
     if (counted && body.source) await this.reach.view(id, viewer, attribution(body), watched);
-    return invalid ? { counted: false, reason: 'invalid' } : { counted, ...(counted ? {} : { reason: 'duplicate' }) };
+    if (invalid) return { counted: false, reason: 'invalid' };
+    if (!counted) return { counted, reason: 'duplicate' };
+    // Live: everyone on the watch page sees the count go up now, not after the next write to the database.
+    const viewCount = await this.liveViews(id);
+    if (viewCount !== null) publish(room.video(id), 'views', { viewCount });
+    return { counted, ...(viewCount !== null ? { viewCount } : {}) };
+  }
+
+  /** The stored count plus views counted since the last write (media/views.ts). */
+  private async liveViews(id: string): Promise<string | null> {
+    const [row, pending] = await Promise.all([this.prisma.video.findUnique({ where: { id }, select: { viewCount: true } }), pendingViews(this.redis, id)]);
+    return row ? (row.viewCount + BigInt(pending)).toString() : null;
   }
 
   @Post(':id/watch')

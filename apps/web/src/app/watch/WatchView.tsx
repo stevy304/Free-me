@@ -43,6 +43,13 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
   const reacting = useRef(false);
   // Sparks from other viewers show up at once.
   useRealtime<{ likeCount: number }>('reactions', (d) => setLikes(d.likeCount), `video:${v.id}`);
+  // Views go up live: someone's view counted (from the server), or this viewer's own (from the player).
+  useRealtime<{ viewCount: string }>('views', (d) => setViews(d.viewCount), `video:${v.id}`);
+  useEffect(() => {
+    const own = (e: Event) => { const d = (e as CustomEvent<{ id: string; viewCount: string }>).detail; if (d?.id === v.id) setViews(d.viewCount); };
+    window.addEventListener('fm:views', own);
+    return () => window.removeEventListener('fm:views', own);
+  }, [v.id]);
   // Still processing: the page switches to the real stream as soon as the first version is playable.
   useRealtime<{ stage?: string }>('processing', (d) => { if (d.stage?.startsWith('Playable') || d.stage === 'Ready') router.refresh(); }, `video:${v.id}`, !v.playbackUrl);
   // The creator, in the tab that uploads it: their own file plays at once, from this device.
