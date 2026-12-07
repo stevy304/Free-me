@@ -1452,3 +1452,38 @@ model CommunityPool {
 
   @@unique([month, source])
 }
+
+/// Recommendation weights the tuner learned (recommend/tune.ts). One is LIVE; a new one is TESTING on half of the
+/// signed-in viewers until the tuner promotes or retires it.
+model RecWeights {
+  id                    String            @id @default(uuid())
+  status                String            // LIVE, TESTING, RETIRED
+  weights               Json              // { related: 3.0, ... } (rank.ts W keys)
+  trainedOn             Int               @default(0)
+  note                  String?
+  /// What the test measured: per group, cards shown and watched past half, the lift and its z score
+  result                Json?
+  createdAt             DateTime          @default(now())
+  startedAt             DateTime?
+  decidedAt             DateTime?
+
+  @@index([status])
+}
+
+/// A "For you" card shown to a sampled signed-in viewer, with its parts before weighting: what the tuner learns from.
+/// Labelled by the tuner two days later (opened, watched past half). Kept 60 days.
+model RecSample {
+  id                    String            @id @default(uuid())
+  userId                String
+  videoId               String
+  weightsId             String?           // the weights that ranked it (null: the hand-set ones)
+  position              Int
+  x                     Float[]
+  shownAt               DateTime          @default(now())
+  opened                Boolean?
+  watchedHalf           Boolean?
+
+  @@unique([userId, videoId, shownAt])
+  @@index([shownAt])
+  @@index([weightsId, shownAt])
+}

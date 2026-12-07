@@ -12,6 +12,10 @@ Values for local development are in [.env.example](.env.example). In production 
 | `FEED_CACHE_SECONDS` | | `60` (`0` in tests) | How long parts of the home page and Rising that are the same for everyone are reused. New videos appear on the home page within this time |
 | `SESSION_CACHE_SECONDS` | | `15` (`0` in tests), at most `60` | How long each API process keeps a signed-in session and its account, so requests do not each read them from the database. Sign-outs, suspensions, role and plan changes are announced to every process over Redis and seen at once; this is only the longest a change could lag if such a message were lost. `0` reads them on every request |
 | `REC_ACTIVE_MAX` | | `200000` | How many videos the recommendation feature store keeps (the active part of the catalogue: published in the last 90 days or watched in the last 7, most watched first). Raise it with Redis memory (about 300 bytes a video) |
+| `REC_TUNING` | | on | `off` stops the self-tuning feed from recording and learning; the hand-set (or last live) weights stay in use (ALGORITHM.md, "Self-tuning") |
+| `REC_SAMPLE_PERCENT` | | `20` | Share of signed-in viewers whose "For you" cards are recorded for learning |
+| `REC_TUNE_MIN_SAMPLES` | | `50000` | Labelled cards needed before the first weights are learned (at least 1000) |
+| `REC_TEST_DAYS` | | `7` | Shortest time new weights are tested on half the viewers before they can become live |
 | `DATABASE_URL` | yes | | PostgreSQL connection string (private address of server 3) |
 | `REDIS_URL` | production | | Redis: shared rate limits, the video job queue and view counting. Without it (development only) limits are per process and the API processes uploads itself |
 | `APP_URL` | production | `http://localhost:3000` | Public origin of the web app, e.g. `https://freeme.example`. Must be https in production |
