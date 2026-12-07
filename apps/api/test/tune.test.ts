@@ -66,7 +66,9 @@ describe('self-tuning, end to end', () => {
     const viewer = (await signIn(ctx.http, ctx.mail, 'viewer@example.com')).agent;
     const shown = (await viewer.get('/api/feed/for-you').expect(200)).body.videos.length;
     expect(shown).toBe(3);
-    await expect.poll(() => ctx.prisma.recSample.count()).toBe(3);
+    // Written after the page is sent.
+    for (let i = 0; i < 50 && (await ctx.prisma.recSample.count()) < 3; i++) await new Promise((r) => setTimeout(r, 100));
+    expect(await ctx.prisma.recSample.count()).toBe(3);
     const s = await ctx.prisma.recSample.findFirstOrThrow();
     expect(s).toMatchObject({ weightsId: null, opened: null });
     expect(s.x).toHaveLength(FEATURES.length);
