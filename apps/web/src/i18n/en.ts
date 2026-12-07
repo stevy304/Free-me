@@ -441,6 +441,8 @@ export const en = {
   'upload.formats': 'MP4, MOV, MKV, WebM, AVI and other common formats. Large files upload in parts and resume if your connection drops: choose the same file again to continue.',
   'upload.preparing': 'Preparing your upload…',
   'upload.processing': 'Processing…',
+  'upload.publishedLocal': 'Published. It plays here from your device now; everyone else can watch in about a minute, once it is checked.',
+  'watch.fromDevice': 'Playing from your device. Everyone else can watch once it is processed and checked.',
   'upload.uploadingDots': 'Uploading…',
   'upload.videoLink': 'Video link',
   'upload.openVideo': 'Open video',
