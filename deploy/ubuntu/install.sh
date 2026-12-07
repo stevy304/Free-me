@@ -6,17 +6,24 @@
 #   sudo ROLE=edge  PRIVATE_IP=10.0.1.10 FREEME_DOMAIN=freeme.example ACME_EMAIL=ops@freeme.example ./install.sh   # node A: app + Caddy
 #   sudo ROLE=media PRIVATE_IP=10.0.1.30 WORKERS=2 ./install.sh
 #
+# Two servers (SMALL-SETUP.md): one "main" server for everything people click (database, Redis, API, web, HTTPS) and
+# one media server for video work (FFmpeg and Whisper). Videos live in object storage (Cloudflare R2 or any S3).
+#
+#   sudo ROLE=main  PRIVATE_IP=10.0.1.10 MEDIA_NODE=10.0.1.30 FREEME_DOMAIN=freeme.example ACME_EMAIL=ops@freeme.example ./install.sh
+#   sudo ROLE=media PRIVATE_IP=10.0.1.30 ./install.sh      # after copying /etc/freeme/freeme.env from the main server
+#
 # Common options: PRIVATE_SUBNET (10.0.1.0/24), ADMIN_SSH_FROM (address allowed to SSH; default: anywhere),
 # FREEME_REPO, FREEME_REF (git ref to install, default main), APP_NODES ("10.0.1.10 10.0.1.11").
 # Safe to run again: it updates packages, code and configuration in place.
 set -euo pipefail
 
-ROLE=${ROLE:?set ROLE to db, app, edge or media}
+ROLE=${ROLE:?set ROLE to main, media, db, app or edge}
 PRIVATE_IP=${PRIVATE_IP:?set PRIVATE_IP (this server on the private network)}
 PRIVATE_SUBNET=${PRIVATE_SUBNET:-10.0.1.0/24}
 FREEME_REPO=${FREEME_REPO:-https://github.com/stevy304/Free-me.git}
 FREEME_REF=${FREEME_REF:-main}
-APP_NODES=${APP_NODES:-"10.0.1.10 10.0.1.11"}
+if [ "$ROLE" = main ]; then APP_NODES=${APP_NODES:-$PRIVATE_IP}; else APP_NODES=${APP_NODES:-"10.0.1.10 10.0.1.11"}; fi
+ENV_FILE=/etc/freeme/freeme.env
 HERE=$(cd "$(dirname "$0")" && pwd)
 log() { printf '\n\033[1;36m== %s\033[0m\n' "$*"; }
 
@@ -70,6 +77,7 @@ envfile() {
     echo "Created /etc/freeme/freeme.env from the template: fill it in, then run this installer again."
     exit 2
   fi
+  chown root:freeme /etc/freeme/freeme.env && chmod 640 /etc/freeme/freeme.env
   grep -q '^SESSION_SECRET=.\{32,\}' /etc/freeme/freeme.env || { echo "Set SESSION_SECRET (32+ characters) in /etc/freeme/freeme.env."; exit 2; }
 }
 
@@ -80,21 +88,24 @@ units() {
 
 db() {
   : "${DB_PASSWORD:?set DB_PASSWORD}" "${REDIS_PASSWORD:?set REDIS_PASSWORD}"
+  local mem_mb; mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+  # A small server (main role, under 12 GB) gets fewer connections and smaller maintenance memory than a database node.
+  local conns=300 maint=1024 wal=8GB
+  if [ "$mem_mb" -lt 12000 ]; then conns=120; maint=$(( mem_mb / 16 )); wal=2GB; fi
   log "PostgreSQL 16"
   install -d -m 755 /etc/apt/keyrings
   curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | gpg --dearmor --yes -o /etc/apt/keyrings/postgresql.gpg
   echo "deb [signed-by=/etc/apt/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" > /etc/apt/sources.list.d/pgdg.list
   apt-get update -q && apt-get install -yq postgresql-16 postgresql-client-16 redis-server
-  local mem_mb; mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
   cat > /etc/postgresql/16/main/conf.d/freeme.conf <<CONF
 listen_addresses = 'localhost,${PRIVATE_IP}'
-max_connections = 300
+max_connections = ${conns}
 shared_buffers = $((mem_mb / 4))MB
 effective_cache_size = $((mem_mb * 3 / 4))MB
-maintenance_work_mem = 1GB
+maintenance_work_mem = ${maint}MB
 work_mem = 16MB
 wal_level = replica
-max_wal_size = 8GB
+max_wal_size = ${wal}
 random_page_cost = 1.1
 effective_io_concurrency = 200
 password_encryption = scram-sha-256
@@ -122,6 +133,7 @@ CONF
 
 app() {
   envfile; node22; code web; units
+  [ "$ROLE" = main ] && migrate
   systemctl enable --now freeme-api freeme-web
   systemctl restart freeme-api freeme-web
   for ip in $APP_NODES; do ufw allow from "$ip" to any port 3000 proto tcp; ufw allow from "$ip" to any port 4000 proto tcp; done
@@ -165,7 +177,7 @@ whisper() {
 }
 
 media() {
-  envfile; node22
+  envfile; swap; node22
   log "FFmpeg"
   apt-get install -yq ffmpeg
   whisper
@@ -176,8 +188,64 @@ media() {
   echo "Running $n worker instance(s)."
 }
 
+# Swap on small servers, so building the web app or a long video never runs out of memory.
+swap() {
+  local mem_mb; mem_mb=$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)
+  [ "$mem_mb" -lt 12000 ] || return 0
+  if ! swapon --show=NAME --noheadings | grep -q .; then
+    log "Swap (4 GB)"
+    [ -f /swapfile ] || { fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile >/dev/null; }
+    swapon /swapfile
+    grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  fi
+  echo 'vm.swappiness=10' > /etc/sysctl.d/90-freeme.conf && sysctl -q -p /etc/sysctl.d/90-freeme.conf
+}
+
+setenv() { if grep -q "^$1=" "$ENV_FILE"; then sed -i "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi; }
+
+# The main server writes the settings it knows itself: database and Redis addresses with generated passwords (kept on
+# later runs), the site address and the session secret. The owner adds storage keys, mail and sign-in.
+mainenv() {
+  [ -f "$ENV_FILE" ] || install -o root -g freeme -m 640 "$HERE/freeme.env.example" "$ENV_FILE"
+  local cur
+  cur=$(sed -n 's|^DATABASE_URL=postgresql://freeme:\([^@]*\)@.*|\1|p' "$ENV_FILE"); [ "$cur" = CHANGE_ME ] && cur=
+  DB_PASSWORD=${DB_PASSWORD:-${cur:-$(openssl rand -hex 24)}}
+  cur=$(sed -n 's|^REDIS_URL=redis://:\([^@]*\)@.*|\1|p' "$ENV_FILE"); [ "$cur" = CHANGE_ME ] && cur=
+  REDIS_PASSWORD=${REDIS_PASSWORD:-${cur:-$(openssl rand -hex 24)}}
+  setenv DATABASE_URL "postgresql://freeme:${DB_PASSWORD}@${PRIVATE_IP}:5432/freeme"
+  setenv REDIS_URL "redis://:${REDIS_PASSWORD}@${PRIVATE_IP}:6379"
+  setenv APP_URL "https://${FREEME_DOMAIN}"
+  grep -q '^SESSION_SECRET=.\{32,\}' "$ENV_FILE" || setenv SESSION_SECRET "$(openssl rand -hex 32)"
+}
+
+# Database schema (and the first data, once), before the API starts on new code.
+migrate() {
+  log "Database schema"
+  sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && npx prisma migrate deploy'
+  if [ ! -f /var/lib/freeme/.seeded ]; then
+    sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && npm run db:seed' && touch /var/lib/freeme/.seeded
+  fi
+}
+
+# Everything people click on one server: PostgreSQL, Redis, API, web and Caddy. Video work runs on the media server.
+main() {
+  : "${FREEME_DOMAIN:?set FREEME_DOMAIN}" "${ACME_EMAIL:?set ACME_EMAIL}" "${MEDIA_NODE:?set MEDIA_NODE to the private IP of the media server}"
+  apt-get install -yq openssl
+  swap
+  mainenv
+  db
+  if grep -qE '^S3_(ACCESS_KEY|SECRET_KEY)=$' "$ENV_FILE" || grep -q 'your-objectstorage\|media.freeme.example' "$ENV_FILE"; then
+    echo "Database and Redis are ready. Now fill the storage settings (S3_*, MEDIA_PUBLIC_BASE_URL; SMALL-SETUP.md) and"
+    echo "mail/sign-in in $ENV_FILE, then run this installer again."
+    exit 2
+  fi
+  edge
+  echo "Copy $ENV_FILE to the media server (same path), then run ROLE=media there."
+}
+
 base
 case "$ROLE" in
+  main) main ;;
   db) db ;;
   app) app ;;
   edge) edge ;;
