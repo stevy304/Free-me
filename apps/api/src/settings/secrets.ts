@@ -12,6 +12,8 @@ export const SECRETS = {
   ANTHROPIC_API_KEY: { label: 'Anthropic API key', purpose: 'The AI moderator (Claude) that decides whether videos, comments and transcripts may be shown', pattern: /^sk-ant-[A-Za-z0-9_-]{20,}$/, hint: 'Starts with sk-ant-' },
   SAFETY_OPENAI_KEY: { label: 'OpenAI API key', purpose: 'Optional second opinion on pictures (OpenAI moderation model)', pattern: /^sk-[A-Za-z0-9_-]{20,}$/, hint: 'Starts with sk-' },
   SAFETY_SCAN_TOKEN: { label: 'Outside scanner token', purpose: 'Sent to the fingerprint or picture scanner at SAFETY_SCAN_URL (for example a child-safety hash-matching partner)', pattern: /^\S{8,}$/, hint: 'At least 8 characters' },
+  GPU_START_URL: { label: 'GPU start link', purpose: 'Starts a rented GPU (Modal) when uploads pile up; it stops by itself when the queue is empty. The link Modal prints after "modal deploy"', pattern: /^https:\/\/\S+$/, hint: 'Starts with https://' },
+  GPU_START_TOKEN: { label: 'GPU start password', purpose: 'A long random password the GPU start link checks; put the same one in the Modal secret as GPU_START_TOKEN', pattern: /^\S{16,}$/, hint: 'At least 16 characters, no spaces' },
 } as const;
 export type SecretName = keyof typeof SECRETS;
 export const SECRET_NAMES = Object.keys(SECRETS) as SecretName[];

@@ -57,7 +57,7 @@ export function AdminSecrets() {
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
 
       <ul className="divide-y divide-line rounded-2xl border border-line">
-        {rows.map((r) => (
+        {rows.filter((r) => !r.name.startsWith('GPU_')).map((r) => (
           <li key={r.name} className="flex flex-wrap items-start gap-3 p-4">
             <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${r.set ? 'bg-brand text-on-brand' : 'bg-surface text-muted'}`}>{r.set ? <Icon.Check size={14} /> : null}</span>
             <div className="min-w-0 flex-1">
@@ -82,6 +82,8 @@ export function AdminSecrets() {
         ))}
       </ul>
 
+      <GpuSetup rows={rows} onPassword={(token) => { setSaved(null); setError(null); setValues((v) => ({ ...v, GPU_START_TOKEN: token })); setOpen(true); }} />
+
       {open ? (
         <form onSubmit={save} autoComplete="off" className="space-y-4 rounded-2xl border border-line p-4" aria-label="Add or replace keys">
           {rows.map((r) => (
@@ -101,5 +103,79 @@ export function AdminSecrets() {
         <button type="button" onClick={() => { setSaved(null); setError(null); setOpen(true); }} className="h-10 rounded-xl bg-ink px-4 text-[14px] font-semibold text-bg">Add or replace keys</button>
       )}
     </div>
+  );
+}
+
+const MODAL_STEPS: Array<{ title: string; body: React.ReactNode; code?: string }> = [
+  { title: 'Make a free Modal account', body: <>Sign up at <a href="https://modal.com/signup" target="_blank" rel="noreferrer" className="font-semibold text-brand underline">modal.com</a>. The free monthly credit pays for many hours of a small GPU; it only runs while videos are waiting.</> },
+  { title: 'Connect your computer to Modal', body: 'On the computer that has the Getplay code, in a terminal:', code: 'pip install modal\nmodal setup' },
+  { title: 'Let the GPU reach your database safely', body: 'On the main server (once). This makes a user that can only forward the database and Redis ports, nothing else. Use the addresses from DATABASE_URL and REDIS_URL in /etc/freeme/freeme.env:',
+    code: 'sudo adduser --disabled-password --gecos "" gpu-tunnel\nssh-keygen -t ed25519 -N "" -f gpu_key\nsudo mkdir -p ~gpu-tunnel/.ssh\necho "restrict,port-forwarding,permitopen=\\"10.0.1.20:5432\\",permitopen=\\"10.0.1.20:6379\\" $(cat gpu_key.pub)" | sudo tee ~gpu-tunnel/.ssh/authorized_keys\nsudo chown -R gpu-tunnel: ~gpu-tunnel/.ssh\nbase64 -w0 gpu_key   # this is GPU_SSH_KEY_B64' },
+  { title: 'Give Modal your server settings', body: <>Make a password with the button below (it goes into this page’s form, ready to save). Copy your server’s /etc/freeme/freeme.env to a file named gpu.env on your computer, add the three lines at the end, and create the Modal secret <b>getplay-gpu</b> from it. Delete gpu.env afterwards.</>,
+    code: 'GPU_START_TOKEN=<the password>\nGPU_SSH_TARGET=gpu-tunnel@<your server address>\nGPU_SSH_KEY_B64=<the base64 line from step 3>\n\nmodal secret create getplay-gpu --from-dotenv gpu.env' },
+  { title: 'Deploy the GPU worker', body: 'From the Getplay code folder. Modal prints a link ending in -start.modal.run: that is the GPU start link.', code: 'modal deploy deploy/modal/getplay_gpu.py' },
+  { title: 'Save the link here and test', body: 'Paste the link and the password in “Add or replace keys”, Save, then press Test GPU. The first test takes a few minutes while Modal builds the GPU image.' },
+];
+
+/** Administration → Secrets → GPU on demand: a step-by-step Modal set-up, the two keys' status, and a test. */
+function GpuSetup({ rows, onPassword }: { rows: SecretRow[]; onPassword: (token: string) => void }) {
+  const url = rows.find((r) => r.name === 'GPU_START_URL');
+  const token = rows.find((r) => r.name === 'GPU_START_TOKEN');
+  const ready = !!url?.set && !!token?.set;
+  const [expanded, setExpanded] = useState(!ready);
+  const [made, setMade] = useState<string | null>(null);
+  const [test, setTest] = useState<{ ok: boolean; message: string; gpu?: string; ms: number } | 'busy' | null>(null);
+
+  const makePassword = () => {
+    const bytes = crypto.getRandomValues(new Uint8Array(24));
+    const t = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    setMade(t); onPassword(t);
+  };
+  const runTest = async () => {
+    setTest('busy');
+    try { setTest(await api<{ ok: boolean; message: string; gpu?: string; ms: number }>('/admin/secrets/test-gpu', { method: 'POST' })); }
+    catch (err) { setTest({ ok: false, message: (err as Error).message, ms: 0 }); }
+  };
+
+  return (
+    <section aria-label="GPU on demand" className="rounded-2xl border border-line p-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${ready ? 'bg-brand text-on-brand' : 'bg-surface text-muted'}`}>{ready ? <Icon.Check size={14} /> : null}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold">GPU on demand (Modal)</p>
+          <p className="text-[13px] text-muted">When uploads pile up, a rented NVIDIA GPU starts, encodes them several times faster, and stops by itself when the queue is empty. Without it, the main server’s CPU does all the encoding, as now.</p>
+          <p className="mt-1 text-[13px]">
+            GPU start link: {url?.set ? (url.source === 'app' ? 'set here' : 'set in the server environment') : 'not set'} · GPU start password: {token?.set ? (token.source === 'app' ? 'set here' : 'set in the server environment') : 'not set'}
+          </p>
+        </div>
+        {ready && <button type="button" disabled={test === 'busy'} onClick={runTest} className="h-9 rounded-xl px-3 text-[13px] font-semibold text-brand hover:bg-brand-soft disabled:opacity-60">{test === 'busy' ? 'Testing… (up to 3 min)' : 'Test GPU'}</button>}
+        <button type="button" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded} className="h-9 rounded-xl px-3 text-[13px] font-semibold hover:bg-surface">{expanded ? 'Hide steps' : 'Set-up steps'}</button>
+      </div>
+      {test && test !== 'busy' && (
+        <p role="status" className={`mt-3 rounded-xl px-3 py-2 text-[13px] ${test.ok ? 'bg-brand-soft text-brand' : 'bg-danger/10 text-danger'}`}>
+          {test.message}{test.gpu ? ` (GPU: ${test.gpu}` : ''}{test.gpu && test.ms ? `, answered in ${Math.round(test.ms / 1000)} s)` : test.gpu ? ')' : ''}
+        </p>
+      )}
+      {expanded && (
+        <ol className="mt-4 space-y-4">
+          {MODAL_STEPS.map((s, i) => (
+            <li key={s.title} className="flex gap-3">
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface text-[12px] font-semibold">{i + 1}</span>
+              <div className="min-w-0 flex-1 text-[13px]">
+                <p className="text-[14px] font-semibold">{s.title}</p>
+                <p className="text-muted">{s.body}</p>
+                {s.code && <pre className="mt-2 overflow-x-auto rounded-xl bg-surface px-3 py-2 font-mono text-[12px] leading-relaxed">{s.code}</pre>}
+                {i === 3 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={makePassword} className="h-9 rounded-xl bg-ink px-3 text-[13px] font-semibold text-bg">Make a password</button>
+                    {made && <code className="select-all break-all rounded-lg bg-surface px-2 py-1 font-mono text-[12px]">{made}</code>}
+                  </div>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

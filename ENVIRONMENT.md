@@ -75,6 +75,8 @@ Values for local development are in [.env.example](.env.example). In production 
 | `GEO_COUNTRY_HEADER` | | `cf-ipcountry` | Header your CDN or proxy sets to the visitor's country (two letters). Used only to count playback quality per country; `none` uses the profile's country instead |
 | `COPY_TOP_RUNG` | | `true` | Use the upload's own H.264 as the top quality when it is suitable (exact size, 8-bit, normal colour, keyframe at least every 4.5 s, bitrate viewers can stream): the most expensive encode is skipped. `false` always re-encodes |
 | `VIDEO_ENCODER` | | `libx264` | `nvenc` (NVIDIA GPU) or `qsv` (Intel Quick Sync) for a media server with a GPU: several times faster. Falls back to `libx264` by itself if the GPU encoder fails |
+| `WORKER_EXIT_WHEN_IDLE_SECONDS` | | off | GPU on demand only (deploy/modal/getplay_gpu.py sets it to 300): the worker takes media jobs only, runs no periodic jobs, and exits once the queues have been empty this long |
+| `GPU_START_URL`, `GPU_START_TOKEN` | | | GPU on demand (DEPLOYMENT.md): the Modal start link and its password. Usually saved in Administration → Secrets instead |
 | `FFMPEG_PATH`, `FFPROBE_PATH` | | `ffmpeg`, `ffprobe` | Binaries |
 | `QUEUE_PREFIX` | | `fm` | Redis key prefix for the job queue |
 | `WHISPER_CPP_PATH`, `WHISPER_MODEL` | | off | Automatic captions on the media server: the whisper.cpp program (e.g. `/opt/whisper.cpp/build/bin/whisper-cli`) and a model file (e.g. `ggml-small.bin`). Set both or neither. See DEPLOYMENT.md → Automatic captions |
