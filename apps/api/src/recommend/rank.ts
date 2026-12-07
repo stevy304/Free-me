@@ -7,7 +7,18 @@
  *    you (taste profile), and remembers which part counted most: that becomes the reason shown on the card.
  * 3. `arrange` orders them, keeping a mix (Spaces and topics do not repeat back to back) and keeping places for
  *    new creators, so a Space with no audience yet can still be found.
+ *
+ * A fair first chance: every new video (under 7 days) is put in front of a test audience of TEST_AUDIENCE people
+ * through those reserved places, whoever made it. After that, how much of it people watched decides: a video the
+ * test audience watched well is shown to many more (`proven`); one they skipped goes on like any other.
  */
+export const TEST_AUDIENCE = 150;
+/** Still in its first-chance test: new and not yet seen by its test audience. */
+export const inTest = (c: Pick<Features, 'publishedAt' | 'impressions'>, now: number) => now - c.publishedAt < 7 * DAY_MS && (c.impressions ?? 0) < TEST_AUDIENCE;
+/** 0..1: how well a video that finished its test (under 14 days) did; 0 for one people mostly skipped. */
+export const proven = (c: Pick<Features, 'publishedAt' | 'impressions' | 'quality'>, now: number) =>
+  now - c.publishedAt < 14 * DAY_MS && (c.impressions ?? 0) >= TEST_AUDIENCE ? Math.max(0, Math.min(1, (c.quality - 0.45) / 0.35)) : 0;
+const DAY_MS = 86_400_000;
 
 /** What is known about a video, from the feature store (recommend/signals.ts). */
 export interface Features {
@@ -17,6 +28,8 @@ export interface Features {
   quality: number;
   /** Views in the last two days, and in total. */
   recentViews: number; views: number;
+  /** Times its card was seen on screen in the last 14 days (media/sources.ts); unknown counts as none. */
+  impressions?: number;
 }
 
 /** What is known about the viewer (recommend/profile.ts). Weights are 0..1, 1 being the strongest. */
@@ -54,7 +67,7 @@ const DAY = 86_400_000;
 /** The weights. Tuned by hand to start with; ALGORITHM.md says how to tune them from what people watch. */
 export const W = {
   related: 3.0, following: 1.6, channel: 2.2, topic: 1.8, picked: 0.8, tags: 1.0, quality: 1.6, momentum: 0.7, fresh: 1.0,
-  language: 0.4, country: 0.3, avoidChannel: 2.5, avoidTopic: 1.0, finished: 5, started: 1.5, seen: 0.8,
+  language: 0.4, country: 0.3, avoidChannel: 2.5, avoidTopic: 1.0, finished: 5, started: 1.5, seen: 0.8, proven: 1.5,
 };
 
 /** A number from 0 to 1 that only depends on the video and the hour: a little variety that stays put while paging. */
@@ -89,7 +102,9 @@ export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<
   const fresh = W.fresh * Math.exp(-ageDays / 7);
   const local = (t.language && c.language === t.language ? W.language : 0) + (t.country && c.country === t.country ? W.country : 0);
 
-  let s = related + channel + topic + tags + quality + momentum + fresh + local;
+  // Passed its first-chance test well: shown to many more people while it is new.
+  const rising = W.proven * proven(c, ctx.now);
+  let s = related + channel + topic + tags + quality + momentum + fresh + local + rising;
   s -= W.avoidChannel * (t.avoidChannels[c.channelId] ?? 0);
   if (c.categoryId) s -= W.avoidTopic * (t.avoidTopics[c.categoryId] ?? 0);
   if (sets.finished.has(c.id)) s -= W.finished;
@@ -106,12 +121,12 @@ export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<
   else if (personal >= 0.8 && follows && personal === channel) reason = { kind: 'following' };
   else if (personal >= 0.8 && c.categoryId && personal === topicPart) reason = { kind: 'topic', categoryId: c.categoryId };
   else {
-    const best = Math.max(quality + local, momentum, fresh, topicPart, related);
-    reason = best === momentum ? { kind: 'trending' } : best === fresh ? { kind: 'new' }
+    const best = Math.max(quality + local, momentum, rising, fresh, topicPart, related);
+    reason = best === momentum || best === rising ? { kind: 'trending' } : best === fresh ? { kind: 'new' }
       : best === topicPart && c.categoryId ? { kind: 'topic', categoryId: c.categoryId }
       : best === related && c.relatedTo ? { kind: 'related', videoId: c.relatedTo } : { kind: 'popular' };
   }
-  if (c.sources.has('fresh') && ageDays < 7 && c.views < 100 && reason.kind === 'popular') reason = { kind: 'new' };
+  if (c.sources.has('fresh') && inTest(c, ctx.now) && reason.kind === 'popular') reason = { kind: 'new' };
   const out = c as Scored;
   out.score = s; out.reason = reason;
   return out;
@@ -120,15 +135,16 @@ export function score(c: Candidate, t: Taste, ctx: { now: number; seen?: Record<
 /**
  * The final order. Highest score first, with three rules:
  * - a Space appears at most once in any 4 cards in a row, a topic at most twice in any 5;
- * - every `exploreEvery`-th place goes to the best new video (under 7 days, under 100 views) not placed yet, so new
- *   creators get seen and the platform learns whether people like them;
+ * - every `exploreEvery`-th place goes to the best video still in its first-chance test (under 7 days, seen by fewer
+ *   than TEST_AUDIENCE people) not placed yet, so every new creator gets seen and the platform learns whether people
+ *   like them;
  * - videos never to show again are left out.
  */
 export function arrange(scored: Scored[], t: Pick<Taste, 'hidden'>, opts: { limit: number; exploreEvery?: number; now: number }): Scored[] {
   const every = opts.exploreEvery ?? 6;
   const hidden = new Set(t.hidden);
   const rest = scored.filter((c) => !hidden.has(c.id)).sort((a, b) => b.score - a.score);
-  const isNew = (c: Scored) => opts.now - c.publishedAt < 7 * DAY && c.views < 100;
+  const isNew = (c: Scored) => inTest(c, opts.now);
   const out: Scored[] = [];
   const fits = (c: Scored) => {
     if (out.slice(-3).some((o) => o.channelId === c.channelId)) return false;
