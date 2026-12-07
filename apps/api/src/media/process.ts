@@ -50,7 +50,7 @@ async function walk(dir: string): Promise<string[]> {
 }
 
 /**
- * Turns an uploaded source into adaptive HLS: probe → thumbnails → fast pass (up to 360p, the video becomes watchable)
+ * Turns an uploaded source into adaptive HLS: probe → thumbnails → fast pass (up to 480p, the video becomes watchable)
  * → remaining rungs through 720p → 1080p and above. One decode feeds every rung of a pass. Re-running is safe: every
  * output overwrites the same keys and rendition rows are upserted.
  */
@@ -74,7 +74,7 @@ export class VideoProcessor {
 
   /** Returns the extracted speech track (outside the work folder) when automatic captions should be made from it. */
   /**
-   * `playable` (the first job): checks, thumbnails, the 360p rendition and seek previews, so the video can be watched
+   * `playable` (the first job): checks, thumbnails, the 480p rendition (never below what looks clear on a phone) and seek previews, so the video can be watched
    * in seconds. It answers `more: true` when higher qualities remain: they are a second, lower-priority job
    * (`rest`), so every new upload becomes watchable before any video gets its 1080p. Podcasts and videos of 360p or
    * less finish in the first job.
@@ -121,7 +121,7 @@ export class VideoProcessor {
         throw new MediaError(`This is not a Moment: ${info.width > info.height ? 'it is landscape' : `it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long`}. ${LONG_VIDEO_RULE}`);
       }
       const ladder = planLadder(info.width, info.height, info.fps);
-      const first = ladder.filter((r) => r.short <= 360).at(-1) ?? ladder[0];
+      const first = ladder.filter((r) => r.short <= 480).at(-1) ?? ladder[0];
       const fast = [first];
       const remaining = ladder.filter((r) => r !== first);
       // The most expensive rungs wait until people actually watch the video (most uploads are rarely watched).
@@ -169,7 +169,7 @@ export class VideoProcessor {
         if (!(await timed('safetyMs', () => safety))) return { speech: null, more: false };
         const playable = await timed('sdPublishMs', () => this.publish(videoId, work, fast, info, done, thumbs, passes.length ? 'Playable · adding qualities' : 'Playable · preparing seek previews', 5 + fastWeight));
         if (playable !== null && !video.hlsMasterKey) this.log.log({ event: 'video_first_playable', videoId, processingToPlayableMs: Math.round(playable - started), ...timings });
-        // Seek previews from the 360p rendition just made: cheap, so they come with the first job.
+        // Seek previews from the first rendition just made: cheap, so they come with the first job.
         try {
           const board = await timed('storyboardMs', () => this.storyboard(join(work, 'out', 'hls', first.name, 'index.m3u8'), work, info, null, signal));
           const current = await this.prisma.video.findUniqueOrThrow({ where: { id: videoId }, select: { mediaLocation: true } });

@@ -1,6 +1,6 @@
 import Redis from 'ioredis';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
-import { arrange, jitter, score, type Candidate, type Taste } from '../src/recommend/rank';
+import { arrange, jitter, score, TEST_AUDIENCE, W, type Candidate, type Taste } from '../src/recommend/rank';
 import { KEY, quality, refreshSignals } from '../src/recommend/signals';
 import { refreshRelated } from '../src/recommend/related';
 import { emptyTaste, rankForYou } from '../src/recommend/for-you';
@@ -63,6 +63,32 @@ describe('ranking rules (pure)', () => {
     for (let i = 0; i < out.length; i++) expect(out.slice(Math.max(0, i - 3), i).some((o) => o.channelId === out[i].channelId)).toBe(false);
     expect(out[5].id).toBe('new'); // the 6th place is for a new creator
     expect(out[5].reason.kind).toBe('new');
+  });
+
+  test('a fair first chance: reserved places go to videos still in their test, whatever their view count', () => {
+    const t = taste();
+    const fresh = { publishedAt: NOW - 2 * DAY, quality: 0.05, sources: new Set<'fresh'>(['fresh']) };
+    const many = [
+      ...Array.from({ length: 10 }, (_, i) => score(cand(`b${i}`, { channelId: `ch-b${i}`, categoryId: `topic${i % 3}`, quality: 0.6 }), t, { now: NOW })),
+      // Seen by its whole test audience already: no reserved place, even with few views.
+      score(cand('tested', { channelId: 'ch-t', views: 3, impressions: TEST_AUDIENCE, ...fresh }), t, { now: NOW }),
+      // Still in its test, even with many views (shared outside Getplay, say).
+      score(cand('testing', { channelId: 'ch-n', views: 500, impressions: 20, ...fresh }), t, { now: NOW }),
+    ];
+    const out = arrange(many, { hidden: [] }, { limit: 8, now: NOW });
+    expect(out[5].id).toBe('testing');
+    expect(out.map((c) => c.id)).not.toContain('tested');
+  });
+
+  test('after the test, a video people watched well is shown to many more; one they skipped is not lifted', () => {
+    const t = taste();
+    const after = { publishedAt: NOW - 3 * DAY, impressions: TEST_AUDIENCE + 50, views: 60 };
+    const watched = score(cand('w', { ...after, quality: 0.8 }), t, { now: NOW });
+    const skipped = score(cand('s', { ...after, quality: 0.2 }), t, { now: NOW });
+    const untested = score(cand('u', { ...after, impressions: 10, quality: 0.8 }), t, { now: NOW });
+    expect(watched.score - skipped.score).toBeGreaterThan(W.quality * 0.6 + 1); // more than quality alone explains
+    expect(watched.score).toBeGreaterThan(untested.score + 1);
+    expect(watched.reason.kind).toBe('trending');
   });
 
   test('variety is stable within the hour', () => {

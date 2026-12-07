@@ -45,7 +45,7 @@ It also builds **pools**, ready-made lists of the best 500 videos by:
 
 - **topic** (`2 × quality + 0.8 × log10(1 + views in 2 days) + freshness`, freshness halving in about 10 days);
 - **trending**, everywhere and per country (views in the last two days);
-- **fresh** (the last 7 days, the least-seen boosted: where new creators are found);
+- **fresh** (the last 7 days, videos still in their first-chance test boosted: where new creators are found);
 - **best ever** (`quality × log10(10 + views)`);
 - **Moments**, overall and per topic.
 
@@ -111,7 +111,8 @@ what the video has going for it (watched a lot now, new, viewers watch it to the
 Highest score first, then:
 
 - a Space at most once in any 4 in a row, a topic at most twice in any 5;
-- every 6th place goes to the best new video (under 7 days, under 100 views) not yet placed;
+- every 6th place goes to the best video still in its **first-chance test** (under 7 days, its card seen by fewer than 150 people) not yet placed. Every new video gets this test audience, whoever made it;
+- after its test, a video under 14 days old that people watched well (quality above 0.45, the most at 0.8) gets up to +1.5 (`W.proven`) and is shown as trending; one they mostly skipped gets nothing extra;
 - hidden videos ("Not for me") are left out;
 - the final page is checked against the database, so a video made private or removed since is never shown.
 
