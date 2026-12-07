@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { Advertiser, BusinessVerification, Campaign, Video } from '@prisma/client';
 import { isCountryCode } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -24,11 +24,15 @@ export const AD_MIN_SECONDS = 5;
 export const AD_MAX_SECONDS = 90;
 export const SKIP_AFTER_SECONDS = 10;
 
+const AD_ACTIONS = ['WEBSITE', 'MESSAGE', 'NONE'] as const;
+type AdAction = (typeof AD_ACTIONS)[number];
+
 class CampaignDto {
   @ApiProperty() @IsString() @Length(2, 100) businessName!: string;
   @ApiProperty({ description: 'ISO 3166-1 alpha-2' }) @IsString() @Length(2, 2) country!: string;
   @ApiProperty({ description: 'Short line shown with the ad' }) @IsString() @Length(3, 90) headline!: string;
-  @ApiProperty({ description: 'Where "Visit" leads (https)' }) @IsUrl({ protocols: ['https'], require_protocol: true }) destinationUrl!: string;
+  @ApiPropertyOptional({ enum: AD_ACTIONS, description: 'The button under the ad: WEBSITE (default), MESSAGE (opens a conversation with your Space) or NONE' }) @IsOptional() @IsIn(AD_ACTIONS) action?: AdAction;
+  @ApiPropertyOptional({ description: 'Where "Visit website" leads (https); needed with WEBSITE' }) @ValidateIf((o: CampaignDto) => (o.action ?? 'WEBSITE') === 'WEBSITE') @IsUrl({ protocols: ['https'], require_protocol: true }) destinationUrl?: string;
   @ApiProperty({ description: 'One of your own videos, public or unlisted, 5–90 seconds' }) @IsUUID() videoId!: string;
   @ApiProperty({ description: 'Funds for this ad in US cents (at least AD_MIN_BUDGET_USD_CENTS), spent per 1,000 views' }) @IsInt() @Min(1) @Max(10_000_000) budgetUsdCents!: number;
   @ApiPropertyOptional({ minimum: 1, maximum: 90, description: 'Spread the views over this many days (default 7)' }) @IsOptional() @IsInt() @Min(1) @Max(90) days?: number;
@@ -78,7 +82,7 @@ const running = (c: Campaign, now: Date) => c.status === 'ACTIVE' && c.startDate
 const campaignView = (c: Campaign & { advertiser: Advertiser; video?: Pick<Video, 'id' | 'title' | 'durationSeconds'> | null }) => {
   const limits = adViewLimits(c);
   return {
-  id: c.id, status: c.status, businessName: c.advertiser.businessName, headline: c.headline, destinationUrl: c.destinationUrl, days: c.days,
+  id: c.id, status: c.status, businessName: c.advertiser.businessName, headline: c.headline, action: c.action, destinationUrl: c.destinationUrl, days: c.days,
   dailyRateCents: c.dailyRateCents, totalCents: Number(c.budgetAmountCents), currency: c.currency,
   // Priced per 1,000 views (null for older campaigns priced per day): views bought, per day, and spent so far.
   cpmCents: c.cpmRateCents || null, viewsBought: limits?.total ?? null, viewsPerDay: limits?.perDay ?? null, spentCents: Number(c.spentAmountCents),
@@ -87,6 +91,12 @@ const campaignView = (c: Campaign & { advertiser: Advertiser; video?: Pick<Video
   impressions: Number(c.impressionsCount), clicks: Number(c.clicksCount), video: c.video ? { id: c.video.id, title: c.video.title, durationSeconds: c.video.durationSeconds } : null, createdAt: c.createdAt,
   };
 };
+
+/** The ad's Space: its picture and handle show who is advertising. */
+const AD_CHANNEL = { channel: { select: { handle: true, name: true, avatarUrl: true, isVerified: true } } } as const;
+/** Who is advertising, as viewers see it: the business name, its Space's picture and handle, and whether the business is verified. */
+const advertiserCard = (adv: { businessName: string; isVerified: boolean }, ch: { handle: string; name: string; avatarUrl: string | null; isVerified: boolean }) =>
+  ({ name: adv.businessName, avatarUrl: ch.avatarUrl, handle: ch.handle, verified: adv.isVerified || ch.isVerified });
 
 @ApiTags('ads')
 @Controller()
@@ -143,7 +153,7 @@ export class AdsController {
       if (!auth.user.roles.includes('ADVERTISER')) { await tx.user.update({ where: { id: auth.user.id }, data: { roles: { set: [...auth.user.roles, 'ADVERTISER'] } } }); authChanged(auth.user.id); }
       const now = new Date();
       return tx.campaign.create({ data: {
-        advertiserId: adv.id, name: body.headline.trim(), headline: body.headline.trim(), destinationUrl: body.destinationUrl, videoId: v.id, days, dailyRateCents: rate, cpmRateCents: cpm,
+        advertiserId: adv.id, name: body.headline.trim(), headline: body.headline.trim(), action: body.action ?? 'WEBSITE', destinationUrl: (body.action ?? 'WEBSITE') === 'WEBSITE' ? body.destinationUrl! : '', videoId: v.id, days, dailyRateCents: rate, cpmRateCents: cpm,
         currency: EARNINGS_CURRENCY, budgetAmountCents: BigInt(body.budgetUsdCents), targetCountries: targets, targetVideoIds, targetChannelIds: channels.map((ch) => ch.id), startDate: now, endDate: now,
       }, include: { advertiser: true } });
     });
@@ -285,7 +295,7 @@ export class AdsController {
       ] },
       include: { advertiser: true }, take: 50,
     });
-    const ads = await this.prisma.video.findMany({ where: { id: { in: candidates.map((c) => c.videoId!).filter(Boolean) }, ...LINKED_VIDEO, mediaLocation: 'PUBLIC' } });
+    const ads = await this.prisma.video.findMany({ where: { id: { in: candidates.map((c) => c.videoId!).filter(Boolean) }, ...LINKED_VIDEO, mediaLocation: 'PUBLIC' }, include: AD_CHANNEL });
     const byId = new Map(ads.map((a) => [a.id, a]));
     // Campaigns that reached today's views or their budget leave the slots to others.
     const today = await this.redis.peek(candidates.map((c) => adDayKey(c.id, now)));
@@ -301,7 +311,7 @@ export class AdsController {
         // No business campaign for this slot: Google may fill it (never on videos made for children).
         if (!c) return google ? { at: t, google: { tagUrl: google } } : null;
          const a = byId.get(c.videoId!)!;
-        return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, destinationUrl: c.destinationUrl, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
+        return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
       }).filter((x) => x !== null),
     };
   }
@@ -321,14 +331,14 @@ export class AdsController {
       ] },
       include: { advertiser: true }, take: 50,
     });
-    const ads = await this.prisma.video.findMany({ where: { id: { in: candidates.map((c) => c.videoId!).filter(Boolean) }, ...LINKED_VIDEO, mediaLocation: 'PUBLIC' } });
+    const ads = await this.prisma.video.findMany({ where: { id: { in: candidates.map((c) => c.videoId!).filter(Boolean) }, ...LINKED_VIDEO, mediaLocation: 'PUBLIC' }, include: AD_CHANNEL });
     const byId = new Map(ads.map((a) => [a.id, a]));
     const today = await this.redis.peek(candidates.map((c) => adDayKey(c.id, now)));
     const usable = candidates.filter((c, i) => { const l = adViewLimits(c); return running(c, now) && (!l || today[i] < l.perDay) && c.videoId && byId.has(c.videoId); });
     const c = usable[Math.floor(Math.random() * usable.length)];
     if (!c) return { ad: null };
     const a = byId.get(c.videoId!)!;
-    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, destinationUrl: c.destinationUrl, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
+    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
   }
 
   @Post('ads/impressions')

@@ -103,7 +103,7 @@ export async function poolRows(db: Db, month: Date, cfg: SparksConfig): Promise<
       JOIN "User" u ON u.id = g."userId" AND u."status" = 'ACTIVE'
       JOIN "Channel" ch ON ch.id = g."channelId" AND ch."userId" <> g."userId"
       JOIN "CreatorEligibility" e ON e."channelId" = g."channelId" AND e."isEligible"
-      WHERE g."month" = ${from}::date AND g."createdAt" >= u."createdAt" + make_interval(days => ${cfg.minAccountDays})
+      WHERE g."month" = ${from}::date AND g."createdAt" >= u."createdAt" + make_interval(days => ${cfg.minAccountDays}::int)
         AND EXISTS (SELECT 1 FROM "WatchHistory" h WHERE h."userId" = g."userId" AND h."videoId" = g."videoId" AND (h."progressSeconds" >= ${cfg.minWatchSeconds} OR h."completed"))
       GROUP BY 1, 2) x GROUP BY 1`;
   const rows = new Map<string, PoolRow>();

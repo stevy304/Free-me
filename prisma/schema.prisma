@@ -628,6 +628,8 @@ model Campaign {
   reviewNote            String?
   reviewedAt            DateTime?
   destinationUrl        String            // Advertiser landing page
+  /// The button under the ad: WEBSITE ("Visit website", to destinationUrl), MESSAGE ("Send message", to the advertiser's Space) or NONE
+  action                String            @default("WEBSITE")
   headline              String
   startDate             DateTime
   endDate               DateTime

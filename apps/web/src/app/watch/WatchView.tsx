@@ -214,6 +214,8 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
             {docked && <div className="absolute inset-0 grid place-items-center rounded-2xl border border-white/10 text-[14px] text-[#b0a397]">{t('watch.corner')}</div>}
             <div className={docked ? 'fixed bottom-4 right-4 z-50 w-[min(400px,calc(100vw-2rem))] overflow-hidden rounded-2xl bg-stage shadow-[0_18px_48px_rgb(0_0_0/0.45)] [&_video]:rounded-none' : 'relative'}>
               {player}
+              {/* Ads put their action bar here, under the video (components/player/AdActionBar.tsx). */}
+              {!docked && <div id="ad-dock" />}
               {docked && (
                 <div className="flex items-center gap-2 px-3 py-2 text-white">
                   <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">{v.title}</p>

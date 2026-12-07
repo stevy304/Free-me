@@ -17,7 +17,7 @@ interface Summary {
   premiumMembers: number; last30Days: { premiumUsdCents: number; adsUsdCents: number; supportUsdCents: number; payments: number }; waiting: { adReviews: number; payouts: number };
   settlements: Array<{ day: string; grossCents: number; creatorPoolCents: number; paidToCreatorsCents: number; impressions: number; channels: number }>; methods: Array<{ name: string; currency: string }>;
 }
-interface Review { id: string; businessName: string; email: string; country: string; headline: string; destinationUrl: string; days: number; totalCents: number; targetCountries: string[]; video: { id: string; title: string; durationSeconds: number } | null; createdAt: string }
+interface Review { id: string; businessName: string; email: string; country: string; headline: string; action?: string; destinationUrl: string; days: number; totalCents: number; targetCountries: string[]; video: { id: string; title: string; durationSeconds: number } | null; createdAt: string }
 interface Payout { id: string; amountCents: number; account: string; accountHolderName: string; status: string; destinationAmount?: string | null; feeAmount?: string | null; exchangeRate?: number | null; requestedAt: string; channel: { handle: string; name: string } }
 
 /** Administration → Money: income, ads waiting for review, withdrawals to send, and gifting Premium. */
@@ -66,7 +66,7 @@ export function AdminMoney() {
             <article key={r.id} className="rounded-2xl border border-line p-4">
               <p className="font-semibold">{r.headline}</p>
               <p className="text-[13px] text-muted">{r.businessName} ({r.country}) · {r.email} · {r.days} days, {usd(r.totalCents, locale)} paid · {r.targetCountries.length ? r.targetCountries.join(', ') : 'every country'}</p>
-              <p className="text-[13px]">Video: {r.video ? <a className="text-brand underline" href={`/watch?v=${r.video.id}`} target="_blank" rel="noreferrer">{r.video.title} ({duration(r.video.durationSeconds)})</a> : 'missing'} · Link: <a className="text-brand underline" href={r.destinationUrl} target="_blank" rel="noreferrer nofollow">{r.destinationUrl}</a></p>
+              <p className="text-[13px]">Video: {r.video ? <a className="text-brand underline" href={`/watch?v=${r.video.id}`} target="_blank" rel="noreferrer">{r.video.title} ({duration(r.video.durationSeconds)})</a> : 'missing'} · {r.action === 'MESSAGE' ? 'Button: Send message' : r.action === 'NONE' ? 'No button' : <>Link: <a className="text-brand underline" href={r.destinationUrl} target="_blank" rel="noreferrer nofollow">{r.destinationUrl}</a></>}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <input className={`${inputClass} max-w-sm`} placeholder="Note (required to reject)" value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
                 <button type="button" onClick={() => void run(() => api(`/admin/billing/campaigns/${r.id}/review`, { body: { approve: true, note: notes[r.id] || undefined } }), 'Approved: it is running now.')} className="h-10 rounded-xl bg-brand px-4 text-[14px] font-semibold text-on-brand">Approve</button>

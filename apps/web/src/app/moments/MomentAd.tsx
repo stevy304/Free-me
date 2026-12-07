@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import type Hls from 'hls.js';
 import * as Icon from '@/components/icons';
 import { hlsSettings } from '@/lib/network';
+import { AdAvatar, adTarget, type AdAction, type AdAdvertiser } from '@/components/player/AdActionBar';
 
-export interface MomentAdData { campaignId: string; headline: string; businessName: string; destinationUrl: string; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds?: number }
+export interface MomentAdData { campaignId: string; headline: string; businessName: string; advertiser?: AdAdvertiser; action?: AdAction; destinationUrl: string | null; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds?: number }
 
 const post = (path: string, body: object) => fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
 /**
  * An ad between Moments (like ads between Shorts): full screen, "Sponsored", the business and "Visit". Viewers can skip
@@ -56,6 +56,7 @@ export function MomentAd({ ad, after, active, muted, setMuted, onLock, onSkip }:
   useEffect(() => { if (el.current) el.current.muted = muted; }, [muted]);
   useEffect(() => () => { hls.current?.destroy(); }, []);
 
+  const target = adTarget(ad);
   return (
     <section aria-label={`Sponsored: ${ad.headline}`} className="relative flex h-full snap-start snap-always items-center justify-center sm:py-3">
       <div className="relative h-full w-full overflow-hidden bg-black text-white sm:aspect-[9/16] sm:w-auto sm:max-h-[calc(100dvh-6.5rem)] sm:rounded-2xl sm:shadow-[var(--shadow)]">
@@ -75,18 +76,22 @@ export function MomentAd({ ad, after, active, muted, setMuted, onLock, onSkip }:
         ? <p role="status" className="absolute left-3 top-[calc(4rem+env(safe-area-inset-top))] rounded-full bg-black/60 px-3 py-1.5 text-[13px] font-semibold tabular-nums md:top-3">Skip in {left}</p>
         : <button type="button" onClick={onSkip} className="absolute left-3 top-[calc(4rem+env(safe-area-inset-top))] inline-flex h-10 items-center gap-1 rounded-full bg-black/65 px-4 text-[14px] font-bold hover:bg-black/80 md:top-3">Skip<Icon.ChevronDown size={16} /></button>)}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black/80 to-transparent" />
-      <div className="absolute inset-x-3 bottom-5 flex items-end gap-3">
-        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8b04a] font-display text-[18px] font-extrabold text-[#2a1a02]">{ad.businessName.trim().charAt(0).toUpperCase() || 'A'}</span>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[15px] font-bold">{ad.businessName}</p>
-          <p className="line-clamp-2 text-[14px] text-white/90">{ad.headline}</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[12px] text-white/75">
-            <span className="rounded bg-[#e8b04a] px-1 text-[10px] font-extrabold uppercase tracking-wide text-[#2a1a02]">Sponsored</span>
-            <span className="truncate">{host(ad.destinationUrl)}</span>
-          </p>
+      {/* Like Reels ads: who is advertising, the headline, then one full-width button. */}
+      <div className="absolute inset-x-3 bottom-5 space-y-3">
+        <div className="flex items-center gap-2.5">
+          <AdAvatar ad={ad} size={40} />
+          <div className="min-w-0 leading-tight">
+            <p className="flex items-center gap-1 text-[15px] font-bold"><span className="truncate">{ad.advertiser?.name ?? ad.businessName}</span>{ad.advertiser?.verified && <Icon.Verified size={15} className="shrink-0 text-[#3ea6ff]" />}</p>
+            <p className="text-[12px] text-white/75">Sponsored</p>
+          </div>
         </div>
-        <a href={ad.destinationUrl} target="_blank" rel="noopener noreferrer nofollow sponsored" onClick={() => { el.current?.pause(); report('CLICK'); }}
-          className="inline-flex h-10 shrink-0 items-center rounded-full bg-[#3ea6ff] px-4 text-[14px] font-bold text-[#04121f] hover:bg-[#65b8ff]">Visit</a>
+        <p className="line-clamp-2 text-[14px] text-white/90">{ad.headline}</p>
+        {target && (
+          <a href={target.href} {...(target.external ? { target: '_blank', rel: 'noopener noreferrer nofollow sponsored' } : {})} onClick={() => { el.current?.pause(); report('CLICK'); }}
+            className="flex h-12 w-full items-center justify-between rounded-xl bg-gradient-to-r from-[#1f6fe5] to-[#3ea6ff] px-4 text-[15px] font-bold text-white shadow-lg hover:brightness-110">
+            <span className="flex items-center gap-2">{target.external ? <Icon.ExternalLink size={17} /> : <Icon.Message size={17} />}{target.label}</span><Icon.ChevronRight size={20} />
+          </a>
+        )}
       </div>
       <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20"><div className="h-full bg-[#e8b04a]" style={{ width: `${progress * 100}%` }} /></div>
       </div>
