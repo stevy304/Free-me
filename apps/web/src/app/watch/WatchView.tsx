@@ -8,6 +8,7 @@ import { Avatar } from '@/components/Avatar';
 import { FollowButton } from '@/components/FollowButton';
 import { Comments, type CommentData } from '@/components/engagement/Comments';
 import { ReportDialog } from '@/components/engagement/ReportDialog';
+import { SendSparks } from '@/components/engagement/SendSparks';
 import { SaveDialog } from '@/components/engagement/SaveDialog';
 import { VideoPlayer, type CaptionTrack } from '@/components/player/VideoPlayer';
 import { useShell } from '@/components/shell/ShellContext';
@@ -59,7 +60,10 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
     return () => { cancelled = true; clearInterval(timer); };
   }, [v.id]);
   const [saved, setSaved] = useState(initialViewer.saved);
-  const [dialog, setDialog] = useState<null | 'save' | 'report'>(null);
+  const [dialog, setDialog] = useState<null | 'save' | 'report' | 'sparks'>(null);
+  // What a Spark did with the month's Sparks: shown for a few seconds.
+  const [sparkNote, setSparkNote] = useState<string | null>(null);
+  useEffect(() => { if (!sparkNote) return; const timer = setTimeout(() => setSparkNote(null), 4000); return () => clearTimeout(timer); }, [sparkNote]);
   const [menu, setMenu] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const time = useRef(0);
@@ -84,7 +88,12 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
     setReaction(next); setLikes(likes + (next === 'like' ? 1 : 0) - (reaction === 'like' ? 1 : 0)); setError(null);
     // Where in the video the Spark was given (the player's own clock): the most Sparked moments are marked on the bar.
     const at = stage.current?.querySelector('video')?.currentTime ?? time.current;
-    try { const r = await api<{ likeCount: number }>(`/videos/${v.id}/reaction`, { method: 'PUT', body: { value: next, ...(next === 'like' && Number.isFinite(at) ? { at: Math.floor(at) } : {}) } }); setLikes(r.likeCount); }
+    try {
+      const r = await api<{ likeCount: number; sparks?: { given: number; left: number; reason: 'ok' | 'own' | 'empty' | 'space-limit' } }>(`/videos/${v.id}/reaction`, { method: 'PUT', body: { value: next, ...(next === 'like' && Number.isFinite(at) ? { at: Math.floor(at) } : {}) } });
+      setLikes(r.likeCount);
+      const s = r.sparks;
+      if (s && s.reason !== 'own') setSparkNote(s.reason === 'ok' ? t('sparks.given', { given: s.given, left: s.left }) : s.reason === 'empty' ? t('sparks.empty') : t('sparks.spaceLimitShort'));
+    }
     catch (e) { setReaction(before.reaction); setLikes(before.likes); setError((e as Error).message); }
     finally { reacting.current = false; }
   };
@@ -95,7 +104,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
     if (!initialViewer.signedIn) return;
     fetch(`/api/videos/${v.id}/progress`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seconds, ended }), credentials: 'same-origin', keepalive: true }).catch(() => undefined);
   }, [v.id, v.durationSeconds, more, initialViewer.signedIn]);
-  const need = (what: 'save' | 'report') => { setMenu(false); if (!initialViewer.signedIn) router.push(login); else setDialog(what); };
+  const need = (what: 'save' | 'report' | 'sparks') => { setMenu(false); if (!initialViewer.signedIn) router.push(login); else setDialog(what); };
   const [tab, setTab] = useState<'about' | 'conversation' | 'next'>('conversation');
   useEffect(() => { if (window.matchMedia('(min-width: 1280px)').matches) setTab((x) => (x === 'conversation' ? 'about' : x)); }, []);
 
@@ -180,6 +189,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
   const menuItems = (
     <>
       {!initialViewer.isOwner && <button type="button" role="menuitemcheckbox" aria-checked={reaction === 'dislike'} onClick={() => { setMenu(false); void react('dislike'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.NotForMe size={20} filled={reaction === 'dislike'} /><span className="flex-1 text-left">{t('watch.notForMe')}</span><span className="text-[11px] text-muted">{t('watch.private')}</span></button>}
+      {!initialViewer.isOwner && <button type="button" role="menuitem" onClick={() => need('sparks')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Spark size={20} />{t('sparks.send')}</button>}
       {!initialViewer.isOwner && <button type="button" role="menuitem" onClick={() => need('report')} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Flag size={20} />{t('watch.report')}</button>}
       {!initialViewer.isOwner && <Link role="menuitem" href={`/legal/copyright/notice?v=${v.id}`} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Copyright size={20} />{t('watch.copyright')}</Link>}
       <Link role="menuitem" href="/trail" className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[14px] hover:bg-surface max-sm:gap-4 max-sm:py-3.5 max-sm:text-[15px]"><Icon.Trail size={20} />{t('watch.yourTrail')}</Link>
@@ -318,6 +328,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
         )}
       </section>
       {error && <p role="alert" className="mx-auto mt-10 max-w-[1120px] px-4 text-[13px] text-danger">{error}</p>}
+      {sparkNote && <p role="status" className="fixed bottom-24 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#14110f]/95 px-4 py-2 text-[13px] text-white shadow-lg ring-1 ring-white/10"><Icon.Spark size={14} filled className="text-[#22ada2]" />{sparkNote}</p>}
 
       {/* Phones: dark like the stage — title, outlined actions, the Space, Conversation and an Up next list. */}
       <div className="min-h-[calc(100dvh-56.25vw)] bg-stage pb-36 text-white sm:hidden">
@@ -435,6 +446,7 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
         <>
           <SaveDialog videoId={v.id} open={dialog === 'save'} onClose={() => setDialog(null)} onSavedChange={setSaved} />
           <ReportDialog videoId={v.id} open={dialog === 'report'} onClose={() => setDialog(null)} currentTime={() => time.current} />
+          <SendSparks videoId={v.id} open={dialog === 'sparks'} onClose={() => setDialog(null)} />
         </>
       )}
     </div>

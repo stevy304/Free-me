@@ -137,6 +137,12 @@ export interface AppConfig {
   /** To join monetisation: watch hours in the last 365 days and followers (0: not required). */
   monetisation: { minWatchHours: number; minFollowers: number; minMomentViews: number };
   /**
+   * Sparks (engagement/sparks.ts): the monthly allowance (free accounts, Premium), the most one account can give one
+   * Space in a month, and when a Spark counts for pay (account age, seconds of the video watched). The community pool:
+   * the creators' share of the money recorded for a month, and how it is split (watch time / Sparks / views, in bps).
+   */
+  sparks: { free: number; premium: number; perCreator: number; minAccountDays: number; minWatchSeconds: number; poolBps: number; weights: { watch: number; sparks: number; views: number } };
+  /**
    * Which views count (media/view-quality.ts). checks 'full': a play ticket and real watching time are required, and
    * invalid traffic is recorded instead of counted; 'off' (tests only): the player's word is taken.
    */
@@ -390,6 +396,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   try { adEconomics(billing.adCpmUsdCents, billing.adEconomics); }
   catch (e) { problems.push(`Advertising cost model: ${(e as Error).message}`); }
+  const sparks = sparksConfig(env, problems);
   if (problems.length) throw new ConfigError(`Getplay API configuration:\n- ${problems.join('\n- ')}`);
   const apk = env.ANDROID_APK_URL?.trim();
   const androidApkUrl = apk === 'off' ? null : apk || (nodeEnv === 'test' ? null : 'https://github.com/stevy304/Free-me/releases/download/android-latest/free-me.apk');
@@ -412,6 +419,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     },
     monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 4000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 1000), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 10_000_000) },
     googleAds: { vastTagUrl },
+    sparks,
     creatorApprovalRequired: env.CREATOR_APPROVAL?.trim().toLowerCase() !== 'off',
     safety: {
       scanUrl: env.SAFETY_SCAN_URL?.trim() || null, scanToken: env.SAFETY_SCAN_TOKEN?.trim() || null,
@@ -426,3 +434,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** SPARKS_* and COMMUNITY_POOL_* (ENVIRONMENT.md). */
+function sparksConfig(env: NodeJS.ProcessEnv, problems: string[]): AppConfig['sparks'] {
+  const int = (name: string, fallback: number) => {
+    const raw = env[name]?.trim();
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) { problems.push(`${name} must be a whole number of 0 or more.`); return fallback; }
+    return n;
+  };
+  const percent = int('COMMUNITY_POOL_CREATOR_PERCENT', 55);
+  if (percent > 100) problems.push('COMMUNITY_POOL_CREATOR_PERCENT must be 100 or less.');
+  const parts = (env.COMMUNITY_POOL_WEIGHTS?.trim() || '60,25,15').split(',').map((x) => Number(x.trim()));
+  if (parts.length !== 3 || parts.some((x) => !Number.isFinite(x) || x < 0) || parts.reduce((a, b) => a + b, 0) !== 100) {
+    problems.push('COMMUNITY_POOL_WEIGHTS must be three percentages adding up to 100: watch time, Sparks, views (e.g. 60,25,15).');
+  }
+  const [watch = 60, sparks = 25, views = 15] = parts;
+  return {
+    free: int('SPARKS_FREE_PER_MONTH', 100), premium: int('SPARKS_PREMIUM_PER_MONTH', 500), perCreator: Math.max(1, int('SPARKS_PER_CREATOR_MONTH', 20)),
+    minAccountDays: int('SPARKS_MIN_ACCOUNT_DAYS', 7), minWatchSeconds: int('SPARKS_MIN_WATCH_SECONDS', 30),
+    poolBps: Math.min(100, percent) * 100, weights: { watch: watch * 100, sparks: sparks * 100, views: views * 100 },
+  };
+}

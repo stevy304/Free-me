@@ -100,6 +100,12 @@ For CPM campaigns, only delivered impressions generate revenue. Undelivered prep
 
 The denominator is earned media revenue in USD cents, not the whole advertiser deposit. Getplay bears provider collection costs from its retained share. Statutory taxes and payout charges depend on the configured payment/payout terms; do not advertise a tax treatment or fee waiver that is not implemented. Rounding uses integer minor units and may leave small remainders.
 
+## Sparks and the community pool
+
+Every account gets **100 Sparks a month** (Premium: **500**), renewed on the 1st (UTC); unused Sparks do not roll over. The Spark button on a video spends one (pressing it again gives it back); the video menu's **Send Sparks** sends 5, 10 or 20. One account can give one Space at most **20** a month, and never its own. Sparks are not sold yet: buying Sparks is a later step, after a legal check (stored value and mobile money rules).
+
+Money that does not come from Getplay's own ads, such as a month's **AdSense** earnings or a sponsor, is shared through the **community pool**: an administrator enters the amount in Administration → Money → Community pool once the month is over, previews the split, then shares it. **55%** goes to monetised creators, split **60%** by watch time, **25%** by valid Sparks and **15%** by valid views of that month (a measure nobody has passes its weight to the others). A Spark is valid only if the giver's account was at least 7 days old, active, watched at least 30 seconds of the video (or finished it), and is not the creator; at most 20 from one account to one Space count. Each month and source is shared once, and each creator's ledger shows the hours, Sparks and views behind the amount. All numbers are settings (`SPARKS_*`, `COMMUNITY_POOL_*` in ENVIRONMENT.md).
+
 ## Launch pricing and profitability
 
 Default starting budget: **$2 total**, no daily minimum. Default CPM: **$1 per 1,000 ad impressions**, including impressions subsequently skipped. These are pilot hypotheses, not independently verified Rwanda market prices. Existing saved admin settings and environment values take precedence. The UI uses the configured payment conversion rate for local-currency estimates; it does not invent a live exchange rate.

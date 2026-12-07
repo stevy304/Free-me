@@ -1,7 +1,8 @@
 import { adRevenuePolicy } from '@getplay/shared';
 import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsEmail, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { PoolError, shareCommunityPool } from '../engagement/sparks';
 import { payoutView } from './payouts';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
@@ -16,6 +17,13 @@ class ReviewDto {
   @ApiProperty() @IsBoolean() approve!: boolean;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
   @ApiPropertyOptional({ description: 'Approve an unpaid ad without payment (a test, a partner or Getplay itself). It runs at $0 a day, so it adds nothing to the revenue shared with creators.' }) @IsOptional() @IsBoolean() free?: boolean;
+}
+class CommunityPoolDto {
+  @ApiProperty({ example: '2026-11', description: 'The month the money was earned in' }) @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
+  @ApiProperty({ description: 'Amount received for that month, US cents' }) @IsInt() @Min(1) @Max(100_000_000_00) usdCents!: number;
+  @ApiProperty({ enum: ['adsense', 'sponsor', 'other'] }) @IsIn(['adsense', 'sponsor', 'other']) source!: 'adsense' | 'sponsor' | 'other';
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @ApiPropertyOptional({ description: 'Only show the split; nothing is paid' }) @IsOptional() @IsBoolean() preview?: boolean;
 }
 class VerificationReviewDto { @IsBoolean() approve!: boolean; @IsOptional() @IsString() @MaxLength(1000) note?: string }
 class AdCreditDto {
@@ -159,7 +167,31 @@ export class MonetisationController {
 @Controller('admin/billing')
 @RequireAuth('ADMIN')
 export class AdminBillingController {
-  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly billing: BillingService, private readonly audit: AuditService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
+
+  @Post('community-pool')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Share one month\'s money (e.g. AdSense earnings) with creators by watch time, Sparks and views; preview first' })
+  async communityPool(@CurrentAuth() auth: AuthContext, @Body() body: CommunityPoolDto, @Req() req: AppRequest) {
+    try {
+      const r = await shareCommunityPool(this.prisma, this.config.sparks, { month: new Date(`${body.month}-01T00:00:00Z`), usdCents: body.usdCents, source: body.source, note: body.note, by: auth.user.id, preview: !!body.preview });
+      if (r.saved) await this.audit.record({ userId: auth.user.id, action: 'COMMUNITY_POOL_SHARED', entityType: 'CommunityPool', entityId: `${r.month}:${r.source}`, req, details: { grossCents: r.grossCents, poolCents: r.poolCents, creators: r.creators.length } });
+      const names = new Map((await this.prisma.channel.findMany({ where: { id: { in: r.creators.map((c) => c.channelId) } }, select: { id: true, handle: true, name: true } })).map((c) => [c.id, c]));
+      return { ...r, creators: r.creators.map((c) => ({ ...c, handle: names.get(c.channelId)?.handle ?? null, name: names.get(c.channelId)?.name ?? null })) };
+    } catch (e) {
+      if (e instanceof PoolError) throw new BadRequestException(e.message);
+      throw e;
+    }
+  }
+
+  @Get('community-pool')
+  @ApiOperation({ summary: 'Months already shared through the community pool, and the rule in force' })
+  async communityPools() {
+    const rows = await this.prisma.communityPool.findMany({ orderBy: [{ month: 'desc' }, { createdAt: 'desc' }], take: 36 });
+    const s = this.config.sparks;
+    return { rule: { creatorPercent: s.poolBps / 100, watch: s.weights.watch / 100, sparks: s.weights.sparks / 100, views: s.weights.views / 100, free: s.free, premium: s.premium, perSpace: s.perCreator },
+      pools: rows.map((p) => ({ month: p.month.toISOString().slice(0, 7), source: p.source, grossCents: Number(p.grossCents), poolCents: Number(p.poolCents), allocatedCents: Number(p.allocatedCents), channels: p.channels, rule: p.rule, note: p.note, at: p.createdAt })) };
+  }
 
   @Get()
   @ApiOperation({ summary: 'Money at a glance: members, income in the last 30 days, work waiting' })
