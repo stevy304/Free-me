@@ -216,6 +216,11 @@ mainenv() {
   setenv REDIS_URL "redis://:${REDIS_PASSWORD}@${PRIVATE_IP}:6379"
   setenv APP_URL "https://${FREEME_DOMAIN}"
   grep -q '^SESSION_SECRET=.\{32,\}' "$ENV_FILE" || setenv SESSION_SECRET "$(openssl rand -hex 32)"
+  # Storage savings for a small budget (SMALL-SETUP.md), only when not set already: originals deleted after 30 days,
+  # 1080p and above once a video has 50 views, uploads up to 2 GB.
+  grep -q '^SOURCE_RETENTION_DAYS=' "$ENV_FILE" || setenv SOURCE_RETENTION_DAYS 30
+  grep -q '^HD_MIN_VIEWS=' "$ENV_FILE" || setenv HD_MIN_VIEWS 50
+  if grep -q '^MAX_UPLOAD_MB=20480$' "$ENV_FILE"; then setenv MAX_UPLOAD_MB 2048; fi
 }
 
 # Database schema (and the first data, once), before the API starts on new code.

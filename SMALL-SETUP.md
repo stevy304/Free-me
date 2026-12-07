@@ -88,6 +88,22 @@ Copy the repository's `deploy/ubuntu` folder to each (or clone the repository).
 5. **Check:** `https://your-domain/api/health` shows `database: ok, redis: ok`; Admin → System shows storage and CDN
    green; sign in, upload a video, publish it, play it on a phone.
 
+### Storage savings (set for you)
+
+The main server's installer adds these to `/etc/freeme/freeme.env` unless you already set them, so storage stays
+small while the budget is small (details in [ENVIRONMENT.md](ENVIRONMENT.md)):
+
+| Setting | Value | What it saves |
+| --- | --- | --- |
+| `SOURCE_RETENTION_DAYS` | `30` | The original upload (often the biggest file) is deleted 30 days after the video is ready; the playable qualities stay. A video still under 50 views by then keeps up to 720p for good. |
+| `HD_MIN_VIEWS` | `50` | 1080p and above are made only once a video has 50 views (Premium creators get them at once). Most uploads are never watched that much. |
+| `MAX_UPLOAD_MB` | `2048` | Uploads up to 2 GB (about an hour of phone video). Larger files are refused. |
+
+Already built in: uploads are made smaller in the browser before they are sent, a creator's file that is already
+fine is reused instead of encoded again, popular videos get AV1 (about a third smaller), and video files are cached
+by Cloudflare for good. Change any value in the settings file and restart the services
+(`systemctl restart freeme-api freeme-web 'freeme-worker@*'`) once the budget grows.
+
 Both servers get a 4 GB swap file (under 12 GB of memory) and PostgreSQL settings sized for a small machine.
 Backups: fill `/etc/freeme/backup.env` on the main server (an R2 bucket works: `AWS_ENDPOINT_URL` is the R2
 endpoint), see [BACKUP-AND-RECOVERY.md](BACKUP-AND-RECOVERY.md).
