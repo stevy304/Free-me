@@ -20,7 +20,8 @@ describe('reactions', () => {
     const fan = await signIn(ctx.http, ctx.mail, 'fan@example.com');
     const put = (value: string, agent = fan.agent) => agent.put(`/api/videos/${video.id}/reaction`).set('Origin', WEB).send({ value });
 
-    expect((await put('like').expect(200)).body).toEqual({ reaction: 'like', likeCount: 1 });
+    // A Spark also spends one of the fan's monthly Sparks (engagement/sparks.ts).
+    expect((await put('like').expect(200)).body).toEqual({ reaction: 'like', likeCount: 1, sparks: { given: 1, left: 99, reason: 'ok' } });
     expect((await put('like').expect(200)).body.likeCount).toBe(1);
     expect((await put('dislike').expect(200)).body.likeCount).toBe(0);
     let row = await ctx.prisma.video.findUniqueOrThrow({ where: { id: video.id } });
