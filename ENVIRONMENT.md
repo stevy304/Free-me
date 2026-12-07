@@ -139,6 +139,13 @@ To make someone an administrator (everything, including every Premium feature su
 | `MONETISE_MIN_WATCH_HOURS` | | `4000` (YouTube's) | Watch hours a Space needs in the last 12 months to join monetisation. Watch time is counted by the player's heartbeats, checked against real time |
 | `MONETISE_MIN_FOLLOWERS` | | `1000` (YouTube's) | Followers a Space needs to join monetisation |
 | `MONETISE_MIN_MOMENT_VIEWS` | | `10000000` (YouTube's 10 million Shorts views) | Moments views in the last 90 days that count instead of the watch hours. `0` turns this way in off; with both at `0`, only the followers count |
+| `SPARKS_FREE_PER_MONTH` | | `100` | Sparks every account gets each month (UTC). The Spark button spends one; more can be sent from the video menu. Unused Sparks do not roll over |
+| `SPARKS_PREMIUM_PER_MONTH` | | `500` | Sparks a Premium member gets each month |
+| `SPARKS_PER_CREATOR_MONTH` | | `20` | The most Sparks one account can give one Space in a month (more are refused, and the community pool never counts more) |
+| `SPARKS_MIN_ACCOUNT_DAYS` | | `7` | Sparks from an account younger than this when it gave them do not count in the community pool |
+| `SPARKS_MIN_WATCH_SECONDS` | | `30` | A Spark counts in the community pool only if the giver watched at least this much of the video (or finished it) |
+| `COMMUNITY_POOL_CREATOR_PERCENT` | | `55` | Share of the money entered in Administration → Money → Community pool (e.g. a month's AdSense earnings) that goes to monetised creators |
+| `COMMUNITY_POOL_WEIGHTS` | | `60,25,15` | How the community pool is split: percent by watch time, by valid Sparks, by valid views. Must add up to 100 |
 | `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` | for MTN MoMo | off | MTN MoMo **Collections** product: the primary subscription key and the API user and key from momodeveloper.mtn.com (sandbox) or the MTN partner portal (live). Set all three or none |
 | `MOMO_BASE_URL` | | `https://sandbox.momodeveloper.mtn.com` | Live: the address MTN gives you (e.g. `https://proxy.momoapi.mtn.com`) |
 | `MOMO_TARGET_ENVIRONMENT` | | `sandbox` | Live: your market, e.g. `mtnrwanda` |

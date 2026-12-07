@@ -11,6 +11,7 @@ import { useShell } from '@/components/shell/ShellContext';
 import { AdminSupport } from './AdminSupport';
 import { AdminPayouts } from './AdminPayouts';
 import { ManualQueue, PaymentSettings } from './AdminPayments';
+import { AdminCommunityPool } from './AdminCommunityPool';
 
 interface Summary {
   premiumMembers: number; last30Days: { premiumUsdCents: number; adsUsdCents: number; supportUsdCents: number; payments: number }; waiting: { adReviews: number; payouts: number };
@@ -121,6 +122,7 @@ export function AdminMoney() {
         </div>
       </section>
 
+      <AdminCommunityPool />
       <section className="rounded-2xl border border-line p-4">
         <h2 className="text-[18px] font-semibold">Give Premium</h2>
         <p className="text-[13px] text-muted">For partners, staff or prizes. The person must have signed in once.</p>

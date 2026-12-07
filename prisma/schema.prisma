@@ -132,6 +132,7 @@ model User {
   advertiser            Advertiser?
   subscriptions         Subscription[]
   videoLikes            Like[]
+  sparksGiven           SparkGift[]
   comments              Comment[]
   playlists             Playlist[]
   watchHistories        WatchHistory[]
@@ -366,6 +367,7 @@ model Video {
   /// When followers were told about this video (once, the first time it is public and ready).
   announcedAt           DateTime?
   likes                 Like[]
+  sparkGifts            SparkGift[]
   contentFingerprint    ContentFingerprint?
   contentReference      ContentReference?
   claims                ContentClaim[]    @relation("ClaimedVideo")
@@ -1400,4 +1402,51 @@ model CreatorInvite {
   createdAt             DateTime          @default(now())
 
   @@index([createdAt])
+}
+
+/// Sparks a viewer gave a video (engagement/sparks.ts). Every account has a monthly allowance (SPARKS_FREE_PER_MONTH,
+/// more with Premium); a Spark (like) spends one, and more can be sent, up to SPARKS_PER_CREATOR_MONTH to one Space a
+/// month. Free Sparks have no price: they decide each creator's part of the monthly community pool, with watch time
+/// and views (CommunityPool).
+model SparkGift {
+  id                    String            @id @default(uuid())
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId               String
+  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  /// The Space of the video when it was given (the creator it counts for).
+  channelId             String
+  amount                Int
+  /// Given with the Spark (like) button: taken back when the Spark is.
+  fromLike              Boolean           @default(false)
+  /// First day of the month (UTC) it counts in.
+  month                 DateTime          @db.Date
+  createdAt             DateTime          @default(now())
+
+  @@index([userId, month])
+  @@index([month, channelId])
+  @@index([videoId])
+}
+
+/// One month's money shared with creators through the community pool (an administrator records it, e.g. AdSense
+/// earnings once Google pays them): COMMUNITY_POOL_CREATOR_PERCENT of it, split between monetised Spaces by watch
+/// time, valid Sparks and valid views of that month (COMMUNITY_POOL_WEIGHTS).
+model CommunityPool {
+  id                    String            @id @default(uuid())
+  /// First day of the month (UTC).
+  month                 DateTime          @db.Date
+  /// Where the money came from: adsense, sponsor, other.
+  source                String
+  currency              String
+  grossCents            BigInt
+  poolCents             BigInt
+  allocatedCents        BigInt
+  channels              Int
+  /// The split used, e.g. "5500 | 6000/2500/1500" (pool share | watch time/Sparks/views).
+  rule                  String
+  note                  String?
+  createdBy             String
+  createdAt             DateTime          @default(now())
+
+  @@unique([month, source])
 }

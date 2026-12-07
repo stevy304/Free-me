@@ -5,6 +5,7 @@ import { CollectionsController } from './collections.controller';
 import { CommentsController } from './comments.controller';
 import { MessagesController } from './messages.controller';
 import { ReactionsController } from './reactions.controller';
+import { SparksController } from './sparks.controller';
 
-@Module({ controllers: [PlaybackHealthController, QoeController, ReactionsController, CommentsController, CollectionsController, MessagesController] })
+@Module({ controllers: [PlaybackHealthController, QoeController, ReactionsController, SparksController, CommentsController, CollectionsController, MessagesController] })
 export class EngagementModule {}
