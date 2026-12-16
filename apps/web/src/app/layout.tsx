@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { cookies } from 'next/headers';
 import type { ReactNode } from 'react';
 import { AppShell } from '@/components/shell/AppShell';
-import { getLang, getLocale, getViewer, siteOrigin } from '@/lib/server-api';
+import { getLang, getLocale, getTexts, getViewer, siteOrigin } from '@/lib/server-api';
 import './fonts/fonts.css';
 import './globals.css';
 
@@ -30,7 +30,9 @@ export const viewport: Viewport = {
 const THEME_SCRIPT = `try{var m=document.cookie.match(/(?:^|; )fm_theme=(light|dark|system)/);var t=m?m[1]:'system';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark')}catch(e){}`;
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const [viewer, jar, locale, lang] = await Promise.all([getViewer().catch(() => null), cookies(), getLocale(), getLang()]);
+  const [viewer, jar, locale, lang, allTexts] = await Promise.all([getViewer().catch(() => null), cookies(), getLocale(), getLang(), getTexts()]);
+  // Only the visitor's language (and English, the fallback) travels to the browser.
+  const texts = { [lang]: allTexts[lang] ?? {}, en: allTexts.en ?? {} };
   const theme = jar.get('fm_theme')?.value;
   return (
     <html lang={lang} className={theme === 'dark' ? 'dark' : undefined} suppressHydrationWarning>
@@ -41,7 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       {/* Browser extensions (Grammarly, password managers…) add attributes to <body> before React loads. */}
       <body className="font-sans" suppressHydrationWarning>
-        <AppShell viewer={viewer} locale={locale} lang={lang}>{children}</AppShell>
+        <AppShell viewer={viewer} locale={locale} lang={lang} texts={texts}>{children}</AppShell>
       </body>
     </html>
   );

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { en } from './en';
 import { fr } from './fr';
 import { rw } from './rw';
-import { langOf, pickLang, rwAgo, topicName, translator } from './index';
+import { builtIn, langOf, pickLang, rwAgo, setTextOverrides, topicName, translator } from './index';
 
 test('the language comes from the switcher, then the account, then the browser; English otherwise', () => {
   assert.equal(pickLang('fr', 'rw', 'en-US'), 'fr');
@@ -39,4 +39,15 @@ test('Kinyarwanda relative time, and topic names with the stored name for new to
   assert.equal(rwAgo(-2, 'week'), 'hashize ibyumweru 2');
   assert.equal(topicName(translator('rw'), 'music', 'Music'), 'Umuziki');
   assert.equal(topicName(translator('fr'), 'brand-new-topic', 'Brand New'), 'Brand New');
+});
+
+test('administrators’ words win over the built-in ones, with English as the fallback for untranslated keys', () => {
+  try {
+    setTextOverrides({ rw: { 'nav.moments': 'Utuntu' }, en: { 'nav.following': 'My Spaces' } });
+    assert.equal(translator('rw')('nav.moments'), 'Utuntu');
+    assert.equal(translator('en')('nav.moments'), en['nav.moments']); // other languages keep theirs
+    assert.equal(translator('en')('nav.following'), 'My Spaces');
+    assert.equal(builtIn('rw', 'nav.moments'), 'Moments');
+  } finally { setTextOverrides(null); }
+  assert.equal(translator('rw')('nav.moments'), 'Moments');
 });

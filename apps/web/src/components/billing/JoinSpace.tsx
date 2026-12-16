@@ -17,7 +17,7 @@ const monthsLabel = (m: number) => m === 1 ? '1 month' : m === 12 ? '1 year' : `
  * `compact`: the small form used on the watch page's lock screen.
  */
 export function JoinSpace({ handle, name, onJoined, compact = false }: { handle: string; name: string; onJoined?: () => void; compact?: boolean }) {
-  const { viewer, locale } = useShell();
+  const { viewer, locale, t } = useShell();
   const [info, setInfo] = useState<SpaceMembershipInfo | null>(null);
   const [plans, setPlans] = useState<Plans | null>(null);
   const [open, setOpen] = useState(false);
@@ -69,9 +69,9 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
   const until = info.member ? new Date(info.member.until).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 
   const button = info.member
-    ? <button onClick={() => setOpen(true)} className={`facet-sm inline-flex ${compact ? 'h-11 px-5' : 'h-10 px-4'} items-center gap-2 border border-accent bg-accent-soft text-[14px] font-semibold text-ink`}><Icon.Check size={17} />Member</button>
+    ? <button onClick={() => setOpen(true)} className={`facet-sm inline-flex ${compact ? 'h-11 px-5' : 'h-10 px-4'} items-center gap-2 border border-accent bg-accent-soft text-[14px] font-semibold text-ink`}><Icon.Check size={17} />{t('join.member')}</button>
     : <button onClick={() => setOpen(true)} disabled={!info.open} className={`facet-sm inline-flex ${compact ? 'h-11 px-5 text-[15px]' : 'h-10 px-4 text-[14px]'} items-center gap-2 bg-accent font-bold text-[#1b1410] shadow-[0_6px_18px_-8px_var(--accent)] transition hover:brightness-105 disabled:opacity-50`}>
-        <Icon.Lock size={17} strokeWidth={2.2} />Join · {usd(price, locale)}/mo
+        <Icon.Lock size={17} strokeWidth={2.2} />{t('join.button', { price: usd(price, locale) })}
       </button>;
 
   return <>
@@ -82,22 +82,22 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-line sm:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-accent">Membership</p>
-            <h2 id="join-title" className="mt-1 font-display text-[22px] font-extrabold leading-tight">{info.member ? `You are a member of ${name}` : `Join ${name}`}</h2>
+            <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-accent">{t('join.kicker')}</p>
+            <h2 id="join-title" className="mt-1 font-display text-[22px] font-extrabold leading-tight">{info.member ? t('join.titleMember', { name }) : t('join.title', { name })}</h2>
           </div>
           <button aria-label="Close" disabled={!!pending} onClick={() => setOpen(false)} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface hover:bg-surface-hover disabled:opacity-40"><Icon.Close size={18} /></button>
         </div>
         <ul className="mt-4 space-y-2 text-[14px] text-muted">
-          <li className="flex gap-2"><Icon.Play size={17} className="mt-0.5 shrink-0 text-ink" />Watch {info.membersOnlyVideos > 1 ? `all ${info.membersOnlyVideos} members-only videos` : info.membersOnlyVideos === 1 ? 'the members-only video' : 'every members-only video'} and the ones still to come.</li>
-          <li className="flex gap-2"><Icon.Wallet size={17} className="mt-0.5 shrink-0 text-ink" />{info.feeBps ? `${100 - info.feeBps / 100}% of what you pay` : 'What you pay'} goes to the creator.</li>
-          <li className="flex gap-2"><Icon.Clock size={17} className="mt-0.5 shrink-0 text-ink" />Paid ahead, no automatic renewal: you choose when to renew.</li>
+          <li className="flex gap-2"><Icon.Play size={17} className="mt-0.5 shrink-0 text-ink" />{t('join.watchAll')}</li>
+          <li className="flex gap-2"><Icon.Wallet size={17} className="mt-0.5 shrink-0 text-ink" />{info.feeBps ? t('join.toCreatorShare', { share: 100 - info.feeBps / 100 }) : t('join.toCreator')}</li>
+          <li className="flex gap-2"><Icon.Clock size={17} className="mt-0.5 shrink-0 text-ink" />{t('join.noRenewal')}</li>
         </ul>
-        {done && <p role="status" className="mt-4 rounded-2xl bg-brand-soft p-3 text-[14px] font-medium text-brand">Welcome in! Your membership is active{until ? ` until ${until}` : ''}.</p>}
-        {info.member && !done && <p className="mt-4 rounded-2xl bg-surface p-3 text-[14px]">Active until <strong>{until}</strong>. Add more time below.</p>}
-        {!info.open ? <p className="mt-4 text-[14px] text-muted">This Space is not taking new members right now.</p>
+        {done && <p role="status" className="mt-4 rounded-2xl bg-brand-soft p-3 text-[14px] font-medium text-brand">{t('join.welcome', { date: until ?? '' })}</p>}
+        {info.member && !done && <p className="mt-4 rounded-2xl bg-surface p-3 text-[14px]">{t('join.activeUntil', { date: until ?? '' })}</p>}
+        {!info.open ? <p className="mt-4 text-[14px] text-muted">{t('join.closed')}</p>
           : !plans ? null
-          : !plans.methods.length ? <p className="mt-4 text-[14px] text-muted">Payments are temporarily unavailable.</p>
-          : !viewer ? <Link href={`/login?returnTo=${encodeURIComponent(`/@${handle}?join=1`)}`} className="facet-sm mt-5 flex h-11 items-center justify-center bg-brand font-semibold text-on-brand">Sign in to join</Link>
+          : !plans.methods.length ? <p className="mt-4 text-[14px] text-muted">{t('join.unavailable')}</p>
+          : !viewer ? <Link href={`/login?returnTo=${encodeURIComponent(`/@${handle}?join=1`)}`} className="facet-sm mt-5 flex h-11 items-center justify-center bg-brand font-semibold text-on-brand">{t('join.signIn')}</Link>
           : <>
             <div role="radiogroup" aria-label="How long" className="mt-5 grid grid-cols-3 gap-2">
               {info.months.map((m) => {
@@ -110,7 +110,7 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
               })}
             </div>
             <div className="mt-4">
-              <PayPanel key={pending?.id ?? months} usdCents={price * months} plans={plans} pending={pending} label={info.member ? 'Add time' : 'Join'} onPaid={(p) => { void settled(p); }} start={async (method, phone) => {
+              <PayPanel key={pending?.id ?? months} usdCents={price * months} plans={plans} pending={pending} label={info.member ? t('join.addTime') : t('join.pay')} onPaid={(p) => { void settled(p); }} start={async (method, phone) => {
                 let requestId = sessionStorage.getItem(storageKey);
                 if (!requestId) { requestId = crypto.randomUUID(); sessionStorage.setItem(storageKey, requestId); }
                 const r = await api<{ payment: Payment }>(`/spaces/${encodeURIComponent(handle)}/membership`, { body: { method, phone, months, requestId } });

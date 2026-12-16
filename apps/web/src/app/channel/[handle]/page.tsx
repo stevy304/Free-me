@@ -8,7 +8,7 @@ import { countryName } from '@getplay/shared';
 import { Avatar } from '@/components/Avatar';
 import { FollowButton } from '@/components/FollowButton';
 import { VideoGrid } from '@/components/video/VideoGrid';
-import { apiGet, getLocale } from '@/lib/server-api';
+import { apiGet, getLocale, getT } from '@/lib/server-api';
 import { compactNumber, fullDate, followersLabel } from '@/lib/format';
 import { usd } from '@/lib/money';
 import type { ChannelInfo, SpaceEarning, VideoCardData } from '@/lib/types';
@@ -57,14 +57,14 @@ export default async function Channel({ params, searchParams }: { params: Promis
   const sort: Sort = q.sort === 'popular' || q.sort === 'oldest' ? q.sort : 'latest';
   const query = `?tab=${tab}${sort !== 'latest' ? `&sort=${sort}` : ''}`;
   const page = tab === 'about' ? null : await load(handle, query);
-  const locale = await getLocale();
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   const base = `/@${c.handle}`;
   const href = (t: Tab, s: Sort = 'latest') => `${base}?tab=${t}${s !== 'latest' ? `&sort=${s}` : ''}`;
 
   const tabs: Array<[Tab, string, number | null]> = [
-    ['videos', 'Videos', counts.videos], ['moments', 'Moments', counts.moments],
-    ...(paid || counts.members ? [['members', 'Members only', counts.members] as [Tab, string, number]] : []),
-    ['about', 'About', null],
+    ['videos', t('space.tab.videos'), counts.videos], ['moments', t('space.tab.moments'), counts.moments],
+    ...(paid || counts.members ? [['members', t('space.tab.members'), counts.members] as [Tab, string, number]] : []),
+    ['about', t('space.tab.about'), null],
   ];
   const stat = (n: number | string, label: string) => <span className="whitespace-nowrap"><b className="font-semibold text-ink">{compactNumber(n, locale)}</b> {label}</span>;
 
@@ -76,7 +76,7 @@ export default async function Channel({ params, searchParams }: { params: Promis
           ? <img src={c.bannerUrl} alt="" className="aspect-[3/1] w-full object-cover sm:facet-lg sm:mt-3 sm:aspect-[6/1]" />
           : <div aria-hidden="true" className="imigongo-wall aspect-[4/1] w-full sm:facet-lg sm:mt-3 sm:aspect-[6/1]" />}
         {viewer.isOwner && !c.bannerUrl && (
-          <Link href="/settings#channel" className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[rgb(20_17_15/0.7)] px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur hover:bg-[rgb(20_17_15/0.85)]"><Icon.ImageAdd size={15} />Add a banner</Link>
+          <Link href="/settings#channel" className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[rgb(20_17_15/0.7)] px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur hover:bg-[rgb(20_17_15/0.85)]"><Icon.ImageAdd size={15} />{t('space.addBanner')}</Link>
         )}
       </div>
 
@@ -93,11 +93,11 @@ export default async function Channel({ params, searchParams }: { params: Promis
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">
               <span className="font-medium text-ink">@{c.handle}</span>
               <span aria-hidden="true">·</span>{followersLabel(c.followerCount, locale)}
-              {counts.videos > 0 && <><span aria-hidden="true">·</span>{stat(counts.videos, counts.videos === 1 ? 'video' : 'videos')}</>}
-              {counts.moments > 0 && <><span aria-hidden="true">·</span>{stat(counts.moments, counts.moments === 1 ? 'Moment' : 'Moments')}</>}
+              {counts.videos > 0 && <><span aria-hidden="true">·</span>{stat(counts.videos, t(counts.videos === 1 ? 'space.stat.video.one' : 'space.stat.video.other'))}</>}
+              {counts.moments > 0 && <><span aria-hidden="true">·</span>{stat(counts.moments, t(counts.moments === 1 ? 'space.stat.moment.one' : 'space.stat.moment.other'))}</>}
             </p>
             {paid && c.earning?.priceUsdCents ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-ink"><Icon.Lock size={13} className="text-accent" />Paid Space · members {usd(c.earning.priceUsdCents, locale)}/month</p>
+              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-ink"><Icon.Lock size={13} className="text-accent" />{t('space.paidBadge', { price: usd(c.earning.priceUsdCents, locale) })}</p>
             ) : null}
           </div>
         </div>
@@ -105,19 +105,19 @@ export default async function Channel({ params, searchParams }: { params: Promis
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
           {viewer.isOwner ? <>
-            <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={18} />Post</Link>
-            <Link href="/hub" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Hub size={18} />Creator Hub</Link>
-            <Link href="/settings#channel" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Pencil size={17} />Edit Space</Link>
+            <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={18} />{t('space.post')}</Link>
+            <Link href="/hub" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Hub size={18} />{t('watch.creatorHub')}</Link>
+            <Link href="/settings#channel" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Pencil size={17} />{t('space.edit')}</Link>
           </> : <>
             <FollowButton handle={c.handle} initial={viewer.following} initialCount={c.followerCount} />
             <JoinSpace handle={c.handle} name={c.name} />
-            <Link href={`/messages?to=${encodeURIComponent(c.handle)}`} aria-label="Message" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Message size={18} /><span className="max-sm:hidden">Message</span></Link>
+            <Link href={`/messages?to=${encodeURIComponent(c.handle)}`} aria-label={t('space.message')} className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Message size={18} /><span className="max-sm:hidden">{t('space.message')}</span></Link>
           </>}
         </div>
         {!viewer.isOwner && <CreatorSupport handle={c.handle} owner={false} />}
       </header>
 
-      <nav className="sticky top-14 z-20 sm:top-16 mt-5 flex gap-1 overflow-x-auto border-b border-line bg-[var(--bg)] px-2 [scrollbar-width:none] sm:px-0" aria-label="Space">
+      <nav className="sticky top-14 z-20 sm:top-16 mt-5 flex gap-1 overflow-x-auto border-b border-line bg-[var(--bg)] px-2 [scrollbar-width:none] sm:px-0" aria-label={c.name}>
         {tabs.map(([t, label, n]) => (
           <Link key={t} href={href(t)} scroll={false} aria-current={tab === t ? 'page' : undefined}
             className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[15px] font-semibold transition-colors ${tab === t ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
@@ -131,13 +131,13 @@ export default async function Channel({ params, searchParams }: { params: Promis
           <div className="flex items-center gap-2 pb-1 pt-4" role="group" aria-label="Sort">
             {(['latest', 'popular', 'oldest'] as const).map((s) => (
               <Link key={s} href={href(tab, s)} scroll={false} aria-current={sort === s ? 'true' : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${sort === s ? 'bg-ink text-[var(--bg)]' : 'bg-surface text-ink hover:bg-surface-hover'}`}>{s === 'latest' ? 'Latest' : s === 'popular' ? 'Popular' : 'Oldest'}</Link>
+                className={`rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition ${sort === s ? 'bg-ink text-[var(--bg)]' : 'bg-surface text-ink hover:bg-surface-hover'}`}>{t(`space.sort.${s}`)}</Link>
             ))}
           </div>
         )}
         {tab === 'members' && !viewer.isOwner && paid && (
           <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-accent/40 bg-accent-soft p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-[14px]"><b>Members-only videos.</b> Join {c.name} to watch them all. Your payment goes to the creator.</p>
+            <p className="text-[14px]"><b>{t('space.membersTitle')}</b> {t('space.membersBody', { name: c.name })}</p>
             <JoinSpace handle={c.handle} name={c.name} />
           </div>
         )}
@@ -145,15 +145,15 @@ export default async function Channel({ params, searchParams }: { params: Promis
         {tab === 'about' ? (
           <section className="grid gap-6 py-6 lg:grid-cols-[1fr_320px]">
             <div className="max-w-3xl">
-              <h2 className="text-[18px] font-semibold">About</h2>
-              <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink">{c.description ? linkify(c.description) : viewer.isOwner ? <Link href="/settings#channel" className="text-brand">Add a description so people know what your Space is about.</Link> : 'No description yet.'}</p>
+              <h2 className="text-[18px] font-semibold">{t('space.tab.about')}</h2>
+              <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink">{c.description ? linkify(c.description) : viewer.isOwner ? <Link href="/settings#channel" className="text-brand">{t('space.addDescription')}</Link> : t('space.noDescription')}</p>
             </div>
             <dl className="h-fit space-y-3 rounded-2xl border border-line bg-elevated p-4 text-[14px]">
-              <div className="flex items-center gap-3"><Icon.Clock size={18} className="text-muted" /><dd>Joined {fullDate(c.createdAt, locale)}</dd></div>
+              <div className="flex items-center gap-3"><Icon.Clock size={18} className="text-muted" /><dd>{t('space.joined', { date: fullDate(c.createdAt, locale) })}</dd></div>
               <div className="flex items-center gap-3"><Icon.Following size={18} className="text-muted" /><dd>{followersLabel(c.followerCount, locale)}</dd></div>
-              <div className="flex items-center gap-3"><Icon.Eye size={18} className="text-muted" /><dd>{compactNumber(c.totalViews, locale)} views</dd></div>
+              <div className="flex items-center gap-3"><Icon.Eye size={18} className="text-muted" /><dd>{t('space.views', { count: compactNumber(c.totalViews, locale) })}</dd></div>
               {c.country && <div className="flex items-center gap-3"><Icon.Globe size={18} className="text-muted" /><dd>{countryName(c.country, locale)}</dd></div>}
-              <div className="flex items-center gap-3">{paid ? <Icon.Lock size={18} className="text-muted" /> : <Icon.Spark size={18} className="text-muted" />}<dd>{paid ? 'Paid Space: members support it directly' : 'Free Space: supported by views, watch time and Sparks'}</dd></div>
+              <div className="flex items-center gap-3">{paid ? <Icon.Lock size={18} className="text-muted" /> : <Icon.Spark size={18} className="text-muted" />}<dd>{paid ? t('space.paidInfo') : t('space.freeInfo')}</dd></div>
             </dl>
           </section>
         ) : page && page.videos.length ? (
@@ -164,19 +164,19 @@ export default async function Channel({ params, searchParams }: { params: Promis
           <div className="mx-auto max-w-md py-16 text-center">
             <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-surface text-muted">{tab === 'members' ? <Icon.Lock size={34} strokeWidth={1.4} /> : tab === 'moments' ? <Icon.Moments size={34} strokeWidth={1.4} /> : <Icon.Videos size={34} strokeWidth={1.4} />}</div>
             <h2 className="mt-5 text-[18px] font-semibold">
-              {viewer.isOwner ? tab === 'members' ? 'No members-only videos yet' : tab === 'moments' ? 'Post your first Moment' : 'Your Space is ready' : tab === 'members' ? 'No members-only videos yet' : tab === 'moments' ? 'No Moments yet' : 'No videos yet'}
+              {t(tab === 'members' ? 'space.empty.members' : viewer.isOwner ? tab === 'moments' ? 'space.empty.ownerMoments' : 'space.empty.ownerReady' : tab === 'moments' ? 'space.empty.moments' : 'space.empty.videos')}
             </h2>
             <p className="mt-1.5 text-[14px] text-muted">
               {viewer.isOwner
-                ? tab === 'members' ? 'Open a video in Creator Hub and tick “Members only”.' : 'Short vertical videos are free to post and the fastest way to be found.'
-                : `${c.name} has not published anything here yet. Follow to hear when they do.`}
+                ? t(tab === 'members' ? 'space.empty.ownerMembersHint' : 'space.empty.ownerHint')
+                : t('space.empty.visitorHint', { name: c.name })}
             </p>
             {viewer.isOwner && (
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 {tab === 'members'
-                  ? <Link href="/hub?tab=videos" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand">Choose videos</Link>
-                  : <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand"><Icon.Plus size={18} />Post a Moment</Link>}
-                {!c.avatarUrl && <Link href="/settings#channel" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold"><Icon.ImageAdd size={17} />Add a picture</Link>}
+                  ? <Link href="/hub?tab=videos" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand">{t('space.chooseVideos')}</Link>
+                  : <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand"><Icon.Plus size={18} />{t('space.postMoment')}</Link>}
+                {!c.avatarUrl && <Link href="/settings#channel" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold"><Icon.ImageAdd size={17} />{t('space.addPicture')}</Link>}
               </div>
             )}
           </div>

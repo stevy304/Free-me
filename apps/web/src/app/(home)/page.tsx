@@ -76,7 +76,20 @@ export default async function Current() {
             {/* The Imigongo band: Getplay's signature along the Spotlight. */}
             <div aria-hidden="true" className="imigongo-band absolute inset-x-0 bottom-0" />
           </Link>
-        ) : <div />}
+        ) : (
+          // No long video to put in the Spotlight yet: an invitation instead of an empty space.
+          <div className="facet-lg relative flex min-h-[300px] flex-col justify-end overflow-hidden bg-gradient-to-br from-brand-strong via-brand to-[#1b4f4a] p-6 text-white max-sm:-mx-4 max-sm:rounded-none sm:min-h-[380px] sm:p-8">
+            <Icon.Moments size={120} strokeWidth={0.8} aria-hidden="true" className="absolute -right-4 -top-4 text-white/10 sm:right-8 sm:top-8 sm:h-40 sm:w-40" />
+            <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-[#f3c76b]">{t('home.spotlight')}</p>
+            <h2 className="mt-2 max-w-[560px] font-display text-[28px] font-extrabold leading-[1.08] sm:text-[38px]">{t('home.startTitle')}</h2>
+            <p className="mt-3 max-w-[520px] text-[15px] leading-relaxed text-white/85">{t('home.startBody')}</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link href="/moments" className="facet-sm inline-flex h-10 items-center gap-2 bg-accent px-4 text-[14px] font-semibold text-[#14110f] hover:brightness-105"><Icon.Play size={18} />{t('home.openMoments')}</Link>
+              {viewer?.channel && <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-white/15 px-4 text-[14px] font-semibold text-white backdrop-blur hover:bg-white/25"><Icon.Plus size={18} />{t('space.postMoment')}</Link>}
+            </div>
+            <div aria-hidden="true" className="imigongo-band absolute inset-x-0 bottom-0" />
+          </div>
+        )}
         {/* On phones the panel comes after Trending, so the first screens are videos. */}
         <div className="hidden lg:block"><InterestsPanel interests={feed.interests} /></div>
       </div>

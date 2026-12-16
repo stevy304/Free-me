@@ -1,6 +1,6 @@
 import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
-import { LANG_COOKIE, langOf, pickLang, translator, type Lang, type T } from '@/i18n';
+import { LANG_COOKIE, langOf, pickLang, setTextOverrides, translator, type Lang, type T, type TextOverrides } from '@/i18n';
 import type { Viewer } from './types';
 
 const API = (process.env.API_INTERNAL_URL ?? 'http://localhost:4000').replace(/\/+$/, '');
@@ -40,8 +40,23 @@ export const getLang = cache(async (): Promise<Lang> => {
   return pickLang(c.get(LANG_COOKIE)?.value, viewer?.profile?.preferredLanguage, h.get('accept-language') ?? '');
 });
 
+/**
+ * Words administrators changed (Administration → Words). The same for every visitor, so it is shared by the whole
+ * server process for 30 seconds; if the API cannot answer, the last known words (or the built-in ones) are kept.
+ */
+let texts: { at: number; value: TextOverrides } | null = null;
+export const getTexts = cache(async (): Promise<TextOverrides> => {
+  if (texts && Date.now() - texts.at < 30_000) return texts.value;
+  try {
+    const r = await fetch(`${API}/api/texts`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+    if (r.ok) texts = { at: Date.now(), value: ((await r.json()) as { texts: TextOverrides }).texts };
+  } catch { /* keep the last known words */ }
+  setTextOverrides(texts?.value);
+  return texts?.value ?? {};
+});
+
 /** Translations for server components: `const t = await getT(); t('home.title')`. */
-export async function getT(): Promise<T> { return translator(await getLang()); }
+export async function getT(): Promise<T> { await getTexts(); return translator(await getLang()); }
 
 /**
  * The locale for numbers and dates (same on server and browser): the visitor's Accept-Language tag when it is in the

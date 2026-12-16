@@ -29,7 +29,7 @@ export function HubContent({ handle, canUploadLong = true }: { handle: string; c
   const { openDialog, items } = useUploads();
   // A Space without longer-video access posts Moments (free for every Space).
   const upload = () => { if (canUploadLong) openDialog(); else window.location.href = '/moments/new'; };
-  const uploadLabel = canUploadLong ? t('hub.uploadVideo') : 'Post a Moment';
+  const uploadLabel = canUploadLong ? t('hub.uploadVideo') : t('space.postMoment');
   const [videos, setVideos] = useState<HubVideo[] | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const [editing, setEditing] = useState<HubVideo | null>(null);
@@ -91,7 +91,7 @@ export function HubContent({ handle, canUploadLong = true }: { handle: string; c
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="flex items-center gap-2 text-[24px] font-semibold tracking-tight sm:text-[28px]"><Icon.Hub size={28} className="text-brand" />{t('watch.creatorHub')}</h1><p className="text-[14px] text-muted">{t('hub.channel')} <Link href={`/@${handle}`} className="text-brand">@{handle}</Link></p></div>
         <div className="flex flex-wrap gap-2">
-          <Link href={`/@${handle}`} className="flex h-10 items-center gap-2 rounded-xl bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Channel size={18} />View Space</Link>
+          <Link href={`/@${handle}`} className="flex h-10 items-center gap-2 rounded-xl bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Channel size={18} />{t('space.view')}</Link>
           <button type="button" onClick={upload} className="flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Upload size={18} />{uploadLabel}</button>
         </div>
       </div>
