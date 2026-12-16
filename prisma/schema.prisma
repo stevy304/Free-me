@@ -250,6 +250,8 @@ model Channel {
   memberships          SpaceMembership[]
   /// Uploads ever started (deleting a video does not give a free upload back)
   uploadCount          Int                   @default(0)
+  /// When the Space's last uploads started (longer videos only, kept 30 days): Starter's free uploads a month.
+  recentUploads        DateTime[]            @default([])
   businessVerification BusinessVerification?
   subscriberCount      Int                   @default(0)
   totalViews           BigInt                @default(0)
@@ -1104,6 +1106,8 @@ model Payment {
   creatorCents     Int?
   requestKey       String?        @unique
   months           Int?
+  /// Plus by the day or the week: the days paid for (then `months` is null).
+  days             Int?
   campaignId       String?
   campaign         Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   phone            String?

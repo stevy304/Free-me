@@ -76,8 +76,8 @@ test('prices: Rwanda pays its own prices, everyone else the standard ones; Airte
   expect(plans.methods.map((m: any) => m.name).sort()).toEqual(['airtel_money', 'mtn_momo']);
   const rw = await person('rw@example.com', 'RW');
   const mine = (await rw.agent.get('/api/billing/plans').expect(200)).body;
-  // RWF 2,500 / 9,000 / 6,000 at about RWF 1,450 a dollar.
-  expect([mine.plus.usdCents, mine.family.usdCents, mine.premium.usdCents]).toEqual([172, 621, 414]);
+  // RWF 2,500 / 5,000 / 3,000 at about RWF 1,450 a dollar.
+  expect([mine.plus.usdCents, mine.family.usdCents, mine.premium.usdCents]).toEqual([172, 345, 207]);
   expect(mine.plus).toMatchObject({ standardUsdCents: 300, country: 'RW' });
 });
 
@@ -114,10 +114,34 @@ test('Plus by Airtel Money: no ads, every quality; it ends with its time', async
   expect((await viewer.agent.get(`/api/videos/${video.id}`).expect(200)).body.video.qualityLimit).toBe(720);
 });
 
+test('Plus by the day, the week or the year: RWF 150, 600 and 25,000 (a year costs ten months); the time it gives', async () => {
+  const viewer = await person('daily@example.com', 'RW');
+  const plans = (await viewer.agent.get('/api/billing/plans').expect(200)).body;
+  expect(plans.plus).toMatchObject({ days: [1, 7], months: [1, 3, 6, 12], prices: { d1: 10, d7: 41, m1: 172, m12: 1720 } });
+  expect(plans.family).toMatchObject({ days: [], prices: { m1: 345, m12: 3450 } });
+  const buy = (plan: string, body: object) => viewer.agent.post(`/api/billing/plans/${plan}`).set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788123123', ...body });
+  await buy('plus', { days: 3 }).expect(400);
+  expect((await buy('family', { days: 1 }).expect(400)).body.message).toContain('Only Plus');
+  await buy('plus', {}).expect(400);
+
+  const day = (await buy('plus', { days: 1 }).expect(201)).body.payment;
+  expect(day).toMatchObject({ purpose: 'PLUS', usdCents: 10, amount: '150', currency: 'RWF', days: 1, months: null });
+  expect((await buy('plus', { days: 7 }).expect(201)).body.payment).toMatchObject({ usdCents: 41, amount: '600', days: 7 });
+  expect((await buy('plus', { months: 12 }).expect(201)).body.payment).toMatchObject({ usdCents: 1720, amount: '25000', months: 12 });
+  expect((await buy('family', { months: 12 }).expect(201)).body.payment).toMatchObject({ usdCents: 3450, amount: '50000' });
+
+  // A day of Plus gives one day, from now.
+  [...momo.values()][0].status = 'SUCCESSFUL';
+  expect((await viewer.agent.get(`/api/billing/payments/${day.id}`).expect(200)).body.payment.status).toBe('SUCCEEDED');
+  const until = new Date((await viewer.agent.get('/api/billing/me').expect(200)).body.plans.plus.until).getTime();
+  expect(until).toBeGreaterThan(Date.now() + DAY - 60_000);
+  expect(until).toBeLessThan(Date.now() + DAY + 60_000);
+});
+
 test('Family & TV: the holder adds up to 3 people; they get Plus while the plan lasts; they can be removed or leave', async () => {
   const holder = await person('holder@example.com', 'RW');
   const pay = (await holder.agent.post('/api/billing/plans/family').set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788111222', months: 1 }).expect(201)).body.payment;
-  expect(pay).toMatchObject({ purpose: 'FAMILY', usdCents: 621, amount: '9000' }); // RWF 9,005 rounded to the nearest 100
+  expect(pay).toMatchObject({ purpose: 'FAMILY', usdCents: 345, amount: '5000' }); // RWF 5,002.5 rounded to the nearest 100
   await holder.agent.post('/api/billing/family/members').set('Origin', WEB).send({ email: 'kid1@example.com' }).expect(400); // not paid yet
   [...momo.values()][0].status = 'SUCCESSFUL';
   await holder.agent.get(`/api/billing/payments/${pay.id}`).expect(200);

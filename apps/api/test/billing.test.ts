@@ -122,12 +122,9 @@ test('Premium by card (Flutterwave): checkout link, verified with Flutterwave; t
   expect(new Date(me.premium.until).getTime()).toBeGreaterThan(Date.now() + 359 * 86_400_000);
 });
 
-test('ads: a business pays $3 a day, an administrator approves, monetised Premium creators show at most two per video and share the creator pool of the day', async () => {
-  // A creator joins the monetisation programme: Premium first.
+test('ads: a business pays $3 a day, an administrator approves, monetised creators show at most two per video and share the creator pool of the day', async () => {
+  // A creator joins the monetisation programme: no plan needed once the Space meets the audience rule.
   const maker = await creator('maker@example.com', 'maker');
-  await maker.post('/api/hub/monetisation/join').set('Origin', WEB).expect(403);
-  const makerUser = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'maker@example.com' } });
-  await new Billing(ctx.prisma as never, ctx.config).grantPremium(makerUser.id, 1);
   expect((await maker.post('/api/hub/monetisation/join').set('Origin', WEB).expect(200)).body).toMatchObject({ joined: true, earning: true });
   const makerCh = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'maker' } });
   const video = (mins: number, extra: object = {}) => ctx.prisma.video.create({ data: { channelId: makerCh.id, title: `v${mins}`, durationSeconds: mins * 60, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date(), ...extra } });
@@ -159,7 +156,8 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
   expect((await request(ctx.http).get(`/api/videos/${short.id}/ads`).expect(200)).body.slots).toEqual([]);
 
   const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
-  expect((await admin.get('/api/admin/billing').expect(200)).body).toMatchObject({ premiumMembers: 2, waiting: { adReviews: 1 }, last30Days: { adsUsdCents: 2100 } });
+  // Only the business holds Premium now (the creator earns without it).
+  expect((await admin.get('/api/admin/billing').expect(200)).body).toMatchObject({ premiumMembers: 1, waiting: { adReviews: 1 }, last30Days: { adsUsdCents: 2100 } });
   await maker.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(403);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(200);
 
@@ -307,7 +305,7 @@ test('payment settings in the app: manual payments confirmed by an administrator
 
   // The buyer pays by hand: a reference code, then the transaction id; an administrator confirms.
   const pay = (await buyer.post('/api/billing/premium').set('Origin', WEB).send({ method: 'manual', months: 1 }).expect(201)).body.payment;
-  expect(pay).toMatchObject({ method: 'manual', status: 'PENDING', amount: '11600', currency: 'RWF', usdCents: 800, reference: expect.stringMatching(/^FM-[A-Z2-9]{6}$/) });
+  expect(pay).toMatchObject({ method: 'manual', status: 'PENDING', amount: '11500', currency: 'RWF', usdCents: 800, reference: expect.stringMatching(/^FM-[A-Z2-9]{6}$/) });
   await buyer.post(`/api/billing/payments/${pay.id}/proof`).set('Origin', WEB).send({ reference: '1' }).expect(400);
   expect((await buyer.post(`/api/billing/payments/${pay.id}/proof`).set('Origin', WEB).send({ reference: 'MP231106.1234.A56789' }).expect(200)).body.payment.payerReference).toBe('MP231106.1234.A56789');
   // The worker does not decide manual payments.
@@ -408,8 +406,8 @@ test('Premium priced per country: the viewer\'s profile country sets the price s
   await ctx.prisma.profile.update({ where: { userId: (await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'price-rw@example.com' } })).id }, data: { country: 'RW' } });
   const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
   ctx.app.get(BillingService).invalidate(); // prices saved by an earlier test are cached for 15 s
-  // By default Rwanda pays about RWF 6,000 (414 US cents); elsewhere the standard $10.
-  expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 414, standardUsdCents: 1000, country: 'RW' });
+  // By default Rwanda pays about RWF 3,000 (207 US cents); elsewhere the standard $10.
+  expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 207, standardUsdCents: 1000, country: 'RW' });
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ prices: { premiumByCountry: 'RW=bad' } }).expect(400);
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ prices: { premiumByCountry: 'rw=300, KE=500' } }).expect(200);
   expect((await admin.get('/api/admin/billing/settings').expect(200)).body.prices.premiumByCountry).toEqual({ RW: 300, KE: 500 });
@@ -417,7 +415,7 @@ test('Premium priced per country: the viewer\'s profile country sets the price s
   expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 300, standardUsdCents: 1000, country: 'RW' });
   expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.premium.usdCents).toBe(1000); // visitors
   const pay = (await rw.post('/api/billing/premium').set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000222', months: 3 }).expect(201)).body.payment;
-  expect(pay).toMatchObject({ usdCents: 900, amount: '13100' }); // RWF 13,050 rounded to the nearest 100
+  expect(pay).toMatchObject({ usdCents: 900, amount: '13000' }); // RWF 13,050 rounded to the nearest 500 (from 10,000)
 });
 
 test('Creator pass: free uploads, then the pass (paid, given or with Premium); videos stay; badges tell Premium from verified', async () => {
@@ -438,6 +436,11 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   const refused = (await start().expect(402)).body;
   expect(refused).toMatchObject({ code: 'CREATOR_PASS_REQUIRED', message: expect.stringContaining('Creator pass ($2 a year)') });
   expect((await maker.get('/api/billing/creator-pass').expect(200)).body).toMatchObject({ canUpload: false, freeLeft: 0, uploads: 2 });
+  // The free uploads are per 30 days: a place frees up 30 days after each upload.
+  const ch = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'passmaker' } });
+  await ctx.prisma.channel.update({ where: { id: ch.id }, data: { recentUploads: [new Date(Date.now() - 31 * 86_400_000), ch.recentUploads[1]] } });
+  expect((await maker.get('/api/billing/creator-pass').expect(200)).body).toMatchObject({ canUpload: true, freeLeft: 1, freePer: 'month', uploadsLastMonth: 1 });
+  await ctx.prisma.channel.update({ where: { id: ch.id }, data: { recentUploads: ch.recentUploads } });
 
   // Paid by MoMo, a year at a time: $2 (RWF 2,900).
   await maker.post('/api/billing/creator-pass').set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000333', months: 3 }).expect(400);

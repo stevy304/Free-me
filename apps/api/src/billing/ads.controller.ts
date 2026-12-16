@@ -284,7 +284,7 @@ export class AdsController {
     // Business campaigns play before every video (untargeted ones anywhere, targeted ones where they aim). Google only
     // fills slots on monetised creators' videos and on copies a rights holder claimed to earn from (Content ID). Only
     // monetised hosts share ad money (BillingService.adDayShares); on the rest it stays with Getplay.
-    const monetised = !!(v.channel.eligibility?.isEligible && hasPremiumAccess(v.channel.user, now)) || !!(await earningClaim(this.prisma, v.id));
+    const monetised = !!v.channel.eligibility?.isEligible || !!(await earningClaim(this.prisma, v.id));
     const country = await this.viewerCountry(auth, req);
     const candidates = await this.prisma.campaign.findMany({
       where: { status: 'ACTIVE', startDate: { lte: now }, videoId: { not: id }, AND: [

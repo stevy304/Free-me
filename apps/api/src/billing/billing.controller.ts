@@ -2,7 +2,7 @@ import { adRevenuePolicy } from '@getplay/shared';
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsInt, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsEmail, IsIn, IsInt, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import type { Payment, User } from '@prisma/client';
 import type { Request } from 'express';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -11,7 +11,7 @@ import { CurrentAuth, RequireAuth } from '../common/auth.guard';
 import { Webhook } from '../common/origin.guard';
 import { RateLimitService } from '../common/rate-limit.service';
 import type { AuthContext } from '../common/request';
-import { Billing, BillingError, hasPlus, hasPremiumAccess, isPremium, PLAN_MONTHS, PLAN_PURPOSE, planPrice, planTotal, uploadAccess, uploadsLastYear, type PlanKey } from './billing';
+import { Billing, BillingError, hasPlus, hasPremiumAccess, isPremium, PLAN_DAYS, PLAN_MONTHS, PLAN_PURPOSE, planPrice, planTotal, uploadAccess, uploadsLastMonth, uploadsLastYear, type PlanKey } from './billing';
 import type { ProviderName } from './providers';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class BillingService extends Billing {
 
 export const paymentView = (p: Payment) => ({
   id: p.id, purpose: p.purpose, method: p.provider, status: p.status, amount: p.amountMinor.toString(), currency: p.currency, usdCents: p.usdCents,
-  supportChannelId: p.supportChannelId, supportClearedAt: p.supportClearedAt, months: p.months, campaignId: p.campaignId, checkoutUrl: p.status === 'PENDING' ? p.checkoutUrl : null, failureReason: p.failureReason, createdAt: p.createdAt, paidAt: p.paidAt,
+  supportChannelId: p.supportChannelId, supportClearedAt: p.supportClearedAt, months: p.months, days: p.days, campaignId: p.campaignId, checkoutUrl: p.status === 'PENDING' ? p.checkoutUrl : null, failureReason: p.failureReason, createdAt: p.createdAt, paidAt: p.paidAt,
   // Manual payments: the code to write in the transfer message, and the transaction id the payer gave.
   reference: p.provider === 'manual' ? p.providerRef.split('-').slice(0, 2).join('-') : null, payerReference: p.payerReference,
 });
@@ -39,7 +39,10 @@ export class PayDto {
   @ApiPropertyOptional({ description: 'Mobile money number (methods mtn_momo and airtel_money)' }) @IsOptional() @IsString() @MaxLength(24) phone?: string;
 }
 class ProofDto { @ApiProperty({ description: 'Transaction id from the MoMo, Airtel or bank confirmation message' }) @IsString() @MaxLength(120) reference!: string }
-class PlanPayDto extends PayDto { @ApiProperty({ description: 'Months: 1, 3, 6 or 12 (Creator pass: 12 or 24)' }) @IsInt() @IsIn([1, 3, 6, 12, 24]) months!: number }
+class PlanPayDto extends PayDto {
+  @ApiProperty({ required: false, description: 'Months: 1, 3, 6 or 12 (Creator pass: 12 or 24). A year of Plus or Family & TV costs 10 months.' }) @ValidateIf((o: PlanPayDto) => o.days === undefined) @IsInt() @IsIn([1, 3, 6, 12, 24]) months?: number;
+  @ApiProperty({ required: false, description: 'Plus only: 1 (a day) or 7 (a week), bought ahead, no renewal' }) @IsOptional() @IsInt() @IsIn([1, 7]) days?: number;
+}
 class MemberDto { @ApiProperty() @IsEmail() @MaxLength(200) email!: string }
 
 @ApiTags('billing')
@@ -56,7 +59,8 @@ export class BillingController {
   private planView(b: Awaited<ReturnType<BillingService['settings']>>, key: PlanKey, country: string | null) {
     const usdCents = planPrice(b, key, country);
     const standardUsdCents = planPrice(b, key, null);
-    return { usdCents, standardUsdCents, months: PLAN_MONTHS[key], country: usdCents !== standardUsdCents ? country : null };
+    const totals = (n: number, d?: number) => planTotal(usdCents, key, n, d);
+    return { usdCents, standardUsdCents, months: PLAN_MONTHS[key], days: PLAN_DAYS[key], prices: { ...Object.fromEntries(PLAN_DAYS[key].map((d) => [`d${d}`, totals(0, d)])), ...Object.fromEntries(PLAN_MONTHS[key].map((m) => [`m${m}`, totals(m)])) }, country: usdCents !== standardUsdCents ? country : null };
   }
 
   @Get('plans')
@@ -106,13 +110,17 @@ export class BillingController {
 
   /** Starts the payment for a plan; it is applied when the provider confirms it. */
   private async buy(auth: AuthContext, plan: PlanKey, body: PlanPayDto) {
-    if (!PLAN_MONTHS[plan].includes(body.months)) throw new BadRequestException(`Choose ${plan === 'creator_pass' ? '1 or 2 years' : '1, 3, 6 or 12 months'}.`);
+    const days = body.days;
+    const months = days ? 0 : body.months ?? 0;
+    if (days ? !PLAN_DAYS[plan].includes(days) : !PLAN_MONTHS[plan].includes(months)) {
+      throw new BadRequestException(days ? 'Only Plus can be bought by the day or the week.' : `Choose ${plan === 'creator_pass' ? '1 or 2 years' : plan === 'plus' ? 'a day, a week, or 1, 3, 6 or 12 months' : '1, 3, 6 or 12 months'}.`);
+    }
     await this.limits.consume(`pay:${auth.user.id}`, 10, 3600, 'Too many payment attempts. Please wait a little.');
-    const usdCents = planTotal(planPrice(await this.billing.settings(), plan, await this.country(auth)), plan, body.months);
-    const length = plan === 'creator_pass' ? `${body.months / 12} ${body.months === 12 ? 'year' : 'years'}` : `${body.months} ${body.months === 1 ? 'month' : 'months'}`;
+    const usdCents = planTotal(planPrice(await this.billing.settings(), plan, await this.country(auth)), plan, months, days);
+    const length = days ? (days === 1 ? '1 day' : '1 week') : plan === 'creator_pass' ? `${months / 12} ${months === 12 ? 'year' : 'years'}` : `${months} ${months === 1 ? 'month' : 'months'}`;
     const name = { premium: 'Premium', plus: 'Plus', family: 'Family & TV', creator_pass: 'Creator pass' }[plan];
     const returnPath = { premium: '/premium', plus: '/plans', family: '/plans', creator_pass: '/hub/pass' }[plan];
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: PLAN_PURPOSE[plan], method: body.method, phone: body.phone, months: body.months, usdCents, description: `Getplay ${name}, ${length}`, returnPath }));
+    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: PLAN_PURPOSE[plan], method: body.method, phone: body.phone, months: days ? undefined : months, days, usdCents, description: `Getplay ${name}, ${length}`, returnPath }));
     return { payment: paymentView(p) };
   }
 
@@ -139,11 +147,11 @@ export class BillingController {
       this.prisma.channel.findUnique({ where: { userId: auth.user.id }, select: { id: true, uploadCount: true } }),
       this.billing.settings(),
     ]);
-    const lastYear = channel ? await uploadsLastYear(this.prisma, channel.id) : 0;
-    const access = uploadAccess(u, channel?.uploadCount ?? 0, lastYear, b);
+    const [lastMonth, lastYear] = channel ? await Promise.all([uploadsLastMonth(this.prisma, channel.id), uploadsLastYear(this.prisma, channel.id)]) : [0, 0];
+    const access = uploadAccess(u, lastMonth, lastYear, b);
     return {
       pass: { active: access.pass, until: u.creatorPassUntil, includedWithPremium: access.pro },
-      canUpload: access.allowed, reason: access.reason, freeVideos: b.creatorFreeVideos, freeLeft: access.freeLeft, uploads: channel?.uploadCount ?? 0,
+      canUpload: access.allowed, reason: access.reason, freeVideos: b.creatorFreeVideos, freePer: 'month', freeLeft: access.freeLeft, uploads: channel?.uploadCount ?? 0, uploadsLastMonth: lastMonth,
       videosPerYear: b.creatorPassVideosPerYear, uploadsLastYear: lastYear, passLeft: access.passLeft,
       usdCents: b.creatorPassUsdCents, months: PLAN_MONTHS.creator_pass,
     };

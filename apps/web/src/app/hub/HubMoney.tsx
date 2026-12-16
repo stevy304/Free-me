@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import * as Icon from '@/components/icons';
 import { HubPayouts, type Withdrawal } from '@/components/hub/HubPayouts';
-import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { api } from '@/lib/client-api';
 import { usd } from '@/lib/money';
 import { useShell } from '@/components/shell/ShellContext';
@@ -87,13 +86,7 @@ export function HubMoney() {
         </dl>
         <p className="mt-3 text-sm text-muted">Shares apply to earned advertising revenue. Long-video allocations follow eligible ad delivery; the Moments pool follows eligible Moments views. Free promotions and undelivered ad funds do not generate earnings. A larger percentage does not guarantee higher income.</p>
       </section>
-      {!m.premium.active ? (
-        <section className="flex flex-col gap-4 rounded-3xl bg-[#071312] p-6 text-white sm:flex-row sm:items-center">
-          <VerifiedBadge size={52} kind="premium" />
-          <div className="flex-1"><p className="font-display text-[22px] font-extrabold">{t('money.partOfPremium')}</p><p className="text-[15px] text-[#c9d6d4]">{t('money.premiumPitch', { price: usd(p.premiumUsdCents, locale) })}</p></div>
-          <Link href="/premium" className="flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-[#e8b04a] to-[#d9962e] px-5 text-[14px] font-bold text-[#2a1a02]"><Icon.PremiumStar size={18} filled />{t('money.upgrade')}</Link>
-        </section>
-      ) : !m.joined ? (
+      {!m.joined ? (
         <section className="rounded-3xl border-2 border-brand bg-elevated p-6">
           <p className="font-display text-[22px] font-extrabold">{t('money.start')}</p>
           <ul className="mt-3 space-y-1.5 text-[15px] text-muted">
@@ -106,7 +99,6 @@ export function HubMoney() {
         </section>
       ) : (
         <>
-          {!m.earning && <p className="rounded-2xl bg-accent-soft px-4 py-3 text-[14px] text-on-accent-soft">{t('money.ended1')} <Link href="/premium" className="font-bold underline">{t('money.renew')}</Link> {t('money.ended2')}</p>}
           <EarningsHero todayCents={earn ? earn.estimatedCents : null} impressions={earn?.impressions ?? 0} availableCents={m.balance.availableCents} lifetimeCents={m.balance.lifetimeCents} earning={m.earning} locale={locale} daily={daily} />
           {earn && earn.activity.length > 0 && (
             <section className="rounded-3xl border border-line bg-elevated p-5 sm:p-6" aria-labelledby="activity-heading">
