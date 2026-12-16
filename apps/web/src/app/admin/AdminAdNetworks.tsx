@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import * as Icon from '@/components/icons';
 import { AreaChart } from '@/components/charts/Mini';
 import { api } from '@/lib/client-api';
+import { adManagerProblems, adManagerTag, googleAdsTxtLine, setupFromTags, type AdManagerSetup } from '@/lib/ad-manager';
 
 type Format = 'video' | 'audio';
 interface Preset { id: string; name: string; formats: Format[]; ecpmUsdCents: number; signUp: string; howToTag: string; payout: string; googleOnly: boolean }
@@ -36,12 +37,17 @@ export function AdminAdNetworks() {
   const [addPreset, setAddPreset] = useState('google');
   const [addFormat, setAddFormat] = useState<Format>('video');
   const [open, setOpen] = useState<string | null>(null);
+  const [gam, setGam] = useState<AdManagerSetup>({ networkCode: '', videoUnit: '', audioUnit: '', publisherId: '' });
+  const [gamNote, setGamNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const load = (v: View) => { setView(v); setNets(v.networks.map(toDraft)); setAdsTxt(v.adsTxt.join('\n')); setAppAdsTxt(v.appAdsTxt.join('\n')); setDirty(false); };
+  const load = (v: View) => {
+    setView(v); setNets(v.networks.map(toDraft)); setAdsTxt(v.adsTxt.join('\n')); setAppAdsTxt(v.appAdsTxt.join('\n')); setDirty(false);
+    setGam(setupFromTags(v.networks.find((n) => n.id === 'google-video')?.url, v.networks.find((n) => n.id === 'google-audio')?.url, v.adsTxt));
+  };
   useEffect(() => { api<View>('/admin/ad-networks').then(load).catch((e: Error) => setError(e.message)); }, []);
 
   const touch = () => { setDirty(true); setNotice(null); };
@@ -50,6 +56,24 @@ export function AdminAdNetworks() {
   const remove = (id: string) => { touch(); setNets((l) => l.filter((n) => n.id !== id)); };
   const preset = (id: string) => view?.presets.find((p) => p.id === id);
   const chosen = preset(addPreset);
+
+  /** Google Ad Manager first: builds its video (and audio) networks at the top of the list, and the ads.txt lines. */
+  const useGoogle = () => {
+    const problems = adManagerProblems(gam);
+    if (problems.length) { setGamNote(problems.join(' ')); return; }
+    const make = (format: Format, unit: string): Draft => {
+      const old = nets.find((n) => n.id === `google-${format}`);
+      return toDraft({ id: `google-${format}`, preset: 'google', name: `Google Ad Manager (${format})`, format, url: adManagerTag(gam.networkCode, unit, format), ecpmUsdCents: old ? cents(old.ecpm) : (format === 'audio' ? 100 : 50), enabled: old?.enabled ?? true });
+    };
+    const google = [make('video', gam.videoUnit), ...(gam.audioUnit.trim() ? [make('audio', gam.audioUnit)] : [])];
+    setNets((l) => [...google, ...l.filter((n) => n.id !== 'google-video' && n.id !== 'google-audio')]);
+    if (gam.publisherId.trim()) {
+      const line = googleAdsTxtLine(gam.publisherId);
+      const withLine = (text: string) => [line, ...text.split('\n').map((x) => x.trim()).filter((x) => x && !/^google\.com,/i.test(x))].join('\n');
+      setAdsTxt(withLine); setAppAdsTxt(withLine);
+    }
+    touch(); setGamNote('Google Ad Manager is at the top of the list. Press Save to start.');
+  };
 
   const add = () => {
     if (!chosen) return;
@@ -101,8 +125,36 @@ export function AdminAdNetworks() {
         <AreaChart values={daily} labels={view.days} locale="en" height={120} label="Network ads started per day" />
       </div>
 
+      <div className="mt-6 rounded-2xl border border-line bg-bg p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-[17px] font-semibold">Google Ad Manager</h3>
+            <p className="mt-1 max-w-2xl text-[14px] text-muted">The main network for video and audio ads. Type four values from your Ad Manager account; Getplay builds the ad tags and the ads.txt lines.</p>
+          </div>
+          <a href="https://admanager.google.com" target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover">Open Ad Manager<Icon.ExternalLink size={14} /></a>
+        </div>
+        <ol className="mt-3 grid gap-1 text-[13.5px] text-muted sm:grid-cols-2">
+          <li>1. Create an AdSense account, then sign up for Ad Manager with it.</li>
+          <li>2. Inventory → Ad units → New: one for video (e.g. getplay/preroll), one for audio (getplay/podcast).</li>
+          <li>3. Admin → Global settings: copy the network code.</li>
+          <li>4. AdSense → Account information: copy the publisher ID (pub-…).</li>
+        </ol>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {([['networkCode', 'Network code', '21812345678', 'numeric'], ['videoUnit', 'Video ad unit', 'getplay/preroll', 'text'], ['audioUnit', 'Audio ad unit (podcasts)', 'getplay/podcast', 'text'], ['publisherId', 'Publisher ID', 'pub-1234567890123456', 'text']] as const).map(([k, label, ph, mode]) => (
+            <label key={k} className="grid gap-1.5 text-[14px] font-medium">{label}
+              <input id={`gam-${k}`} value={gam[k]} inputMode={mode} placeholder={ph} onChange={(e) => { setGamNote(null); setGam((g) => ({ ...g, [k]: e.target.value.trim() })); }} className={field} />
+            </label>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button type="button" onClick={useGoogle} className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-[14px] font-semibold text-white hover:brightness-110"><Icon.Check size={17} />Use Google Ad Manager</button>
+          {gamNote && <p role="status" className="text-[14px] text-muted">{gamNote}</p>}
+        </div>
+        <p className="mt-3 text-[13px] text-muted">Payout: monthly once the balance (Ad Manager, AdSense and AdMob together) passes Google&apos;s threshold, to a bank account in your Payments settings. Put a USD account with a SWIFT code there. A PIN arrives by post the first time.</p>
+      </div>
+
       <h3 className="mt-7 text-[17px] font-semibold">Order of networks</h3>
-      {nets.length === 0 && <p className="mt-2 rounded-2xl border border-dashed border-line p-5 text-[14px] text-muted">No network yet: only local business ads play. Start with Google Ad Manager (video), then add a backup such as Adsterra.</p>}
+      {nets.length === 0 && <p className="mt-2 rounded-2xl border border-dashed border-line p-5 text-[14px] text-muted">No network yet: only local business ads play. Fill in Google Ad Manager above; add a backup below it later if Google leaves slots empty.</p>}
       <ol className="mt-2 grid gap-2">
         {nets.map((n, i) => {
           const p = preset(n.preset);

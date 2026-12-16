@@ -17,11 +17,13 @@ const ff = (...args: string[]) => execFileSync('ffmpeg', ['-hide_banner', '-logl
 const landscape = join(dir, 'Holiday_in_Musanze.mp4');
 const vertical = join(dir, 'dance.mov');
 const fake = join(dir, 'not-a-video.mp4');
+const tiny = join(dir, 'tiny.mp4');
 
 beforeAll(async () => {
   // ~10 MB (lossless) so the upload has several 5 MB parts.
   ff('-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', '-c:a', 'aac', '-shortest', landscape);
   ff('-f', 'lavfi', '-i', 'testsrc2=size=720x1280:rate=30:duration=3', '-c:v', 'libx264', '-preset', 'ultrafast', vertical);
+  ff('-f', 'lavfi', '-i', 'testsrc2=size=320x180:rate=25:duration=2', '-c:v', 'libx264', '-preset', 'ultrafast', tiny);
   writeFileSync(fake, 'this is text, not video');
   ctx = await makeApp({ redis: false, storageDir });
 }, 60_000);
@@ -36,9 +38,9 @@ async function creator(email = 'maker@example.com', handle = 'maker.films') {
   return agent;
 }
 
-async function upload(agent: ReturnType<typeof request.agent>, file: string, opts: { stopAfterFirst?: boolean } = {}) {
+async function upload(agent: ReturnType<typeof request.agent>, file: string, opts: { stopAfterFirst?: boolean; moment?: boolean } = {}) {
   const data = readFileSync(file);
-  const start = await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: file.split('/').pop(), sizeBytes: data.length }).expect(201);
+  const start = await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: file.split('/').pop(), sizeBytes: data.length, ...(opts.moment ? { moment: true } : {}) }).expect(201);
   const { videoId, partSize, partCount } = start.body;
   const numbers = Array.from({ length: partCount }, (_, i) => i + 1);
   const urls = (await agent.post(`/api/uploads/${videoId}/parts`).set('Origin', WEB).send({ partNumbers: numbers }).expect(200)).body.urls;
@@ -320,3 +322,14 @@ test('videos whose processing stopped are found for re-processing; finished ones
   const jobs = new MediaJobs(ctx.prisma, ctx.app.get(STORAGE), ctx.config, null);
   expect((await jobs.stuckVideos()).map((v) => v.id).sort()).toEqual([stuck.id, halfway.id].sort());
 });
+
+test('a Moment can be any shape (landscape too); only too small is refused', async () => {
+  const agent = await creator('dancer@example.com', 'dancer');
+  const wide = await upload(agent, landscape, { moment: true });
+  const w = await until(agent, wide.videoId, (x) => x.status === 'READY' || x.status === 'FAILED');
+  expect(w).toMatchObject({ status: 'READY', isShort: true, width: 1280, height: 720 });
+
+  const small = await upload(agent, tiny, { moment: true });
+  const s = await until(agent, small.videoId, (x) => x.status === 'FAILED');
+  expect(s.processingError).toMatch(/too small \(320×180\).*at least 240 pixels/);
+}, 120_000);

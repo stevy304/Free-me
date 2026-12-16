@@ -135,7 +135,7 @@ To make someone an administrator (everything, including every Premium feature su
 | `FAMILY_SEATS` | | `4` | People in a Family & TV plan, the holder included |
 | `SUBSCRIPTION_CREATOR_SHARE_PERCENT` | | `50` | Share of Plus and Family money paid to monetised creators, by members' watch time |
 | `CREATOR_PASS_VIDEOS_PER_YEAR` | | `50` | Uploads the Creator pass allows in any 365 days (Pro: no limit) |
-| `AIRTEL_CLIENT_ID`, `AIRTEL_CLIENT_SECRET` | | none | Airtel Money Collections (Airtel Africa developer portal). Both or neither |
+| `AIRTEL_CLIENT_ID`, `AIRTEL_CLIENT_SECRET` | | none | Airtel Money Collections (Airtel Africa developer portal). Both or neither. **Easier:** paste them in Administration → Secrets; Getplay finds out whether they are sandbox (UAT) or live keys and switches Airtel Money on |
 | `AIRTEL_BASE_URL` | | `https://openapiuat.airtel.africa` (sandbox) | `https://openapi.airtel.africa` when live |
 | `AIRTEL_COUNTRY`, `AIRTEL_CURRENCY` | | `RW`, `RWF` | Where the Airtel Money account is |
 | `AIRTEL_RATE_PER_USD` | | `MOMO_RATE_PER_USD` | RWF for one US dollar for Airtel charges |
@@ -160,7 +160,7 @@ To make someone an administrator (everything, including every Premium feature su
 | `SPARKS_MIN_WATCH_SECONDS` | | `30` | A Spark counts in the community pool only if the giver watched at least this much of the video (or finished it) |
 | `COMMUNITY_POOL_CREATOR_PERCENT` | | `55` | Share of the money entered in Administration → Money → Community pool (e.g. a month's AdSense earnings) that goes to monetised creators |
 | `COMMUNITY_POOL_WEIGHTS` | | `60,25,15` | How the community pool is split: percent by watch time, by valid Sparks, by valid views. Must add up to 100 |
-| `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` | for MTN MoMo | off | MTN MoMo **Collections** product: the primary subscription key and the API user and key from momodeveloper.mtn.com (sandbox) or the MTN partner portal (live). Set all three or none |
+| `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` | for MTN MoMo | off | MTN MoMo **Collections** product: the primary subscription key and the API user and key from momodeveloper.mtn.com (sandbox) or the MTN partner portal (live). Set all three or none. **Easier:** paste the subscription key alone in Administration → Secrets for the sandbox (Getplay makes the API user and key), or all three for live |
 | `MOMO_BASE_URL` | | `https://sandbox.momodeveloper.mtn.com` | Live: the address MTN gives you (e.g. `https://proxy.momoapi.mtn.com`) |
 | `MOMO_TARGET_ENVIRONMENT` | | `sandbox` | Live: your market, e.g. `mtnrwanda` |
 | `MOMO_CURRENCY` | | `RWF` | What MoMo charges in (the sandbox only accepts `EUR`) |

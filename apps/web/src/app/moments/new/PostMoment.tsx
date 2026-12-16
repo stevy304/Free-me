@@ -6,8 +6,11 @@ import * as Icon from '@/components/icons';
 import { api } from '@/lib/client-api';
 import { VideoUpload, type UploadSnapshot } from '@/lib/uploader';
 
-/** What makes a Moment (the API checks it again when it processes the file): vertical, and up to 3 minutes. */
+/** What makes a Moment (the API checks it again when it processes the file): any shape, at least 240 pixels on the shorter side, 1 second to 3 minutes. */
 const MOMENT_MAX_SECONDS = 180;
+/** The smallest Moment: 240 pixels on the shorter side (any shape), and 1 second. */
+const MOMENT_MIN_SIDE = 240;
+const MOMENT_MIN_SECONDS = 1;
 
 type Picked = { file: File; url: string; seconds: number; width: number; height: number };
 
@@ -24,7 +27,7 @@ function inspect(file: File): Promise<Picked> {
 }
 
 /**
- * Posting a Moment, free for every Space: choose a vertical video up to 3 minutes (checked before uploading), add a
+ * Posting a Moment, free for every Space: choose a video of any shape up to 3 minutes (checked before uploading), add a
  * caption, upload (resumable, in parts) and publish. Longer videos need an upgrade, an invitation or an approved
  * application; creators who have one are pointed to Creator Hub for those.
  */
@@ -54,7 +57,9 @@ export function PostMoment({ creator }: { creator: boolean }) {
     setProblem(null);
     try {
       const p = await inspect(file);
-      if (p.width > p.height) { URL.revokeObjectURL(p.url); setProblem(creator ? 'This video is landscape: post it from Creator Hub as a video. A Moment is vertical (9:16).' : 'This video is landscape. Moments are vertical (9:16): hold the phone upright.'); return; }
+      // Any shape (vertical, square or landscape) and any resolution above the minimum.
+      if (p.width && p.height && Math.min(p.width, p.height) < MOMENT_MIN_SIDE) { URL.revokeObjectURL(p.url); setProblem(`This video is too small (${p.width}×${p.height}). A Moment needs at least ${MOMENT_MIN_SIDE} pixels on its shorter side.`); return; }
+      if (p.seconds < MOMENT_MIN_SECONDS) { URL.revokeObjectURL(p.url); setProblem('This video is too short. A Moment is at least 1 second long.'); return; }
       if (p.seconds > MOMENT_MAX_SECONDS + 0.5) { URL.revokeObjectURL(p.url); setProblem(`This video is ${Math.floor(p.seconds / 60)} min ${Math.round(p.seconds % 60)} s long. A Moment is at most 3 minutes${creator ? ': post longer videos from Creator Hub.' : ': trim it and try again.'}`); return; }
       setPicked(p);
     } catch (e) { setProblem((e as Error).message); }
@@ -87,7 +92,8 @@ export function PostMoment({ creator }: { creator: boolean }) {
         <>
           <p className="mt-3 text-[15px]">Moments are free for every Space. Choose a video that is:</p>
           <ul className="mt-4 space-y-2 text-[15px]">
-            <li><b>Vertical</b>: the phone held upright (9:16)</li>
+            <li><b>Any shape</b>: vertical, square or landscape (vertical fills the screen best)</li>
+            <li><b>At least 240 pixels</b> on its shorter side</li>
             <li><b>Up to 3 minutes</b> long</li>
           </ul>
           <input ref={input} type="file" accept="video/*" className="sr-only" aria-label="Choose a video" onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ''; }} />
@@ -102,9 +108,9 @@ export function PostMoment({ creator }: { creator: boolean }) {
       ) : (
         <>
           <div className="mt-5 flex gap-4">
-            <video src={picked.url} muted playsInline loop autoPlay className="aspect-[9/16] w-32 shrink-0 rounded-xl bg-black object-cover" aria-label="Your Moment" />
+            <video src={picked.url} muted playsInline loop autoPlay className="aspect-[9/16] w-32 shrink-0 rounded-xl bg-black object-contain" aria-label="Your Moment" />
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-muted">{Math.floor(picked.seconds / 60)}:{String(Math.round(picked.seconds % 60)).padStart(2, '0')} · vertical · a Moment</p>
+              <p className="text-[13px] text-muted">{Math.floor(picked.seconds / 60)}:{String(Math.round(picked.seconds % 60)).padStart(2, '0')} · {picked.width > picked.height ? 'landscape' : picked.width === picked.height ? 'square' : 'vertical'} · a Moment</p>
               <label className="mt-2 block text-[13px] font-semibold" htmlFor="moment-caption">Caption</label>
               <textarea id="moment-caption" rows={5} maxLength={2000} value={caption} onChange={(e) => setCaption(e.target.value)} disabled={busy} placeholder="What is happening? Add #tags"
                 className="mt-1.5 w-full resize-none rounded-xl border border-line bg-elevated p-3 text-[16px] focus:border-brand focus:outline-none" />

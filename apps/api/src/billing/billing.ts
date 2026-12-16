@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Prisma, type Campaign, type Payment, type PrismaClient, type User } from '@prisma/client';
 import { adRevenuePolicy, allocatePool, splitRevenue } from '@getplay/shared';
 import type { AppConfig, BillingConfig } from '../config/config';
+import { mobileMoneyVersion, withMobileMoney } from './mobile-money';
 import { createProviders, currencyDigits, ProviderError, type PaymentProvider, type ProviderName } from './providers';
 import { type MailService, noticeMail } from '../mail/mail.service';
 
@@ -135,7 +136,7 @@ const MANUAL_WAIT = 7 * DAY;
  */
 export class Billing {
   private readonly log = new Logger('Billing');
-  private cache: { at: number; settings: EffectiveBilling; providers: Partial<Record<ProviderName, PaymentProvider>> } | null = null;
+  private cache: { at: number; version: number; settings: EffectiveBilling; providers: Partial<Record<ProviderName, PaymentProvider>> } | null = null;
   constructor(private readonly prisma: PrismaClient, private readonly config: AppConfig) {}
 
   /** Prices and payment methods in force: the environment, overridden by what administrators saved in the app. */
@@ -144,9 +145,10 @@ export class Billing {
   /** After administrators change the settings (other servers pick them up within 15 seconds). */
   invalidate() { this.cache = null; }
   private async load() {
-    if (this.cache && Date.now() - this.cache.at < 15_000) return this.cache;
-    const settings = effective(this.config, await loadStored(this.prisma, this.config));
-    this.cache = { at: Date.now(), settings, providers: createProviders(settings) };
+    if (this.cache && Date.now() - this.cache.at < 15_000 && this.cache.version === mobileMoneyVersion()) return this.cache;
+    const version = mobileMoneyVersion();
+    const settings = await withMobileMoney(this.prisma, this.config, effective(this.config, await loadStored(this.prisma, this.config)));
+    this.cache = { at: Date.now(), version, settings, providers: createProviders(settings) };
     return this.cache;
   }
 
