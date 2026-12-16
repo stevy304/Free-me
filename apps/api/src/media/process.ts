@@ -55,6 +55,9 @@ async function walk(dir: string): Promise<string[]> {
  * → remaining rungs through 720p → 1080p and above. One decode feeds every rung of a pass. Re-running is safe: every
  * output overwrites the same keys and rendition rows are upserted.
  */
+/** The smallest Moment: pixels on its shorter side, whatever its shape. */
+const MOMENT_MIN_SIDE = 240;
+
 export class VideoProcessor {
   private readonly log = new Logger('Transcode');
   constructor(private readonly prisma: PrismaClient, private readonly storage: Storage, private readonly config: AppConfig,
@@ -116,10 +119,16 @@ export class VideoProcessor {
         podcast = true;
         info = await probe(this.config.media.ffprobePath, source2);
       }
-      const isShort = info.durationSeconds <= 180 && info.height >= info.width;
-      // Uploaded as a free Moment (any Space) but it is not one: only accounts that may post longer videos keep it.
+      // A Moment is any shape (vertical, square or landscape) up to 3 minutes. Uploaded as a Moment, it stays one;
+      // uploaded as a video, a short vertical one also shows in Moments.
+      const isShort = info.durationSeconds <= 180 && (video.isShort || info.height >= info.width);
+      if (part === 'playable' && video.isShort && !video.isAd && !podcast) {
+        if (Math.min(info.width, info.height) < MOMENT_MIN_SIDE) throw new MediaError(`This video is too small (${info.width}×${info.height}). A Moment needs at least ${MOMENT_MIN_SIDE} pixels on its shorter side.`);
+        if (info.durationSeconds < 1) throw new MediaError('This video is too short. A Moment is at least 1 second long.');
+      }
+      // Uploaded as a free Moment (any Space) but too long: only accounts that may post longer videos keep it.
       if (part === 'playable' && video.isShort && !video.isAd && !(isShort && !podcast) && !hasRole(video.channel.user, 'CREATOR')) {
-        throw new MediaError(`This is not a Moment: ${info.width > info.height ? 'it is landscape' : `it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long`}. ${LONG_VIDEO_RULE}`);
+        throw new MediaError(`This is not a Moment: it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long. ${LONG_VIDEO_RULE}`);
       }
       const ladder = planLadder(info.width, info.height, info.fps);
       const first = ladder.filter((r) => r.short <= 480).at(-1) ?? ladder[0];

@@ -66,62 +66,61 @@ export default async function Channel({ params, searchParams }: { params: Promis
     ...(paid || counts.members ? [['members', t('space.tab.members'), counts.members] as [Tab, string, number]] : []),
     ['about', t('space.tab.about'), null],
   ];
-  const stat = (n: number | string, label: string) => <span className="whitespace-nowrap"><b className="font-semibold text-ink">{compactNumber(n, locale)}</b> {label}</span>;
 
   return (
     <div className="mx-auto max-w-[1284px] pb-10 sm:px-6">
-      {/* Banner: edge to edge on phones, rounded on computers. */}
-      <div className="relative">
-        {c.bannerUrl
-          ? <img src={c.bannerUrl} alt="" className="aspect-[3/1] w-full object-cover sm:facet-lg sm:mt-3 sm:aspect-[6/1]" />
-          : <div aria-hidden="true" className="imigongo-wall aspect-[4/1] w-full sm:facet-lg sm:mt-3 sm:aspect-[6/1]" />}
-        {viewer.isOwner && !c.bannerUrl && (
-          <Link href="/settings#channel" className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[rgb(20_17_15/0.7)] px-3 py-1.5 text-[12px] font-semibold text-white backdrop-blur hover:bg-[rgb(20_17_15/0.85)]"><Icon.ImageAdd size={15} />{t('space.addBanner')}</Link>
-        )}
-      </div>
-
-      <header className="px-4 sm:px-0">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
-          <div className="relative z-10 -mt-10 w-fit rounded-full bg-[var(--bg)] p-1 sm:-mt-14 sm:p-1.5">
-            <div className="hidden sm:block"><Avatar name={c.name} src={c.avatarUrl} size={148} /></div>
-            <div className="sm:hidden"><Avatar name={c.name} src={c.avatarUrl} size={88} /></div>
-          </div>
-          <div className="min-w-0 flex-1 sm:pb-1">
-            <h1 className="flex items-center gap-2 font-display text-[26px] font-extrabold leading-tight tracking-tight sm:text-[36px]">
-              <span className="truncate">{c.name}</span>{c.isVerified && <VerifiedBadge size={22} kind={c.badge} />}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] text-muted">
-              <span className="font-medium text-ink">@{c.handle}</span>
-              <span aria-hidden="true">·</span>{followersLabel(c.followerCount, locale)}
-              {counts.videos > 0 && <><span aria-hidden="true">·</span>{stat(counts.videos, t(counts.videos === 1 ? 'space.stat.video.one' : 'space.stat.video.other'))}</>}
-              {counts.moments > 0 && <><span aria-hidden="true">·</span>{stat(counts.moments, t(counts.moments === 1 ? 'space.stat.moment.one' : 'space.stat.moment.other'))}</>}
-            </p>
-            {paid && c.earning?.priceUsdCents ? (
-              <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-ink"><Icon.Lock size={13} className="text-accent" />{t('space.paidBadge', { price: usd(c.earning.priceUsdCents, locale) })}</p>
-            ) : null}
-          </div>
+      {/* Profile head, as on TikTok: no banner; picture, name and handle, the three numbers, then the buttons and bio.
+          Centred on phones; picture on the left on computers. */}
+      <header className="px-4 pt-6 sm:flex sm:items-start sm:gap-8 sm:px-0 sm:pt-8">
+        <div className="mx-auto w-fit shrink-0 sm:mx-0">
+          <div className="hidden sm:block"><Avatar name={c.name} src={c.avatarUrl} size={168} /></div>
+          <div className="sm:hidden"><Avatar name={c.name} src={c.avatarUrl} size={96} /></div>
         </div>
-        {c.description && <Link href={href('about')} className="mt-3 line-clamp-2 max-w-2xl text-[14px] leading-relaxed text-muted hover:text-ink">{c.description}</Link>}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {viewer.isOwner ? <>
-            <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={18} />{t('space.post')}</Link>
-            <Link href="/hub" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Hub size={18} />{t('watch.creatorHub')}</Link>
-            <Link href="/settings#channel" className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Pencil size={17} />{t('space.edit')}</Link>
-          </> : <>
-            <FollowButton handle={c.handle} initial={viewer.following} initialCount={c.followerCount} />
-            <JoinSpace handle={c.handle} name={c.name} />
-            <Link href={`/messages?to=${encodeURIComponent(c.handle)}`} aria-label={t('space.message')} className="facet-sm inline-flex h-10 items-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Message size={18} /><span className="max-sm:hidden">{t('space.message')}</span></Link>
-          </>}
+        <div className="min-w-0 flex-1 text-center sm:text-left">
+          <h1 className="mt-3 flex items-center justify-center gap-1.5 font-display text-[21px] font-extrabold leading-tight tracking-tight sm:mt-1 sm:justify-start sm:text-[30px]">
+            <span className="truncate">{c.name}</span>{c.isVerified && <VerifiedBadge size={20} kind={c.badge} />}
+          </h1>
+          <p className="mt-0.5 text-[14px] font-medium text-muted sm:text-[16px]">@{c.handle}</p>
+
+          <dl className="mx-auto mt-4 flex w-fit items-stretch sm:mx-0 sm:mt-3 sm:gap-6" aria-label={c.name}>
+            {([
+              [c.followerCount, t('space.stat.followers')],
+              [Number(c.totalViews), t('space.stat.views')],
+              [counts.videos + counts.moments, t('space.stat.posts')],
+            ] as const).map(([n, label], i) => (
+              <div key={label} className={`flex flex-col-reverse items-center px-5 sm:flex-row-reverse sm:items-baseline sm:gap-1.5 sm:px-0 ${i ? 'border-l border-line sm:border-0' : ''}`}>
+                <dt className="text-[13px] text-muted sm:text-[15px]">{label}</dt>
+                <dd className="text-[17px] font-bold tabular-nums text-ink sm:text-[17px]">{compactNumber(n, locale)}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-4 flex flex-wrap items-start justify-center gap-2 sm:justify-start">
+            {viewer.isOwner ? <>
+              <Link href="/settings#channel" className="facet-sm inline-flex h-10 min-w-[132px] items-center justify-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Pencil size={17} />{t('space.edit')}</Link>
+              <Link href="/moments/new" className="facet-sm inline-flex h-10 items-center justify-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={18} />{t('space.post')}</Link>
+              <Link href="/hub" aria-label={t('watch.creatorHub')} className="facet-sm inline-flex h-10 items-center justify-center gap-2 bg-surface px-3 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Hub size={18} /><span className="max-sm:hidden">{t('watch.creatorHub')}</span></Link>
+            </> : <>
+              <FollowButton handle={c.handle} initial={viewer.following} initialCount={c.followerCount} wide />
+              <Link href={`/messages?to=${encodeURIComponent(c.handle)}`} className="facet-sm inline-flex h-10 items-center justify-center gap-2 bg-surface px-4 text-[14px] font-semibold hover:bg-surface-hover"><Icon.Message size={18} />{t('space.message')}</Link>
+              <JoinSpace handle={c.handle} name={c.name} />
+            </>}
+          </div>
+
+          {c.description && <Link href={href('about')} className="mx-auto mt-4 line-clamp-3 max-w-md whitespace-pre-line text-[14px] leading-relaxed text-ink sm:mx-0 sm:max-w-2xl">{c.description}</Link>}
+          {paid && c.earning?.priceUsdCents ? (
+            <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-[12px] font-semibold text-ink"><Icon.Lock size={13} className="text-accent" />{t('space.paidBadge', { price: usd(c.earning.priceUsdCents, locale) })}</p>
+          ) : null}
+          {!viewer.isOwner && <div className="mt-3 flex justify-center sm:justify-start"><CreatorSupport handle={c.handle} owner={false} /></div>}
         </div>
-        {!viewer.isOwner && <CreatorSupport handle={c.handle} owner={false} />}
       </header>
 
-      <nav className="sticky top-14 z-20 sm:top-16 mt-5 flex gap-1 overflow-x-auto border-b border-line bg-[var(--bg)] px-2 [scrollbar-width:none] sm:px-0" aria-label={c.name}>
+      <nav className="sticky top-14 z-20 sm:top-16 mt-6 flex gap-1 overflow-x-auto border-b border-line bg-[var(--bg)] px-2 [scrollbar-width:none] sm:px-0" aria-label={c.name}>
         {tabs.map(([t, label, n]) => (
           <Link key={t} href={href(t)} scroll={false} aria-current={tab === t ? 'page' : undefined}
-            className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-[15px] font-semibold transition-colors ${tab === t ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
-            {t === 'members' && <Icon.Lock size={14} />}{label}{n !== null && n > 0 && <span className="rounded-full bg-surface px-1.5 text-[12px] font-medium tabular-nums text-muted">{compactNumber(n, locale)}</span>}
+            className={`-mb-px flex flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap border-b-2 px-2.5 py-3 text-[14px] sm:flex-none sm:px-3 sm:text-[15px] font-semibold transition-colors ${tab === t ? 'border-accent text-ink' : 'border-transparent text-muted hover:text-ink'}`}>
+            {t === 'members' && <Icon.Lock size={14} />}{label}{n !== null && n > 0 && <span className="max-sm:hidden rounded-full bg-surface px-1.5 text-[12px] font-medium tabular-nums text-muted">{compactNumber(n, locale)}</span>}
           </Link>
         ))}
       </nav>

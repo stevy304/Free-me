@@ -97,12 +97,15 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
     if (!viewer) { signIn(); return; }
     window.location.href = `/messages?to=${encodeURIComponent(v.channel.handle)}`;
   };
+  // Landscape and square Moments are shown whole (black above and below), vertical ones fill the screen.
+  const [wide, setWide] = useState(false);
   const action = 'flex w-full flex-col items-center gap-0.5 sm:gap-1 transition-transform hover:scale-105 [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] sm:[text-shadow:none]';
 
   return (
     <section className="relative flex h-full snap-start snap-always items-center justify-center gap-4 sm:py-3" aria-label={v.title} data-vid={v.id} data-src="moments">
       <div className="relative h-full w-full overflow-hidden bg-black sm:aspect-[9/16] sm:w-auto sm:max-h-[calc(100dvh-6.5rem)] sm:facet-lg">
-        <video ref={el} loop playsInline poster={v.thumbnailUrl ?? undefined} className="h-full w-full object-cover"
+        <video ref={el} loop playsInline poster={v.thumbnailUrl ?? undefined} className={`h-full w-full ${wide ? 'object-contain' : 'object-cover'}`}
+          onLoadedMetadata={(e) => setWide(e.currentTarget.videoWidth > e.currentTarget.videoHeight)}
           onClick={() => { const x = el.current!; if (x.paused) x.play().catch(() => undefined); else x.pause(); }} onPlay={() => setPaused(false)} onPause={() => { setPaused(true); void counts.current?.flush(); }} onTimeUpdate={onTime} />
         <div className="absolute inset-x-0 top-[calc(3.25rem+env(safe-area-inset-top))] flex justify-between p-3 md:top-0">
           <button type="button" onClick={() => { const x = el.current!; if (x.paused) x.play().catch(() => undefined); else x.pause(); }} aria-label={paused ? 'Play' : 'Pause'} className="grid h-9 w-9 place-items-center text-white [filter:drop-shadow(0_1px_2px_rgb(0_0_0/0.6))] sm:facet-sm sm:bg-[rgb(20_17_15/0.55)] sm:backdrop-blur sm:[filter:none]">{paused ? <Icon.Play size={20} /> : <Icon.Pause size={20} />}</button>
