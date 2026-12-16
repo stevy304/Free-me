@@ -45,7 +45,8 @@ test('a creator signs in, creates a channel; a viewer tunes in, edits their prof
   await viewer.getByRole('button', { name: 'Tune in', exact: true }).click();
   await expect(viewer.getByRole('button', { name: 'Tuned in' })).toBeVisible();
   await viewer.reload();
-  await expect(viewer.getByText('1 tuned in').first()).toBeVisible();
+  // The Space header's numbers (Followers · Views · Posts).
+  await expect(viewer.locator('dl > div', { hasText: 'Followers' }).getByText('1', { exact: true })).toBeVisible();
   await viewer.goto('/following');
   await expect(viewer.getByRole('main').getByText('End to End Kitchen')).toBeVisible();
 
