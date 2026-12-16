@@ -7,6 +7,7 @@ import { api } from '@/lib/client-api';
 import { formatBytes, formatEta } from '@/lib/uploader';
 import { useUploads } from './UploadsContext';
 import { VideoDetailsForm, prepareThumbnail } from './VideoDetailsForm';
+import { LocalPreview } from './LocalPreview';
 import type { UploadKind } from './UploadsContext';
 import type { HubVideo } from './types';
 import { useRealtime } from '@/lib/realtime';
@@ -130,8 +131,8 @@ export function UploadDialog() {
   const bar = snap ? (snap.state === 'done' ? (video?.processingProgress ?? 0) : snap.state === 'compressing' ? (snap.compress?.progress ?? 0) * 100 : snap.total ? (snap.sent / snap.total) * 100 : 0) : 0;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="launchpad-title">
-      <div className="flex h-full w-full max-w-[960px] flex-col overflow-hidden bg-elevated sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="launchpad-title">
+      <div className="glass-menu flex h-full w-full max-w-[960px] flex-col overflow-hidden text-ink sm:h-auto sm:border sm:border-line sm:max-h-[92dvh] sm:rounded-2xl">
         <header className="flex items-center justify-between border-b border-line px-6 py-4">
           <div className="min-w-0">
             <h2 id="launchpad-title" className="text-[20px] font-semibold">{t('upload.launchpad')}</h2>
@@ -165,7 +166,11 @@ export function UploadDialog() {
             ) : (
               <>
                 <div className="grid h-32 w-32 place-items-center rounded-full bg-surface text-muted">{kind === 'moment' ? <Icon.Moments size={52} strokeWidth={1.4} /> : <Icon.Upload size={52} strokeWidth={1.4} />}</div>
-                <p className="mt-6 text-[15px]">{kind === 'moment' ? t('upload.dropMoment') : t('upload.dropVideo')}</p>
+                <p className="mt-6 text-[15px]">
+                  {/* Phones cannot drag files: there it says to choose one. */}
+                  <span className="max-sm:hidden">{kind === 'moment' ? t('upload.dropMoment') : t('upload.dropVideo')}</span>
+                  <span className="sm:hidden">{kind === 'moment' ? t('upload.pickMoment') : t('upload.pickVideo')}</span>
+                </p>
                 <p className="mt-1 text-[13px] text-muted">{kind === 'moment' ? t('upload.momentHint') : t('upload.privateHint')}</p>
                 <button type="button" onClick={() => input.current?.click()} className="mt-6 h-10 rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand hover:opacity-90">{t('upload.selectFile')}</button>
                 <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => { pick(e.target.files); e.target.value = ''; }} />
@@ -194,8 +199,14 @@ export function UploadDialog() {
             <aside className="lg:w-[320px] lg:shrink-0">
               <div className="overflow-hidden rounded-xl bg-surface">
                 <div className="grid aspect-video place-items-center bg-black/80 text-[13px] text-white/80">
-                  {video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" /> : snap?.state === 'done' ? <span className="flex items-center gap-2"><Icon.Spinner size={16} className="animate-spin" />{t('upload.processing')}</span> : t('upload.uploadingDots')}
+                  {/* Until the server has a playable version, the creator watches their own file from this device. */}
+                  {playable && video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" />
+                    : <LocalPreview file={snap?.state === 'cancelled' ? null : item.upload.original} className="h-full w-full bg-black object-contain"
+                        fallback={video?.thumbnailUrl ? <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" /> : snap?.state === 'done' ? <span className="flex items-center gap-2"><Icon.Spinner size={16} className="animate-spin" />{t('upload.processing')}</span> : t('upload.uploadingDots')} />}
                 </div>
+                {video && !playable && video.visibility !== 'PRIVATE' && ['UPLOADING', 'PROCESSING'].includes(video.status) && snap?.state !== 'error' && snap?.state !== 'cancelled' && (
+                  <p role="status" className="flex gap-2 bg-brand-soft px-3 py-2 text-[13px] leading-5 text-brand"><Icon.CheckCircle size={16} className="mt-0.5 shrink-0" />{t('upload.publishedLocal')}</p>
+                )}
                 <div className="space-y-2 p-3 text-[13px]">
                   {video && <div><p className="text-muted">{t('upload.videoLink')}</p>{playable ? <Link href={`/watch?v=${video.id}`} target="_blank" className="flex items-center gap-1 break-all text-brand">{t('upload.openVideo')}<Icon.ExternalLink size={13} /></Link> : <p className="break-all text-faint">/watch?v={video.id}</p>}</div>}
                   <div><p className="text-muted">{t('upload.file')}</p><p className="break-all">{item.upload.original.name} · {formatBytes(item.upload.original.size)}{item.upload.file !== item.upload.original ? ` · ${t('upload.sendingCopy', { size: formatBytes(item.upload.file.size) })}` : ''}</p></div>

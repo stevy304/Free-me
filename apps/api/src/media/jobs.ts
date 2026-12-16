@@ -20,6 +20,7 @@ import { MediaError, VideoProcessor } from './process';
 import type { Storage } from './storage';
 import type { ChunkRunner } from './chunks';
 import { ViewCounter } from './views';
+import { ReachCounter } from './sources';
 import { ProgressBuffer } from './progress';
 import { fingerprintFile, saveFingerprint } from './content-id';
 
@@ -37,6 +38,8 @@ export class MediaJobs {
   private readonly log = new Logger('MediaJobs');
   readonly processor: VideoProcessor;
   readonly views: ViewCounter;
+  /** Impressions and traffic sources (media/sources.ts), flushed with the views. */
+  readonly reach: ReachCounter;
   /** Resume positions saved by players, written to the database in batches with the views (see progress.ts). */
   readonly progress: ProgressBuffer;
   private readonly localLocks = new Set<string>();
@@ -48,6 +51,7 @@ export class MediaJobs {
     chunks: ChunkRunner | null = null) {
     this.processor = new VideoProcessor(prisma, storage, config, chunks);
     this.views = new ViewCounter(prisma, redis);
+    this.reach = new ReachCounter(prisma, redis);
     this.progress = new ProgressBuffer(prisma, redis);
   }
 

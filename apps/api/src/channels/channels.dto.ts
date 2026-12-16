@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
-import { CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX } from '@free-me/shared';
+import { CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX } from '@getplay/shared';
 
 export class CreateChannelDto {
   @ApiProperty({ example: 'uwase.music', description: 'Unique handle, shown as @handle' }) @IsString() @MaxLength(31) handle!: string;

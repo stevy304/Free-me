@@ -40,11 +40,11 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const { locale } = useShell();
   const params = useSearchParams();
   const [plans, setPlans] = useState<Plans | null>(null);
-  const [list, setList] = useState<{ business: { name: string; country: string } | null; campaigns: Campaign[] } | null>(null);
+  const [list, setList] = useState<{ business: { name: string; country: string; creditCents?: number } | null; campaigns: Campaign[] } | null>(null);
   const [adVideos, setAdVideos] = useState<HubVideo[]>([]);
   const [spaceVideos, setSpaceVideos] = useState<HubVideo[]>([]);
   const [uploads, setUploads] = useState<Array<{ key: number; upload: VideoUpload; snap: UploadSnapshot }>>([]);
-  const [form, setForm] = useState({ businessName: '', country: viewer.profile?.country ?? null as string | null, headline: '', destinationUrl: 'https://', videoId: '', funds: '', days: 7, placements: '', channels: '', target: null as string | null });
+  const [form, setForm] = useState({ businessName: '', country: viewer.profile?.country ?? null as string | null, headline: '', action: 'WEBSITE' as 'WEBSITE' | 'MESSAGE' | 'NONE', destinationUrl: 'https://', videoId: '', funds: '', days: 7, placements: '', channels: '', target: null as string | null });
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<Campaign | null>(null);
   // Add funds: which paid ad, and how much (dollars, as typed).
@@ -59,7 +59,12 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
 
   const loadVideos = useCallback(async () => {
     if (!viewer.channel) return;
-    const [ads, space] = await Promise.all([api<{ videos: HubVideo[] }>('/hub/videos?ads=true'), api<{ videos: HubVideo[] }>('/hub/videos')]);
+    // Ad videos work for every account; the Space's own videos (to promote one) only for creators, so an account
+    // that only advertises still gets Ad Studio, just without that list.
+    const [ads, space] = await Promise.all([
+      api<{ videos: HubVideo[] }>('/hub/videos?ads=true'),
+      api<{ videos: HubVideo[] }>('/hub/videos').catch(() => ({ videos: [] as HubVideo[] })),
+    ]);
     setAdVideos(ads.videos); setSpaceVideos(space.videos.filter(usableVideo));
   }, [viewer.channel]);
   const load = useCallback(async () => {
@@ -106,15 +111,15 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const create = async () => {
     setBusy(true); setError(null);
     try {
-      const r = await api<{ campaign: Campaign }>('/ads/campaigns', { body: { businessName: form.businessName, country: form.country, headline: form.headline, destinationUrl: form.destinationUrl, videoId: form.videoId, budgetUsdCents: Math.round(Number(form.funds) * 100), days: form.days, targetCountries: form.target ? [form.target] : [], targetVideoIds: form.placements.split(/[,\s]+/).filter(Boolean).map((value) => value.match(/\/watch\/([^/?#]+)/)?.[1] ?? value), targetChannelHandles: form.channels.split(/[,\s]+/).filter(Boolean) } });
+      const r = await api<{ campaign: Campaign }>('/ads/campaigns', { body: { businessName: form.businessName, country: form.country, headline: form.headline, action: form.action, ...(form.action === 'WEBSITE' ? { destinationUrl: form.destinationUrl } : {}), videoId: form.videoId, budgetUsdCents: Math.round(Number(form.funds) * 100), days: form.days, targetCountries: form.target ? [form.target] : [], targetVideoIds: form.placements.split(/[,\s]+/).filter(Boolean).map((value) => value.match(/\/watch\/([^/?#]+)/)?.[1] ?? value), targetChannelHandles: form.channels.split(/[,\s]+/).filter(Boolean) } });
       setCreating(false); setPaying(r.campaign); await load();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
   const isAdmin = viewer.user.roles.includes('ADMIN');
-  /** Administrators can run an ad without payment (tests, partners, Free Me's own ads): it runs at $0 a day. */
+  /** Administrators can run an ad without payment (tests, partners, Getplay's own ads): it runs at $0 a day. */
   const startFree = async (c: Campaign) => {
     setError(null);
-    try { await api(`/admin/billing/campaigns/${c.id}/review`, { body: { approve: true, free: true } }); setNotice('Running now, without payment. It plays before videos of Spaces in the monetisation programme.'); await load(); }
+    try { await api(`/admin/billing/campaigns/${c.id}/review`, { body: { approve: true, free: true } }); setNotice('Running now, without payment. It plays before every video and between Moments.'); await load(); }
     catch (e) { setError((e as Error).message); }
   };
   const act = async (c: Campaign, what: 'pause' | 'delete') => {
@@ -140,6 +145,20 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
   const spent = paidAds.reduce((n, c) => n + (c.spentCents ?? 0), 0);
   const left = Math.max(0, added - spent);
   const remainingImpressions = paidAds.reduce((n, c) => n + (c.cpmCents ? Math.floor(Math.max(0, c.totalCents - (c.spentCents ?? 0)) * 1000 / c.cpmCents) : 0), 0);
+  const credit = list.business?.creditCents ?? 0;
+  /** Pays from the account's ad credit (given by Getplay): paid at once, no card or phone needed. */
+  const payWithCredit = async (cents: number, path: string, body: Record<string, unknown>, done: (p: Payment) => void) => {
+    setBusy(true); setError(null);
+    try { done((await api<{ payment: Payment }>(path, { body: { ...body, method: 'credit' } })).payment); }
+    catch (e) { setError((e as Error).message); }
+    finally { setBusy(false); }
+  };
+  const creditButton = (cents: number, path: string, body: Record<string, unknown>, done: (p: Payment) => void) => credit >= cents && (
+    <div className="mb-4 rounded-2xl border border-brand bg-brand-soft p-4">
+      <p className="text-[14px]"><b>{usd(credit, locale)}</b> of ad credit available. Paying {usd(cents, locale)} with it leaves {usd(credit - cents, locale)}.</p>
+      <button type="button" disabled={busy} onClick={() => void payWithCredit(cents, path, body, done)} className="mt-3 flex h-11 items-center gap-2 rounded-2xl bg-brand px-5 text-[14px] font-bold text-on-brand disabled:opacity-50"><Icon.Wallet size={18} />Pay {usd(cents, locale)} with ad credit</button>
+    </div>
+  );
   const topUpAd = topUp ? list.campaigns.find((c) => c.id === topUp.id) ?? null : null;
   const topUpCents = Math.round(Number(topUp?.amount || 0) * 100);
   const openTopUp = (c?: Campaign) => {
@@ -191,6 +210,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
                 <h2 id="funds-heading" className="flex items-center gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-muted"><Icon.Wallet size={16} />Ad funds</h2>
                 <p className="mt-1 font-display text-[34px] font-extrabold leading-none tabular-nums">{usd(left, locale)}</p>
                 <p className="mt-1.5 text-[14px] text-muted">left to spend · about <b className="text-ink">{remainingImpressions.toLocaleString(locale)} more impressions</b> across campaigns at their booked rates</p>
+                {credit > 0 && <p className="mt-1.5 text-[14px] text-muted">Plus <b className="text-ink">{usd(credit, locale)} of ad credit</b> to pay for new ads or add funds.</p>}
               </div>
               <button type="button" onClick={() => openTopUp()} className="flex h-12 items-center gap-2 rounded-2xl bg-brand px-5 text-[15px] font-bold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />Add funds</button>
             </div>
@@ -226,7 +246,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
               </div>
               <p className="mt-3 text-[15px]"><b className="font-display text-[20px]">{usd(topUpCents, locale)}</b> = about <b>{Math.floor((topUpCents * 1000) / (topUpAd.cpmCents ?? cpm)).toLocaleString(locale)} more impressions</b> for “{topUpAd.headline}”</p>
               {topUpCents >= minimum
-                ? <div className="mt-4 max-w-lg"><PayPanel key={topUp.id} usdCents={topUpCents} plans={plans} label="Add funds" onPaid={() => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}”.`); void load(); }} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${topUp.id}/funds`, { body: { method, phone, usdCents: topUpCents } })).payment} /></div>
+                ? <div className="mt-4 max-w-lg">{creditButton(topUpCents, `/ads/campaigns/${topUp.id}/funds`, { usdCents: topUpCents }, () => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}” from your ad credit.`); void load(); })}<PayPanel key={topUp.id} usdCents={topUpCents} plans={plans} label="Add funds" onPaid={() => { setTopUp(null); setNotice(`Funds added to “${topUpAd.headline}”.`); void load(); }} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${topUp.id}/funds`, { body: { method, phone, usdCents: topUpCents } })).payment} /></div>
                 : <p className="mt-3 text-[13px] text-danger">Add at least {usd(minimum, locale)}.</p>}
             </section>
           )}
@@ -283,7 +303,16 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
                 <label className="block"><span className="text-[13px] font-semibold">Business name</span><input className={`mt-1 ${inputClass}`} value={form.businessName} onChange={(e) => setForm({ ...form, businessName: e.target.value })} maxLength={100} /></label>
                 <label className="block"><span className="text-[13px] font-semibold">Business country</span><span className="mt-1 block"><CountrySelect value={form.country} onChange={(country) => setForm({ ...form, country })} emptyLabel="Choose" /></span></label>
                 <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Headline</span><input className={`mt-1 ${inputClass}`} value={form.headline} onChange={(e) => setForm({ ...form, headline: e.target.value })} maxLength={90} placeholder="What you offer, in a few words" /></label>
-                <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Website (where “Visit” goes)</span><input className={`mt-1 ${inputClass}`} value={form.destinationUrl} onChange={(e) => setForm({ ...form, destinationUrl: e.target.value })} inputMode="url" /></label>
+                <fieldset className="sm:col-span-2"><legend className="text-[13px] font-semibold">Button under the ad</legend>
+                  <div role="radiogroup" className="mt-1 grid gap-2 sm:grid-cols-3">
+                    {([['WEBSITE', 'Visit website', 'Opens your website', Icon.Globe], ['MESSAGE', 'Send message', 'Viewers message your Space on Getplay', Icon.Message], ['NONE', 'No button', 'Just your name and picture', Icon.Close]] as const).map(([v, l, d, I]) => (
+                      <button key={v} type="button" role="radio" aria-checked={form.action === v} onClick={() => setForm({ ...form, action: v })}
+                        className={`flex items-start gap-3 rounded-2xl border p-3 text-left transition ${form.action === v ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface'}`}>
+                        <I size={20} className={form.action === v ? 'text-brand' : 'text-muted'} /><span><span className="block text-[14px] font-semibold">{l}</span><span className="block text-[12px] text-muted">{d}</span></span></button>
+                    ))}
+                  </div>
+                </fieldset>
+                {form.action === 'WEBSITE' && <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Website (where “Visit website” goes)</span><input className={`mt-1 ${inputClass}`} value={form.destinationUrl} onChange={(e) => setForm({ ...form, destinationUrl: e.target.value })} inputMode="url" /></label>}
                 <label className="block sm:col-span-2"><span className="text-[13px] font-semibold">Ad video</span>
                   <select className={`mt-1 ${inputClass}`} value={form.videoId} onChange={(e) => setForm({ ...form, videoId: e.target.value })}>
                     <option value="">{readyAds.length || spaceVideos.length ? 'Choose a video' : 'Upload an ad video first'}</option>
@@ -316,7 +345,7 @@ export function AdStudio({ viewer }: { viewer: Viewer }) {
           {paying && (
             <section className="mt-6 rounded-3xl border-2 border-brand bg-elevated p-5 sm:p-6">
               <div className="flex items-start gap-3"><div className="flex-1"><h2 className="font-display text-[20px] font-bold">Pay for “{paying.headline}”</h2><p className="text-[14px] text-muted">{usd(paying.totalCents, locale)} of funds. It starts when our team approves it, usually within a day.</p></div><button type="button" onClick={() => setPaying(null)} aria-label="Close" className="rounded-full p-2 hover:bg-surface"><Icon.Close size={20} /></button></div>
-              <div className="mt-4 max-w-lg"><PayPanel usdCents={paying.totalCents} plans={plans} label="Pay for ad" onPaid={paid} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${paying.id}/pay`, { body: { method, phone } })).payment} /></div>
+              <div className="mt-4 max-w-lg">{creditButton(paying.totalCents, `/ads/campaigns/${paying.id}/pay`, {}, paid)}<PayPanel usdCents={paying.totalCents} plans={plans} label="Pay for ad" onPaid={paid} start={async (method, phone) => (await api<{ payment: Payment }>(`/ads/campaigns/${paying.id}/pay`, { body: { method, phone } })).payment} /></div>
             </section>
           )}
 

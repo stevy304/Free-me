@@ -1,13 +1,13 @@
 import type { MetadataRoute } from 'next';
 
-/** Free Me as an installed app: its own icon on the home screen, full screen, opens on the home feed. */
+/** Getplay as an installed app: its own icon on the home screen, full screen, opens on the home feed. */
 export const dynamic = 'force-static';
 
 export function GET() {
   const manifest: MetadataRoute.Manifest = {
     id: '/',
-    name: 'Free Me',
-    short_name: 'Free Me',
+    name: 'Getplay',
+    short_name: 'Getplay',
     description: 'Watch and share videos from creators everywhere. Your content. Your freedom. Your opportunity.',
     start_url: '/?source=app',
     scope: '/',

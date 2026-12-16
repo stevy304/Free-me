@@ -150,7 +150,7 @@ export class AirtelProvider implements PaymentProvider {
     const res = await call(`${this.c.baseUrl}/merchant/v1/payments/`, {
       method: 'POST', headers: await this.headers(),
       body: JSON.stringify({
-        reference: p.description.replace(/[^\w ]/g, '').slice(0, 64) || 'Free Me',
+        reference: p.description.replace(/[^\w ]/g, '').slice(0, 64) || 'Getplay',
         subscriber: { country: this.c.country, currency: this.c.currency, msisdn: this.national(p.phone) },
         transaction: { amount: Number(major(p.amountMinor, p.currency)), country: this.c.country, currency: this.c.currency, id: ref },
       }),
@@ -185,7 +185,7 @@ export class FlutterwaveProvider implements PaymentProvider {
     const ref = p.providerRef ?? `fm-${p.paymentId}`;
     const res = await call(`${this.c.baseUrl}/v3/payments`, {
       method: 'POST', headers: this.auth,
-      body: JSON.stringify({ tx_ref: ref, amount: major(p.amountMinor, p.currency), currency: p.currency, redirect_url: p.returnUrl, customer: { email: p.email }, customizations: { title: 'Free Me', description: p.description } }),
+      body: JSON.stringify({ tx_ref: ref, amount: major(p.amountMinor, p.currency), currency: p.currency, redirect_url: p.returnUrl, customer: { email: p.email }, customizations: { title: 'Getplay', description: p.description } }),
     }, 'Card checkout');
     const j = (await res.json().catch(() => ({}))) as { status?: string; data?: { link?: string }; message?: string };
     if (!res.ok || j.status !== 'success' || !j.data?.link) throw new ProviderError(`Card checkout: ${j.message ?? `answered ${res.status}`}`);

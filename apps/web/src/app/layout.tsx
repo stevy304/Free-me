@@ -12,13 +12,13 @@ const DESCRIPTION = 'Watch and share videos from creators everywhere. Your conte
 export async function generateMetadata(): Promise<Metadata> {
   return {
     metadataBase: new URL(await siteOrigin()),
-    title: { default: 'Free Me', template: '%s - Free Me' },
+    title: { default: 'Getplay', template: '%s - Getplay' },
     description: DESCRIPTION,
-    applicationName: 'Free Me',
-    // Added to an iPhone home screen: opens full screen with the Free Me name.
-    appleWebApp: { capable: true, title: 'Free Me', statusBarStyle: 'default' },
-    openGraph: { siteName: 'Free Me', type: 'website', title: 'Free Me', description: DESCRIPTION, images: [{ url: '/apple-icon.png', width: 180, height: 180, alt: 'Free Me' }] },
-    twitter: { card: 'summary', title: 'Free Me', description: DESCRIPTION },
+    applicationName: 'Getplay',
+    // Added to an iPhone home screen: opens full screen with the Getplay name.
+    appleWebApp: { capable: true, title: 'Getplay', statusBarStyle: 'default' },
+    openGraph: { siteName: 'Getplay', type: 'website', title: 'Getplay', description: DESCRIPTION, images: [{ url: '/apple-icon.png', width: 180, height: 180, alt: 'Getplay' }] },
+    twitter: { card: 'summary', title: 'Getplay', description: DESCRIPTION },
   };
 }
 export const viewport: Viewport = {

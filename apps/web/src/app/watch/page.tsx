@@ -6,6 +6,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { apiFetch, apiGet } from '@/lib/server-api';
 import type { VideoPage } from '@/lib/types';
 import { WatchView, type WatchVideo, type WatchViewer } from './WatchView';
+import { SponsoredBanner } from '@/components/ads/SponsoredBanner';
 
 type Loaded = Awaited<ReturnType<typeof apiFetch<{ video: WatchVideo; viewer: WatchViewer }>>>;
 const load = (id?: string): Promise<Loaded | null> => (id && /^[0-9a-f-]{36}$/i.test(id) ? apiFetch<{ video: WatchVideo; viewer: WatchViewer }>(`/videos/${id}`) : Promise.resolve(null));
@@ -15,7 +16,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
   const d = r?.data;
   if (!d) return { title: r?.status === 410 ? 'Video removed' : 'Video not available', robots: { index: false } };
   const v = d.video;
-  const description = (v.description?.replace(/\s+/g, ' ').trim() || `Watch ${v.title} from ${v.channel.name} on Free Me.`).slice(0, 200);
+  const description = (v.description?.replace(/\s+/g, ' ').trim() || `Watch ${v.title} from ${v.channel.name} on Getplay.`).slice(0, 200);
   const image = v.thumbnailUrl && v.visibility !== 'PRIVATE' ? [{ url: v.thumbnailUrl, width: 1280, height: 720, alt: v.title }] : undefined;
   const url = `/watch?v=${v.id}`;
   return {
@@ -23,7 +24,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     alternates: { canonical: url },
     // Unlisted and private videos are for people who have the link, not for search engines.
     robots: v.visibility === 'PUBLIC' ? undefined : { index: false, follow: false },
-    openGraph: { type: 'video.other', url, title: v.title, description, siteName: 'Free Me', images: image },
+    openGraph: { type: 'video.other', url, title: v.title, description, siteName: 'Getplay', images: image },
     twitter: { card: image ? 'summary_large_image' : 'summary', title: v.title, description, images: image?.map((i) => i.url) },
   };
 }
@@ -45,7 +46,13 @@ export default async function Watch({ searchParams }: { searchParams: Promise<{ 
   const d = r.data;
   // ?t=90 (or 1m30s) starts at that moment, e.g. from a shared link or a report.
   const t = parseStart(sp.t);
-  return <WatchView v={d.video} viewer={t ? { ...d.viewer, resumeAt: t } : d.viewer} more={(more?.videos ?? []).filter((x) => x.id !== d.video.id)} />;
+  const adsense = process.env.ADSENSE_CLIENT?.trim(); const adsenseSlot = process.env.ADSENSE_SLOT_WATCH?.trim();
+  return (
+    <>
+      <WatchView v={d.video} viewer={t ? { ...d.viewer, resumeAt: t } : d.viewer} more={(more?.videos ?? []).filter((x) => x.id !== d.video.id)} />
+      {adsense && adsenseSlot && /^ca-pub-\d+$/.test(adsense) && /^\d+$/.test(adsenseSlot) && d.video.status === 'READY' && <SponsoredBanner client={adsense} slot={adsenseSlot} videoId={d.video.id} />}
+    </>
+  );
 }
 
 function parseStart(t?: string): number {

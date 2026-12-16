@@ -123,7 +123,7 @@ export function Inbox({ initialId, to }: { initialId: string | null; to: string 
               <div className="relative ml-auto">
                 <button type="button" onClick={() => setMenu((m) => !m)} aria-label="More" aria-haspopup="menu" aria-expanded={menu} className="grid h-9 w-9 place-items-center rounded-full hover:bg-surface"><Icon.More size={18} /></button>
                 {menu && thread && (
-                  <div role="menu" className="absolute right-0 top-full z-20 mt-2 w-[200px] rounded-2xl border border-line bg-elevated p-1.5 shadow-[var(--shadow)]">
+                  <div role="menu" className="absolute right-0 top-full z-20 mt-2 w-[200px] rounded-2xl border border-line glass-menu p-1.5 shadow-[var(--shadow)]">
                     <button type="button" role="menuitem" onClick={() => void setBlock(!thread.blocked.byMe)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-[14px] font-semibold text-danger hover:bg-surface"><Icon.Warning size={17} />{thread.blocked.byMe ? 'Unblock' : 'Block'}</button>
                   </div>
                 )}

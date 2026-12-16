@@ -9,6 +9,7 @@ import { api } from '@/lib/client-api';
 import { timeAgo } from '@/lib/format';
 import { useShell } from './ShellContext';
 import { useRealtime, useReconnect } from '@/lib/realtime';
+import { rememberSource } from '@/lib/reach';
 
 interface Item {
   id: string; type: 'NEW_VIDEO' | 'COMMENT' | 'REPLY' | 'SPARK' | 'LIVE'; count: number; read: boolean; at: string; text: string; href: string;
@@ -50,17 +51,17 @@ export function NotificationBell() {
     if (r) setUnread(r.unread);
     setItems((list) => list?.map((n) => (!ids || ids.includes(n.id) ? { ...n, read: true } : n)) ?? list);
   };
-  const go = (n: Item) => { setOpen(false); if (!n.read) void markRead([n.id]); router.push(n.href); };
+  const go = (n: Item) => { setOpen(false); if (!n.read) void markRead([n.id]); if (n.video) rememberSource(n.video.id, { source: 'notifications' }); router.push(n.href); };
 
   return (
     <div ref={box} className="relative">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-label={unread ? `Notifications (${unread} unread)` : 'Notifications'} aria-expanded={open}
-        className="relative grid h-10 w-10 place-items-center rounded-xl bg-surface text-ink hover:bg-surface-hover">
+        className="relative grid h-10 w-10 place-items-center rounded-full text-ink hover:bg-surface">
         <Icon.Bell size={20} />
         {unread > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-[#f2a93b] px-1 text-[11px] font-bold text-[#2a1a00] ring-2 ring-bg">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
-        <div role="dialog" aria-label="Notifications" className="fixed inset-x-2 top-[68px] z-50 overflow-hidden rounded-2xl border border-line bg-elevated shadow-[var(--shadow)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[400px]">
+        <div role="dialog" aria-label="Notifications" className="fixed inset-x-2 top-[68px] z-50 overflow-hidden rounded-2xl border border-line glass-menu shadow-[var(--shadow)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[400px]">
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <p className="text-[15px] font-bold">Notifications</p>
             {unread > 0 && <button type="button" onClick={() => markRead()} className="text-[13px] font-semibold text-brand hover:underline">Mark all as read</button>}

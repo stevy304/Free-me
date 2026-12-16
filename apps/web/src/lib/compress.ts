@@ -2,7 +2,7 @@
 
 /**
  * Makes a phone video smaller before it is uploaded, in the browser (WebCodecs, through Mediabunny): H.264 at a
- * bitrate that still looks the same after Free Me's own processing, keyframes every 2 seconds (so the server can use
+ * bitrate that still looks the same after Getplay's own processing, keyframes every 2 seconds (so the server can use
  * the result as its top quality without encoding it again), the sound kept as it is when it can be.
  *
  * Returns null whenever compressing is not worth it or not possible (old browser, already small, HDR, very long, an

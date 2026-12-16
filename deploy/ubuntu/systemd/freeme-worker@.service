@@ -1,7 +1,7 @@
 # Media worker instances: systemctl enable --now freeme-worker@1 freeme-worker@2 ...
 # Each instance transcodes WORKER_CONCURRENCY videos at once; run about one instance per 8 CPU cores.
 [Unit]
-Description=Free Me media worker %i (FFmpeg transcoding)
+Description=Getplay media worker %i (FFmpeg transcoding)
 After=network-online.target
 Wants=network-online.target
 

@@ -1,9 +1,9 @@
-# Free Me for Android
+# Getplay for Android
 
-`android/` is the Android app: Free Me in the app's own full-screen window (Android's WebView), like the desktop
+`android/` is the Android app: Getplay in the app's own full-screen window (Android's WebView), like the desktop
 app. There is no browser address bar and it uses the phone layout. The back button goes back, videos go full
 screen, uploads work, and the camera and microphone work for going live. Links to other sites open in the phone's
-browser. The app shows the live site, so every change to Free Me reaches it at once without a new APK. A new APK
+browser. The app shows the live site, so every change to Getplay reaches it at once without a new APK. A new APK
 is only needed for a new icon, name or address.
 
 While the site loads, the app shows a loading screen. If the site answers with an error (a stopped Codespace, a port
@@ -16,7 +16,7 @@ is offered the update in Google Play.
   as a GitHub Codespace (its port must be Public). If the site cannot be reached, it offers "Try again" and "Change
   the address".
 
-iPhones cannot install APK files: they add Free Me to the home screen from Safari (the `/app` page explains how).
+iPhones cannot install APK files: they add Getplay to the home screen from Safari (the `/app` page explains how).
 
 ## Getting the APK to people
 
@@ -26,7 +26,7 @@ iPhones cannot install APK files: they add Free Me to the home screen from Safar
 
    Download its result **free-me-apk** (a zip holding `free-me-<version>.apk`).
 2. **Publish it.** Automatic: on `main` (with `FREEME_HOST` set) the workflow publishes the APK as the GitHub
-   release **android-latest** (`…/releases/download/android-latest/free-me.apk`), and Free Me's Download button
+   release **android-latest** (`…/releases/download/android-latest/free-me.apk`), and Getplay's Download button
    offers it (the API checks it exists, every 10 minutes). To offer a different APK instead, upload it in
    Administration → **Android app** (an upload always wins). `ANDROID_APK_URL` on the API points the button at
    another address, or `off` turns the published build off.
@@ -59,8 +59,8 @@ In the GitHub repository: Settings → Secrets and variables → Actions.
   Keep `free-me.jks` and its passwords somewhere safe outside GitHub too. A lost key means people must uninstall the
   app to get a new one.
 - **Links into the app (optional).** Administration → Android app → Full screen: the package name (`rw.freeme.app`)
-  and the key's SHA-256 fingerprint (the workflow's summary shows it). Free Me then serves
-  `/.well-known/assetlinks.json`, so Android can open Free Me links straight in the app.
+  and the key's SHA-256 fingerprint (the workflow's summary shows it). Getplay then serves
+  `/.well-known/assetlinks.json`, so Android can open Getplay links straight in the app.
 
 ## Google Play later
 

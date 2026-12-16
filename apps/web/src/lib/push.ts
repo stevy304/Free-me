@@ -30,7 +30,7 @@ export async function turnOnPush(): Promise<PushState> {
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
   const reg = await registration();
-  if (!reg) throw new Error('Notifications need the Free Me app: reload the page and try again.');
+  if (!reg) throw new Error('Notifications need the Getplay app: reload the page and try again.');
   const { publicKey } = await api<{ publicKey: string }>('/push/key');
   let sub = await reg.pushManager.getSubscription();
   // A subscription made with another server key cannot receive: replace it.

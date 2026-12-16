@@ -80,8 +80,10 @@ REST over JSON, all routes under `/api`. Interactive documentation (OpenAPI) is 
 | PUT | `/hub/videos/:id/thumbnail` | Body: a JPEG, PNG or WebP image (up to 2 MB), checked by its bytes |
 | PUT | `/hub/videos/:id/captions/:lang` | Body: a WebVTT or SubRip (.srt) file, up to 1 MB. Cleaned to WebVTT (times normalised; markup other than `<b>`, `<i>`, `<u>` removed). Replaces captions in that language, automatic ones included. `:lang` from the language list |
 | DELETE | `/hub/videos/:id/captions/:lang` | Removes captions in one language |
-| GET | `/hub/stats?days=` | My Space over 7, 28, 90 or 365 days: `series` (per day: views, watchSeconds, newFollowers), `totals` with the `previous` period, `topVideos` (views, watch time, average view) |
-| GET | `/hub/videos/:id/stats?days=` | One video: daily series, `lifetime` and `period` totals, and `retention` (share of signed-in viewers still watching at each 5%; shown from 5 viewers) |
+| GET | `/hub/stats?days=` | My Space over 7, 28, 90 or 365 days: `series` (per day: views, watchSeconds, newFollowers), `totals` with the `previous` period, `topVideos` (views, watch time, average view, average percentage viewed), and `reach` (YouTube Studio's: `impressions`, `clickThroughRate` = views from cards ÷ impressions, and `sources`: views, watch time, average view and CTR per traffic source; views with no recorded source are `other`) |
+| GET | `/hub/videos/:id/stats?days=` | One video: daily series, `lifetime` and `period` totals (with average view and average percentage viewed), `reach` for the period, and `retention` (share of signed-in viewers still watching at each 5%; shown from 5 viewers) |
+| POST | `/videos/impressions` | `{ items: [{ videoId, source, reason?, position? }] }`, up to 50: cards at least half on screen for a second. Counted once per viewer, video and source each hour; bots are ignored |
+| GET | `/admin/recommendations/report?days=` | Administrators: impressions, click-through rate and watch seconds per impression by source, and for "For you" by reason and by position (1-90 days) |
 | DELETE | `/hub/videos/:id` | Deletes the video and every file |
 | GET | `/hub/notices` | My removed videos, why, the copyright notice (claimant name and work, never their email), and strikes in the last 90 days |
 | POST | `/hub/notices/:reportId/counter` | Counter-notice for a copyright removal: `{ statement, name, address, goodFaith: true, consent: true, signature }` (signature = name); forwarded to the claimant |
@@ -94,7 +96,7 @@ REST over JSON, all routes under `/api`. Interactive documentation (OpenAPI) is 
 | GET | `/videos/:id/hls/:rendition/index.m3u8` | Variant playlist whose segment links are signed for 4 hours (`144p`…`2160p`, and `audio` for the shared audio rendition) |
 | GET | `/videos/:id/captions/:lang.vtt` | Captions as WebVTT, with the video's own access rules (private: owner only). `captions` in `/videos/:id` lists them: `{ language, auto, url }` |
 | GET | `/videos/:id/storyboard.vtt` | Seek-bar previews as WebVTT: each cue is a time range and a tile of the sprite sheet (`#xywh=x,y,w,h`). `storyboardUrl` in `/videos/:id` points here when the video has them |
-| POST | `/videos/:id/views` | `{ watchedSeconds }`: counts a view after at least 30 s (or half of a short video); once per viewer per 6 hours; the owner's views do not count |
+| POST | `/videos/:id/views` | `{ watchedSeconds, ticket?, source?, reason?, position? }`: counts a view (credited to `source`, the traffic source) after at least 30 s (or half of a short video); once per viewer per 6 hours; the owner's views do not count |
 
 Public and unlisted videos play from the CDN: `playbackUrl` in `/videos/:id` and feed items points at `MEDIA_PUBLIC_BASE_URL/<id>/hls/master.m3u8`.
 

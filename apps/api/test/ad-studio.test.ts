@@ -58,13 +58,41 @@ test('before payments are switched on, an administrator approves an ad without p
   expect((await admin.get('/api/admin/billing/campaigns?status=DRAFT').expect(200)).body.campaigns.map((c: any) => c.id)).toEqual([camp.id]);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true, free: true }).expect(200);
   const row = await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } });
-  expect(row).toMatchObject({ status: 'ACTIVE', dailyRateCents: 0, days: 3, reviewNote: 'Approved without payment by Free Me' });
+  expect(row).toMatchObject({ status: 'ACTIVE', dailyRateCents: 0, days: 3, reviewNote: 'Approved without payment by Getplay' });
 
   // A viewer without a plan sees it; the Premium creator (Premium includes Plus: no ads) does not.
   const slots = (await request(ctx.http).get(`/api/videos/${v.id}/ads`).expect(200)).body.slots;
   expect(slots).toEqual([expect.objectContaining({ at: 0, ad: expect.objectContaining({ campaignId: camp.id, headline: 'Summer sale' }) })]);
+  // The ad shows who is advertising (their Space's picture and handle) and the button they chose.
+  expect(slots[0].ad).toMatchObject({ action: 'WEBSITE', destinationUrl: 'https://shop.example.com', advertiser: { name: 'Shop', handle: 'shop', avatarUrl: null, verified: false } });
+  // "Send message" needs no website; "Visit website" does.
+  const base = { businessName: 'Shop', country: 'RW', headline: 'Talk to us', videoId: ad.id, budgetUsdCents: 900, days: 3, targetCountries: [] };
+  await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'WEBSITE' }).expect(400);
+  await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'SHOUT' }).expect(400);
+  const talk = (await shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, action: 'MESSAGE' }).expect(201)).body.campaign;
+  expect(talk).toMatchObject({ action: 'MESSAGE', destinationUrl: '' });
+  await ctx.prisma.campaign.delete({ where: { id: talk.id } });
   expect((await maker.agent.get(`/api/videos/${v.id}/ads`).expect(200)).body.slots).toEqual([]);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true, free: true }).expect(400); // already running
+
+  // A campaign that names no creators plays before every video, also those of creators outside the programme
+  // (they are not paid for it), with a skip after 10 seconds.
+  const other = await signIn(ctx.http, ctx.mail, 'other@example.com');
+  const otherCh = (await other.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'other', name: 'Other' }).expect(201)).body.channel;
+  const plain = await ctx.prisma.video.create({ data: { channelId: otherCh.id, title: 'Market day', durationSeconds: 90, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).expect(200)).body).toMatchObject({ banner: false, slots: [{ at: 0, ad: expect.objectContaining({ campaignId: camp.id, skipAfterSeconds: 10 }) }] });
+  expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: plain.id }).expect(201)).body.impressionId).toBeTruthy();
+
+  // Administrators see ads too (to check the ones they approve): their role is not an ad-free plan.
+  expect((await admin.get(`/api/videos/${plain.id}/ads`).expect(200)).body.slots).toHaveLength(1);
+
+  // Aimed at Rwanda: shown in Rwanda and to viewers whose country is unknown, never in another known country.
+  await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { targetCountries: ['RW'] } });
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).expect(200)).body.slots).toHaveLength(1);
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).set('cf-ipcountry', 'RW').expect(200)).body.slots).toHaveLength(1);
+  expect((await request(ctx.http).get(`/api/videos/${plain.id}/ads`).set('cf-ipcountry', 'KE').expect(200)).body.slots).toEqual([]);
+  expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).set('cf-ipcountry', 'KE').send({ campaignId: camp.id, videoId: plain.id }).expect(201)).body.impressionId).toBeNull();
+  await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { targetCountries: [] } });
 
   // The day it ran is settled with $0: creators are not paid for money that never came in.
   await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { startDate: new Date(Date.now() - 2 * 86_400_000) } });
@@ -74,6 +102,52 @@ test('before payments are switched on, an administrator approves an ad without p
   expect(days.every((d) => d.grossCents === 0n && d.creatorPoolCents === 0n)).toBe(true);
 });
 
+
+test('ad credit from Getplay pays for ads for real: one payment per draft, never more than the balance, kept apart from income', async () => {
+  const official = await signIn(ctx.http, ctx.mail, 'official@example.com');
+  const ch = (await official.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'getplayhq', name: 'Getplay' }).expect(201)).body.channel;
+  const ad = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Welcome', isAd: true, durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
+
+  // Only administrators give credit; by Space handle (or email).
+  await official.agent.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ handle: 'getplayhq', usdCents: 10_000 }).expect(403);
+  const granted = (await admin.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ handle: '@getplayhq', usdCents: 10_000, note: 'Launch ads' }).expect(200)).body;
+  expect(granted).toMatchObject({ handle: 'getplayhq', creditCents: 10_000 });
+  expect(await ctx.prisma.auditLog.count({ where: { action: 'AD_CREDIT_GRANTED' } })).toBe(1);
+
+  const create = (cents: number) => official.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ businessName: 'Getplay', country: 'RW', headline: 'Welcome to Getplay', destinationUrl: 'https://getplay.example.com', videoId: ad.id, budgetUsdCents: cents, days: 5, targetCountries: [] }).expect(201);
+  const camp = (await create(6_000)).body.campaign;
+  expect((await official.agent.get('/api/ads/campaigns').expect(200)).body.business.creditCents).toBe(10_000);
+
+  // Paying with credit is immediate: the ad goes to review and the balance goes down; a second tap pays nothing.
+  const paid = (await official.agent.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(201)).body.payment;
+  expect(paid).toMatchObject({ method: 'credit', status: 'SUCCEEDED', usdCents: 6_000, campaignId: camp.id });
+  await official.agent.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(400);
+  expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).status).toBe('PENDING_REVIEW');
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(4_000n);
+
+  // Never more than the balance, even with two payments at once.
+  const big = (await create(5_000)).body.campaign;
+  await official.agent.post(`/api/ads/campaigns/${big.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(400);
+  const [a, b] = [(await create(3_000)).body.campaign, (await create(3_000)).body.campaign];
+  const both = await Promise.all([a, b].map((c) => official.agent.post(`/api/ads/campaigns/${c.id}/pay`).set('Origin', WEB).send({ method: 'credit' })));
+  expect(both.map((r) => r.status).sort()).toEqual([201, 400]);
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(1_000n);
+
+  // Reviewed like any paid ad: it runs at its full daily rate (real money, shared with creators), and can take more funds.
+  await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(200);
+  expect(await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).toMatchObject({ status: 'ACTIVE', dailyRateCents: 1_200 });
+  await official.agent.post(`/api/ads/campaigns/${camp.id}/funds`).set('Origin', WEB).send({ method: 'credit', usdCents: 1_000 }).expect(200);
+  expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).budgetAmountCents).toBe(7_000n);
+  expect((await ctx.prisma.advertiser.findFirstOrThrow()).creditBalanceCents).toBe(0n);
+
+  // Administration shows it as Getplay's own spending, not as income.
+  const money = (await admin.get('/api/admin/billing').expect(200)).body;
+  expect(money.last30Days).toMatchObject({ adsUsdCents: 0, adCreditSpentUsdCents: 10_000 });
+  expect(money.adCreditUnspentUsdCents).toBe(0);
+  // Credit can be taken back, never below zero.
+  await admin.post('/api/admin/billing/ad-credit').set('Origin', WEB).send({ email: 'official@example.com', usdCents: -100 }).expect(400);
+});
 
 test('a $2 starter campaign works; measured costs protect new commitments without changing existing campaign rates', async () => {
   const originalCosts = ctx.config.billing.adEconomics;

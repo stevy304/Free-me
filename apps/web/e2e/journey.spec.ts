@@ -36,7 +36,7 @@ test('a creator signs in, creates a channel; a viewer tunes in, edits their prof
   await expect(creator.getByRole('heading', { name: 'End to End Kitchen' })).toBeVisible();
   await expect(creator.getByRole('link', { name: 'Edit your Space' })).toBeVisible();
 
-  // A browser language Free Me does not translate (German): the interface stays English, numbers and dates still render alike on server and browser.
+  // A browser language Getplay does not translate (German): the interface stays English, numbers and dates still render alike on server and browser.
   const viewer = await (await browser.newContext({ locale: 'de-DE' })).newPage();
   const errors: string[] = [];
   viewer.on('pageerror', (e) => errors.push(e.message));
@@ -92,6 +92,6 @@ test('the interface follows the browser language (French), and the language menu
   await expect(page.locator('html')).toHaveAttribute('lang', 'rw');
   await expect(page.getByRole('banner').getByRole('link', { name: 'Injira' })).toBeVisible();
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Injira kuri Free Me' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Injira kuri Getplay' })).toBeVisible();
   await expect(page.getByLabel('Aderesi imeyili')).toBeVisible();
 });

@@ -20,7 +20,8 @@ describe('reactions', () => {
     const fan = await signIn(ctx.http, ctx.mail, 'fan@example.com');
     const put = (value: string, agent = fan.agent) => agent.put(`/api/videos/${video.id}/reaction`).set('Origin', WEB).send({ value });
 
-    expect((await put('like').expect(200)).body).toEqual({ reaction: 'like', likeCount: 1 });
+    // A Spark also spends one of the fan's monthly Sparks (engagement/sparks.ts).
+    expect((await put('like').expect(200)).body).toEqual({ reaction: 'like', likeCount: 1, sparks: { given: 1, left: 99, reason: 'ok' } });
     expect((await put('like').expect(200)).body.likeCount).toBe(1);
     expect((await put('dislike').expect(200)).body.likeCount).toBe(0);
     let row = await ctx.prisma.video.findUniqueOrThrow({ where: { id: video.id } });
@@ -258,7 +259,7 @@ describe('reports, copyright notices and takedowns', () => {
 
   test('the site endpoint publishes the operator and contact details from configuration only', async () => {
     const site = (await request(ctx.http).get('/api/site').expect(200)).body;
-    expect(site).toMatchObject({ operatorName: 'Free Me', contactEmail: null, copyrightEmail: null, jurisdiction: null });
+    expect(site).toMatchObject({ operatorName: 'Getplay', contactEmail: null, copyrightEmail: null, jurisdiction: null });
     expect(site.reportReasons.map((r: any) => r.code)).toContain('SPAM_OR_SCAM');
   });
 });

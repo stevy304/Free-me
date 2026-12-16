@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Free Me for Android: the Free Me site in the app's own full-screen window (ANDROID.md). -->
+<!-- Getplay for Android: the Getplay site in the app's own full-screen window (ANDROID.md). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
@@ -31,7 +31,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Free Me links open in the app (builds made for a site). -->
+            <!-- Getplay links open in the app (builds made for a site). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

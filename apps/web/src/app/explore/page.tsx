@@ -23,7 +23,7 @@ export default async function Explore({ searchParams }: { searchParams: Promise<
   return (
     <div className="mx-auto max-w-[1600px] px-4 pt-4 sm:px-6">
       <h1 className="text-[30px] font-extrabold">{current ? topicName(t, current.slug, current.name) : t('explore.title')}</h1>
-      <p className="mt-1 text-[14px] text-muted">{current ? t('explore.everyTopic', { topic: topicName(t, current.slug, current.name) }) : t('explore.subtitle')}</p>
+      <p className="mt-1 text-[14px] text-muted max-sm:hidden">{current ? t('explore.everyTopic', { topic: topicName(t, current.slug, current.name) }) : t('explore.subtitle')}</p>
       <nav aria-label={t('explore.topics')} className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:-mx-6 sm:px-6">
         <Link href="/explore" className={chip(!current)}>{t('explore.allTopics')}</Link>
         {categories.map((c) => <Link key={c.id} href={`/explore?topic=${c.slug}`} className={chip(current?.slug === c.slug)}>{topicName(t, c.slug, c.name)}</Link>)}

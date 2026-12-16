@@ -13,7 +13,7 @@ import type { AuthContext } from '../common/request';
  */
 export interface HotVideo {
   id: string; status: string; visibility: string; takenDownAt: Date | null; reviewHoldAt: Date | null; safetyCheckedAt: Date | null;
-  hlsMasterKey: string | null; durationSeconds: number; ownerId: string;
+  hlsMasterKey: string | null; durationSeconds: number; ownerId: string; isShort: boolean;
 }
 const TTL_MS = 10_000;
 const MAX = 50_000;
@@ -22,8 +22,8 @@ const cache = new Map<string, { at: number; value: Promise<HotVideo | null> }>()
 export function hotVideo(prisma: Pick<PrismaService, 'video'>, id: string, now = Date.now()): Promise<HotVideo | null> {
   const hit = cache.get(id);
   if (hit && now - hit.at < TTL_MS) return hit.value;
-  const value = prisma.video.findUnique({ where: { id }, select: { id: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, hlsMasterKey: true, durationSeconds: true, channel: { select: { userId: true } } } })
-    .then((v) => (v ? { id: v.id, status: v.status, visibility: v.visibility, takenDownAt: v.takenDownAt, reviewHoldAt: v.reviewHoldAt, safetyCheckedAt: v.safetyCheckedAt, hlsMasterKey: v.hlsMasterKey, durationSeconds: v.durationSeconds, ownerId: v.channel.userId } : null));
+  const value = prisma.video.findUnique({ where: { id }, select: { id: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, hlsMasterKey: true, durationSeconds: true, isShort: true, channel: { select: { userId: true } } } })
+    .then((v) => (v ? { id: v.id, status: v.status, visibility: v.visibility, takenDownAt: v.takenDownAt, reviewHoldAt: v.reviewHoldAt, safetyCheckedAt: v.safetyCheckedAt, hlsMasterKey: v.hlsMasterKey, durationSeconds: v.durationSeconds, ownerId: v.channel.userId, isShort: v.isShort } : null));
   // A failed query is not remembered: the next request asks again.
   value.catch(() => { if (cache.get(id)?.value === value) cache.delete(id); });
   cache.delete(id);

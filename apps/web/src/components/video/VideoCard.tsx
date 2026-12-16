@@ -7,7 +7,7 @@ import type { VideoCardData } from '@/lib/types';
 import { VerifiedBadge } from '@/components/VerifiedBadge';
 import { HoverPreview } from './HoverPreview';
 
-/** How much of a video was watched, as a small saffron ring (Free Me's progress mark). */
+/** How much of a video was watched, as a small saffron ring (Getplay's progress mark). */
 function ProgressRing({ progress }: { progress: number }) {
   const c = 2 * Math.PI * 9;
   return (
@@ -18,7 +18,7 @@ function ProgressRing({ progress }: { progress: number }) {
   );
 }
 
-/** Media frame: 16:10, Free Me's cut corners (the facet), duration pill at the top left, optional progress ring and title inside. */
+/** Media frame: 16:10, Getplay's cut corners (the facet), duration pill at the top left, optional progress ring and title inside. */
 export function Thumbnail({ v, className = '', progress, title = false, rounded = 'facet', sizes = '(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw' }: { v: VideoCardData; className?: string; progress?: number; title?: boolean; rounded?: string; sizes?: string }) {
   return (
     <div className={`relative aspect-[16/10] overflow-hidden bg-surface ${rounded} ${className}`}>
@@ -39,14 +39,15 @@ export function Thumbnail({ v, className = '', progress, title = false, rounded 
   );
 }
 
-/** Grid card: the title sits inside the frame; the creator and numbers sit below. */
-export function VideoCard({ v, locale, progress }: { v: VideoCardData; locale: string; progress?: number }) {
+/** Grid card: the title sits inside the frame; the creator and numbers sit below. `data-vid` counts its impressions (lib/reach.ts). */
+export function VideoCard({ v, locale, progress, reason, bleed = false }: { v: VideoCardData; locale: string; progress?: number; reason?: string; bleed?: boolean }) {
+  // `bleed`: in a page-wide feed on phones the picture spans the screen edge to edge, as on YouTube.
   return (
-    <article className="group">
+    <article className={`group ${bleed ? 'max-sm:-mx-4' : ''}`} data-vid={v.id} data-reason={reason}>
       <Link href={`/watch?v=${v.id}`} aria-label={v.title} className="block transition-transform duration-200 group-hover:-translate-y-0.5">
-        <Thumbnail v={v} title progress={progress} className="group-hover:brightness-110" />
+        <Thumbnail v={v} title progress={progress} className={`group-hover:brightness-110 ${bleed ? 'max-sm:rounded-none max-sm:border-x-0' : ''}`} />
       </Link>
-      <div className="mt-2.5 flex items-center gap-2 text-[13px] text-muted">
+      <div className={`mt-2.5 flex items-center gap-2 text-[13px] text-muted ${bleed ? 'max-sm:px-4' : ''}`}>
         <Link href={`/@${v.channel.handle}`} className="flex min-w-0 items-center gap-2 hover:text-ink">
           <Avatar name={v.channel.name} src={v.channel.avatarUrl} size={22} />
           <span className="truncate font-medium">{v.channel.name}</span>
@@ -61,7 +62,7 @@ export function VideoCard({ v, locale, progress }: { v: VideoCardData; locale: s
 /** Compact row for lists (Trail, collections, search results, Keep watching). */
 export function VideoRow({ v, locale, large = false, progress, actions }: { v: VideoCardData; locale: string; large?: boolean; progress?: number; actions?: React.ReactNode }) {
   return (
-    <article className="group flex gap-4">
+    <article className="group flex gap-4" data-vid={v.id}>
       <Link href={`/watch?v=${v.id}`} className={large ? 'w-[42%] max-w-[340px] shrink-0' : 'w-[168px] shrink-0'} aria-label={v.title}>
         <Thumbnail v={v} progress={progress} rounded={large ? 'facet' : 'facet-sm'} sizes={large ? '(max-width: 640px) 42vw, 340px' : '168px'} />
       </Link>
@@ -80,7 +81,7 @@ export function VideoRow({ v, locale, large = false, progress, actions }: { v: V
 /** A Moment: a tall card with a slight alternating tilt. */
 export function MomentCard({ v, index = 0 }: { v: VideoCardData; index?: number }) {
   return (
-    <Link href={`/moments#${v.id}`} className={`group relative block aspect-[3/5] w-[150px] shrink-0 overflow-hidden bg-surface facet transition-transform duration-200 hover:rotate-0 hover:scale-[1.03] sm:w-[170px] ${index % 2 ? 'translate-y-2 rotate-[1.5deg]' : '-rotate-[1.5deg]'}`}>
+    <Link href={`/moments#${v.id}`} data-vid={v.id} className={`group relative block aspect-[3/5] w-[150px] shrink-0 overflow-hidden bg-surface facet transition-transform duration-200 hover:rotate-0 hover:scale-[1.03] sm:w-[170px] ${index % 2 ? 'translate-y-2 rotate-[1.5deg]' : '-rotate-[1.5deg]'}`}>
       {v.thumbnailUrl && <img src={v.thumbnailSmallUrl ?? v.thumbnailUrl} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-full w-full object-cover" />}
       <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgb(20_17_15/0.85)] to-transparent px-3 pb-3 pt-10">
         <p className="line-clamp-2 text-[13px] font-semibold leading-tight text-white">{v.title}</p>

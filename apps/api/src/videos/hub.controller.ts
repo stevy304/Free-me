@@ -1,5 +1,6 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Logger, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config';
+import { checkTranscript } from '../safety/check';
 import { checkText, refusal, videoText } from '../safety/check';
 import { AUTOMATED_MATCH } from '../media/screening';
 import { forgetHotVideo } from '../engagement/hot-video';
@@ -8,10 +9,10 @@ import { announceVideo } from '../notifications/notify';
 import { ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import type { Video, Visibility } from '@prisma/client';
-import { isLanguageCode } from '@free-me/shared';
+import { isLanguageCode } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
-import { CurrentAuth, RequireAuth } from '../common/auth.guard';
+import { CurrentAuth, RequireAuth, requireCreatorUnless } from '../common/auth.guard';
 import type { AppRequest, AuthContext } from '../common/request';
 import { mediaPrefix, wantedLocation } from '../media/keys';
 import { MediaQueue, STORAGE } from '../media/queue';
@@ -39,8 +40,10 @@ const IMAGE: Array<[string, number[], string]> = [['image/jpeg', [0xff, 0xd8, 0x
 /** Creator Hub: the creator's own videos in every status and visibility; editing, thumbnails, deletion. */
 @ApiTags('creator hub')
 @Controller('hub/videos')
-@RequireAuth('CREATOR')
+// Signed in; creators for everything except a Space's own Moments and ads (checked per video in mine()).
+@RequireAuth()
 export class HubController {
+  private readonly log = new Logger('Hub');
   constructor(
     private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly queue: MediaQueue,
     private readonly urls: MediaUrls, @Inject(STORAGE) private readonly storage: Storage, @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -48,7 +51,10 @@ export class HubController {
 
   private async mine(auth: AuthContext, id: string) {
     const v = await this.prisma.video.findFirst({ where: { id, channel: { userId: auth.user.id } }, include: { category: true, tags: { include: { tag: true } }, renditions: true } });
-    if (!v) throw new NotFoundException('Video not found.');
+    // Someone who is not a creator only reaches their own ad videos; anything else is refused before saying whether it exists.
+    if (!v) { requireCreatorUnless(auth, false); throw new NotFoundException('Video not found.'); }
+    // Their own Moments and ads: every Space; anything else: creators.
+    requireCreatorUnless(auth, v.isAd || v.isShort);
     return v;
   }
 
@@ -222,6 +228,8 @@ export class HubController {
     await this.prisma.caption.upsert({ where: { videoId_language: { videoId: id, language } }, create: { videoId: id, language, source: 'UPLOADED', key, cueCount: parsed.cues }, update: { source: 'UPLOADED', key, cueCount: parsed.cues } });
     if (before && before.key !== key) await this.storage.deletePrefix(mediaPrefix(id, v.mediaLocation) + before.key).catch(() => undefined);
     await this.audit.record({ userId: auth.user.id, action: 'CAPTIONS_UPLOADED', entityType: 'Video', entityId: id, req, details: { language, cues: parsed.cues } });
+    // Uploaded words are checked like automatic ones (the AI moderator when there is a key), just after the reply.
+    void checkTranscript(this.prisma, this.config, id, parsed.vtt).catch((e: Error) => this.log.warn(`${id}: uploaded captions not checked: ${e.message.slice(0, 200)}`));
     return { video: await this.view(await this.mine(auth, v.id)) };
   }
 

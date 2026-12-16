@@ -1,9 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
+import { adRevenuePolicy } from '@getplay/shared';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
 import { Billing } from '../src/billing/billing';
 import { BillingService } from '../src/billing/billing.controller';
+
+/** The creators' pool of a day's ad money, by the split in force on that earning day (it changed on 2026-11-14, so tests must not hard-code one). */
+const creatorShare = (grossCents: number, day: Date) => Math.round((grossCents * adRevenuePolicy(day).split.creatorPoolBps) / 10_000);
 
 // Stand-ins for MTN MoMo (Collections) and Flutterwave, speaking their HTTP APIs.
 let provider: Server;
@@ -80,7 +84,7 @@ test('Premium by MTN MoMo: $10 a month charged in RWF, verified badge while it l
   const receipts = new Billing(ctx.prisma as never, ctx.config);
   await Promise.all([receipts.sendReceipts(ctx.mail), receipts.sendReceipts(ctx.mail)]);
   await receipts.sendReceipts(ctx.mail);
-  const delivered = ctx.mail.outbox.filter((m) => m.subject === 'Your Free Me payment receipt');
+  const delivered = ctx.mail.outbox.filter((m) => m.subject === 'Your Getplay payment receipt');
   expect(delivered).toHaveLength(1);
   expect(delivered[0]).toMatchObject({ to: 'maker@example.com', text: expect.stringContaining('RWF 14500') });
 
@@ -118,7 +122,7 @@ test('Premium by card (Flutterwave): checkout link, verified with Flutterwave; t
   expect(new Date(me.premium.until).getTime()).toBeGreaterThan(Date.now() + 359 * 86_400_000);
 });
 
-test('ads: a business pays $3 a day, an administrator approves, monetised Premium creators show at most two per video and share 60% of the day', async () => {
+test('ads: a business pays $3 a day, an administrator approves, monetised Premium creators show at most two per video and share the creator pool of the day', async () => {
   // A creator joins the monetisation programme: Premium first.
   const maker = await creator('maker@example.com', 'maker');
   await maker.post('/api/hub/monetisation/join').set('Origin', WEB).expect(403);
@@ -161,7 +165,7 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
 
   // Serving: one before a short video, two on a long one, none on Moments.
   const slots = (await request(ctx.http).get(`/api/videos/${short.id}/ads`).expect(200)).body.slots;
-  expect(slots).toEqual([{ at: 0, ad: expect.objectContaining({ campaignId: camp.id, businessName: 'Kigali Shop', headline: 'Fresh coffee in Kigali', skipAfterSeconds: 5, playbackUrl: expect.stringContaining(`${adVideo.id}/hls/master.m3u8`) }) }]);
+  expect(slots).toEqual([{ at: 0, ad: expect.objectContaining({ campaignId: camp.id, businessName: 'Kigali Shop', headline: 'Fresh coffee in Kigali', skipAfterSeconds: 10, playbackUrl: expect.stringContaining(`${adVideo.id}/hls/master.m3u8`) }) }]);
   expect((await request(ctx.http).get(`/api/videos/${moment.id}/ads`).expect(200)).body.slots).toEqual([]);
   // A targeted campaign cannot serve or count impressions outside its selected placements.
   expect((await request(ctx.http).get(`/api/videos/${long.id}/ads`).expect(200)).body.slots).toEqual([]);
@@ -180,32 +184,34 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
   expect(live).toMatchObject({ impressions: 1, activity: [{ campaignId: camp.id, videoId: short.id, impressions: 1 }] });
 
   // Settlement of a campaign priced per day (as before per-view pricing): yesterday it ran all day ($3); the
-  // creator pool (60%) goes to the channel that showed it. Per-view settlement has its own test below.
+  // creator pool goes to the channel that showed it. Per-view settlement has its own test below.
   const DAY = 86_400_000;
   const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+  const share = creatorShare(300, new Date(today.getTime() - DAY));
   await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { cpmRateCents: 0, deliverUntil: null, startDate: new Date(today.getTime() - DAY), endDate: new Date(today.getTime() + 6 * DAY) } });
   await ctx.prisma.adImpression.update({ where: { id: imp }, data: { createdAt: new Date(today.getTime() - DAY / 2) } });
   const billing = new Billing(ctx.prisma as never, ctx.config);
   expect(await billing.settleAds()).toBe(1);
   expect(await billing.settleAds()).toBe(0); // safe to run again
   const money = (await maker.get('/api/hub/monetisation').expect(200)).body;
-  expect(money.balance).toMatchObject({ currency: 'USD', availableCents: 180, lifetimeCents: 180 });
-  expect(money.earnings[0]).toMatchObject({ kind: 'AD_SHARE_PRE_ROLL', amountCents: 180 });
+  expect(money.balance).toMatchObject({ currency: 'USD', availableCents: share, lifetimeCents: share });
+  expect(money.earnings[0]).toMatchObject({ kind: 'AD_SHARE_PRE_ROLL', amountCents: share });
 
   // A reviewed wallet and confirmed quote are required before reserving earnings.
   const wallet = (await maker.put('/api/hub/monetisation/payout-account').set('Origin', WEB).send({ country: 'RW', phone: '0788555444', accountHolderName: 'Maker' }).expect(200)).body.account;
   await admin.post(`/api/admin/billing/payout-accounts/${wallet.id}`).set('Origin', WEB).send({ version: wallet.version, approve: true, note: 'Wallet ownership checked with creator.' }).expect(200);
   const quote = (await maker.get('/api/hub/monetisation/payout-quote').expect(200)).body.quote;
   const out = (await maker.post('/api/hub/monetisation/payouts').set('Origin', WEB).send({ quoteToken: quote.token }).expect(201)).body.payout;
-  expect(out).toMatchObject({ amountCents: 180, account: '250788555444', status: 'REQUESTED', destinationAmount: '2610' });
+  // What arrives is the quote's own arithmetic: the amount at the quoted rate, less the quoted fee.
+  expect(out).toMatchObject({ amountCents: share, account: '250788555444', status: 'REQUESTED', destinationAmount: String(BigInt(share) * BigInt(quote.rwfPerUsd) / 100n - BigInt(quote.feeRwf)) });
   const retried = (await maker.post('/api/hub/monetisation/payouts').set('Origin', WEB).send({ quoteToken: quote.token }).expect(201)).body.payout;
   expect(retried.id).toBe(out.id);
   await admin.post(`/api/admin/billing/payouts/${out.id}`).set('Origin', WEB).send({ action: 'reject', reason: 'Creator requested a new payout.' }).expect(200);
-  expect((await maker.get('/api/hub/monetisation').expect(200)).body.balance.availableCents).toBe(180);
+  expect((await maker.get('/api/hub/monetisation').expect(200)).body.balance.availableCents).toBe(share);
   const next = (await maker.get('/api/hub/monetisation/payout-quote').expect(200)).body.quote;
   const again = (await maker.post('/api/hub/monetisation/payouts').set('Origin', WEB).send({ quoteToken: next.token }).expect(201)).body.payout;
   expect((await admin.post(`/api/admin/billing/payouts/${again.id}`).set('Origin', WEB).send({ action: 'paid', reference: 'MOMO-778899' }).expect(200)).body.payout).toMatchObject({ status: 'PAID', reference: 'MOMO-778899' });
-  expect((await maker.get('/api/hub/monetisation')).body.balance).toMatchObject({ availableCents: 0, reservedCents: 0, paidCents: 180 });
+  expect((await maker.get('/api/hub/monetisation')).body.balance).toMatchObject({ availableCents: 0, reservedCents: 0, paidCents: share });
 
 });
 
@@ -252,14 +258,16 @@ test('ads priced per 1,000 views: a daily view cap, a budget that is never excee
   await billing.expirePremium();
   expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: camp.id } })).status).toBe('COMPLETED');
 
-  // Settlement: 2 views two days ago ($2) and 4 views yesterday ($4); creators get 60% of each day.
+  // Settlement: 2 views two days ago ($2) and 4 views yesterday ($4); creators get their pool of each day (the split in force that day).
   const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
+  const shareTwoDaysAgo = creatorShare(200, new Date(today.getTime() - 2 * DAY));
+  const shareYesterday = creatorShare(400, new Date(today.getTime() - DAY));
   await ctx.prisma.campaign.update({ where: { id: camp.id }, data: { startDate: new Date(today.getTime() - 2 * DAY), endDate: today, deliverUntil: new Date(today.getTime() + 2 * DAY) } });
   for (const [i, id] of shown.entries()) await ctx.prisma.adImpression.update({ where: { id }, data: { createdAt: new Date(today.getTime() - (i < 2 ? 1.5 : 0.5) * DAY) } });
   expect(await billing.settleAds()).toBe(2);
   const days = await ctx.prisma.adDaySettlement.findMany({ orderBy: { day: 'asc' } });
-  expect(days.map((d) => [Number(d.grossCents), Number(d.creatorPoolCents), d.impressions])).toEqual([[200, 120, 2], [400, 240, 4]]);
-  expect((await maker.get('/api/hub/monetisation').expect(200)).body.balance).toMatchObject({ availableCents: 360, lifetimeCents: 360 });
+  expect(days.map((d) => [Number(d.grossCents), Number(d.creatorPoolCents), d.impressions])).toEqual([[200, shareTwoDaysAgo, 2], [400, shareYesterday, 4]]);
+  expect((await maker.get('/api/hub/monetisation').expect(200)).body.balance).toMatchObject({ availableCents: shareTwoDaysAgo + shareYesterday, lifetimeCents: shareTwoDaysAgo + shareYesterday });
 });
 
 test('ads priced per 1,000 views: undelivered budget remains a liability after the make-good period', async () => {
@@ -290,12 +298,12 @@ test('payment settings in the app: manual payments confirmed by an administrator
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [] } }).expect(400);
   const saved = (await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({
     prices: { premiumUsdCents: 800 },
-    manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Free Me Ltd' }], instructions: 'Confirmed within 2 hours.' },
+    manual: { enabled: true, currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Getplay Ltd' }], instructions: 'Confirmed within 2 hours.' },
   }).expect(200)).body;
   expect(saved).toMatchObject({ prices: { premiumUsdCents: 800 }, manual: { active: true, accounts: [{ label: 'MTN MoMo' }] } });
   const plans = (await request(ctx.http).get('/api/billing/plans').expect(200)).body;
   expect(plans.premium.usdCents).toBe(800);
-  expect(plans.methods).toContainEqual({ name: 'manual', currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Free Me Ltd' }], instructions: 'Confirmed within 2 hours.' });
+  expect(plans.methods).toContainEqual({ name: 'manual', currency: 'RWF', perUsd: 1450, accounts: [{ label: 'MTN MoMo', number: '0788 000 111', name: 'Getplay Ltd' }], instructions: 'Confirmed within 2 hours.' });
 
   // The buyer pays by hand: a reference code, then the transaction id; an administrator confirms.
   const pay = (await buyer.post('/api/billing/premium').set('Origin', WEB).send({ method: 'manual', months: 1 }).expect(201)).body.payment;
@@ -448,7 +456,7 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   await admin.post('/api/admin/billing/creator-pass').set('Origin', WEB).send({ email: 'passmaker@example.com', months: 1 }).expect(200);
   await start().expect(201);
 
-  // Premium includes the pass, and its badge says Premium; a Space checked by Free Me says verified.
+  // Premium includes the pass, and its badge says Premium; a Space checked by Getplay says verified.
   await ctx.prisma.user.update({ where: { id: makerUser.id }, data: { creatorPassUntil: null } });
   await new Billing(ctx.prisma as never, ctx.config).grantPremium(makerUser.id, 1);
   expect((await maker.get('/api/billing/creator-pass').expect(200)).body.pass).toMatchObject({ active: true, includedWithPremium: true });
@@ -491,7 +499,7 @@ test('ad funds start at $2; a business is checked, then pays for the Verified ba
   expect(new Date(v.verifiedUntil).getTime()).toBeGreaterThan(Date.now() + 359 * 86_400_000);
   expect((await request(ctx.http).get('/api/channels/bankrw').expect(200)).body.channel).toMatchObject({ isVerified: true, badge: 'verified' });
 
-  // Its name is protected: nobody else can take it, and it can only be changed through Free Me.
+  // Its name is protected: nobody else can take it, and it can only be changed through Getplay.
   await ctx.prisma.channel.update({ where: { handle: 'bankrw' }, data: { name: 'Bank of Rwanda Ltd' } });
   expect((await biz.patch('/api/channels/mine').set('Origin', WEB).send({ name: 'Another Name' }).expect(400)).body.message).toContain('verified under this name');
   const copycat = (await signIn(ctx.http, ctx.mail, 'copycat@example.com')).agent;

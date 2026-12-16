@@ -12,6 +12,7 @@ import { UsersModule } from './users/users.module';
 import { ChannelsModule } from './channels/channels.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { AdminModule } from './admin/admin.module';
+import { CreatorsModule } from './creators/creators.module';
 import { VideosModule } from './videos/videos.module';
 import { HealthController } from './health/health.controller';
 import { SiteController } from './health/site.controller';
@@ -30,7 +31,7 @@ export class AppModule {
     return {
       module: AppModule,
       global: true,
-      imports: [DatabaseModule, CommonModule, MailModule, VideosModule, AuthModule, UsersModule, ChannelsModule, CatalogModule, AdminModule, EngagementModule, TrustModule, NotificationsModule, BillingModule, RealtimeModule, LiveModule],
+      imports: [DatabaseModule, CommonModule, MailModule, VideosModule, AuthModule, UsersModule, ChannelsModule, CreatorsModule, CatalogModule, AdminModule, EngagementModule, TrustModule, NotificationsModule, BillingModule, RealtimeModule, LiveModule],
       controllers: [HealthController, SiteController, MetricsController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

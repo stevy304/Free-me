@@ -32,7 +32,7 @@ export function adEconomics(requestedCpmUsdCents: number, model: AdCostModel = D
   }
   const retainedBps = 10_000 - CREATOR_FIRST_SPLIT.creatorPoolBps;
   const roomBps = retainedBps - paymentFeeBps - targetMarginBps;
-  if (roomBps <= 0) throw new Error('Collection fees and target margin must leave room within Free Me’s 30% share.');
+  if (roomBps <= 0) throw new Error('Collection fees and target margin must leave room within Getplay’s 30% share.');
   const floor = cost === null ? null : Math.ceil(cost * 10_000 / roomBps);
   if (floor !== null && floor > 10_000_000) throw new Error('The cost model requires a CPM above the supported price limit.');
   const cpm = Math.max(requestedCpmUsdCents, floor ?? 0);
@@ -42,7 +42,7 @@ export function adEconomics(requestedCpmUsdCents: number, model: AdCostModel = D
     costPer1000UsdCents: cost, paymentFeeBps, targetMarginBps,
     retainedBeforeCostsUsdCents: cpm * retainedBps / 10_000,
     estimatedMarginUsdCents: cost === null ? null : cpm * (retainedBps - paymentFeeBps) / 10_000 - cost,
-    // The reinvestment allocation is inside Free Me's retained share, not an additional creator deduction.
+    // The reinvestment allocation is inside Getplay's retained share, not an additional creator deduction.
     includesReinvestment: true,
   };
 }

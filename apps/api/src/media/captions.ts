@@ -47,6 +47,13 @@ export function toWebVtt(input: string): { vtt: string; cues: number } {
   return { vtt: out.join('\n'), cues };
 }
 
+/** The cues of clean WebVTT (from toWebVtt): each one's timing line and its text. */
+export const cuesOf = (vtt: string) => vtt.split(/\n{2,}/).map((b) => b.split('\n')).filter((l) => l.length > 1 && l[0].includes('-->'))
+  .map((l) => ({ time: l[0], text: l.slice(1).join('\n') }));
+
+/** WebVTT from cues (the timing lines kept as they are). */
+export const vttOf = (cues: Array<{ time: string; text: string }>) => ['WEBVTT', '', ...cues.flatMap((c) => [c.time, c.text.replace(/\n{2,}/g, '\n') || '…', ''])].join('\n');
+
 /**
  * Writes one file of a video where its media is now, and makes sure it stays there: if the media moved while
  * writing, it is written again in the new place. Moves copy thumbs/ and captions/ once more after switching, so a

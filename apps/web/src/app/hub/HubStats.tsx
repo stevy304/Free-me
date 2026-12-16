@@ -8,12 +8,19 @@ import { useShell, useT } from '@/components/shell/ShellContext';
 import type { Key } from '@/i18n';
 
 interface Day { day: string; views: number; watchSeconds: number; newFollowers?: number }
+interface SourceRow { source: string; impressions: number; views: number; watchSeconds: number; averageViewSeconds: number; clickThroughRate: number | null }
+interface Reach { impressions: number; viewsFromImpressions: number; clickThroughRate: number | null; sources: SourceRow[] }
 interface Overview {
   days: number; series: Day[];
   totals: { views: number; watchSeconds: number; newFollowers: number; followers: number; invalidViews?: number; previous: { views: number; watchSeconds: number; newFollowers: number } };
   topVideos: Array<{ id: string; title: string; thumbnailUrl: string | null; durationSeconds: number; views: number; watchSeconds: number; averageViewSeconds: number }>;
+  reach?: Reach;
 }
-interface VideoStats { video: { id: string; title: string; durationSeconds: number }; lifetime: { views: number; watchSeconds: number; averageViewSeconds: number }; retention: { viewers: number; points: Array<{ at: number; percent: number }> | null } }
+interface VideoStats {
+  video: { id: string; title: string; durationSeconds: number }; lifetime: { views: number; watchSeconds: number; averageViewSeconds: number };
+  period?: { averagePercentViewed: number | null }; reach?: Reach;
+  retention: { viewers: number; points: Array<{ at: number; percent: number }> | null };
+}
 
 const PERIODS = [7, 28, 90, 365] as const;
 type Metric = 'views' | 'watchSeconds' | 'newFollowers';
@@ -71,6 +78,7 @@ export function HubStats() {
         )) : [0, 1, 2].map((i) => <div key={i} className="h-[112px] animate-pulse rounded-2xl bg-surface" />)}
       </div>
       {!!t?.invalidViews && <p className="flex items-start gap-2 rounded-xl bg-surface px-4 py-3 text-[13px] text-muted"><Icon.Shield size={16} className="mt-0.5 shrink-0" />{tr(t.invalidViews === 1 ? 'stats.invalidViews.one' : 'stats.invalidViews.other', { count: compactNumber(t.invalidViews, locale) })}</p>}
+      {data?.reach && <ReachSection reach={data.reach} locale={locale} />}
       <section className="rounded-2xl border border-line bg-elevated p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[16px] font-bold">{tr(METRICS.find(([k]) => k === metric)![2])}</h2>
@@ -108,6 +116,66 @@ export function HubStats() {
         </ul>
       </section>
     </div>
+  );
+}
+
+const pctText = (n: number | null, locale: string) => (n === null ? '–' : `${n.toLocaleString(locale, { maximumFractionDigits: 1 })}%`);
+
+/** Reach, like YouTube Studio: impressions, the impressions click-through rate, and where views came from. */
+function ReachSection({ reach, locale }: { reach: Reach; locale: string }) {
+  const tr = useT();
+  const total = reach.sources.reduce((a, r) => a + r.views, 0);
+  const tiles: Array<[string, string]> = [
+    [tr('stats.impressions'), compactNumber(reach.impressions, locale)],
+    [tr('stats.ctr'), pctText(reach.clickThroughRate, locale)],
+    [tr('stats.viewsFromImpressions'), compactNumber(reach.viewsFromImpressions, locale)],
+  ];
+  return (
+    <section className="rounded-2xl border border-line bg-elevated p-4 sm:p-5" aria-labelledby="reach-heading">
+      <h2 id="reach-heading" className="text-[16px] font-bold">{tr('stats.reach')}</h2>
+      <p className="text-[13px] text-muted">{tr('stats.reachHint')}</p>
+      {reach.impressions > 0 ? (
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          {tiles.map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-surface/60 p-3">
+              <p className="text-[12px] font-medium text-muted">{label}</p>
+              <p className="mt-0.5 font-display text-[22px] font-extrabold tabular-nums" suppressHydrationWarning>{value}</p>
+            </div>
+          ))}
+        </div>
+      ) : <p className="mt-3 rounded-xl bg-surface px-4 py-3 text-[13px] text-muted">{tr('stats.noReach')}</p>}
+      {reach.sources.length > 0 && (
+        <>
+          <h3 className="mt-5 text-[14px] font-bold">{tr('stats.trafficSources')}</h3>
+          <p className="text-[12px] text-muted">{tr('stats.trafficHint')}</p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-[13px] tabular-nums">
+              <thead className="text-muted"><tr>
+                <th className="py-1.5 pr-3 font-semibold">{tr('stats.source')}</th>
+                <th className="px-3 py-1.5 text-right font-semibold">{tr('stats.views')}</th>
+                <th className="px-3 py-1.5 text-right font-semibold">{tr('stats.watchTimeH')}</th>
+                <th className="px-3 py-1.5 text-right font-semibold">{tr('stats.avgViewShort')}</th>
+                <th className="py-1.5 pl-3 text-right font-semibold">{tr('stats.ctrShort')}</th>
+              </tr></thead>
+              <tbody>
+                {reach.sources.map((r) => (
+                  <tr key={r.source} className="border-t border-line">
+                    <td className="py-2 pr-3">
+                      <span className="block">{tr(`source.${r.source}` as Key)}</span>
+                      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-surface"><span className="block h-full rounded-full bg-[var(--chart-1)]" style={{ width: `${total ? (r.views / total) * 100 : 0}%` }} /></span>
+                    </td>
+                    <td className="px-3 py-2 text-right">{compactNumber(r.views, locale)}</td>
+                    <td className="px-3 py-2 text-right">{hours(r.watchSeconds)}</td>
+                    <td className="px-3 py-2 text-right">{dur(r.averageViewSeconds)}</td>
+                    <td className="py-2 pl-3 text-right">{pctText(r.clickThroughRate, locale)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -166,14 +234,18 @@ function Retention({ videoId, days }: { videoId: string; days: number }) {
   const tr = useT();
   const [s, setS] = useState<VideoStats | null>(null);
   const [hover, setHover] = useState<number | null>(null);
+  const { locale } = useShell();
   useEffect(() => { api<VideoStats>(`/hub/videos/${videoId}/stats?days=${days}`).then(setS).catch(() => undefined); }, [videoId, days]);
   const [box, W] = useWidth(640); const H = 180; const left = 40; const bottom = 22; const top = 8; const plotW = W - left - 8; const plotH = H - top - bottom;
   const pts = useMemo(() => s?.retention.points?.map((p) => ({ ...p, x: left + (p.at / 100) * plotW, y: top + plotH - (p.percent / 100) * plotH })) ?? [], [s, plotW, plotH]);
   if (!s) return <div className="mb-3 h-[180px] animate-pulse rounded-xl bg-surface" />;
-  if (!s.retention.points) return <p className="mb-3 rounded-xl bg-surface px-4 py-3 text-[13px] text-muted">{tr('stats.curveLater', { count: s.retention.viewers })}</p>;
+  // Impressions, click-through rate and average percentage viewed for this video in the period.
+  const line = s.reach ? <p className="mb-2 text-[12px] font-medium text-muted tabular-nums">{tr('stats.videoReach', { impressions: compactNumber(s.reach.impressions, locale), ctr: pctText(s.reach.clickThroughRate, locale), avg: pctText(s.period?.averagePercentViewed ?? null, locale) })}</p> : null;
+  if (!s.retention.points) return <div className="mb-3">{line}<p className="rounded-xl bg-surface px-4 py-3 text-[13px] text-muted">{tr('stats.curveLater', { count: s.retention.viewers })}</p></div>;
   const h = hover !== null ? pts[hover] : null;
   return (
     <div className="mb-4 rounded-xl bg-surface/60 p-3">
+      {line}
       <p className="text-[13px] font-semibold">{tr('stats.stillWatching')}</p>
       <p className="text-[12px] text-muted">{tr('stats.fromViewers', { count: s.retention.viewers })}</p>
       <div ref={box} className="relative">

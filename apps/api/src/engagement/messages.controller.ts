@@ -16,7 +16,7 @@ class SendDto { @ApiProperty() @IsString() @MaxLength(MESSAGE_MAX) body!: string
 
 const PERSON = { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } }, channel: { select: { name: true, handle: true, avatarUrl: true } } } } as const;
 type Person = Prisma.UserGetPayload<typeof PERSON>;
-const personView = (u: Person) => ({ id: u.id, name: u.channel?.name ?? u.profile?.displayName ?? 'Free Me member', handle: u.channel?.handle ?? null, avatarUrl: u.channel?.avatarUrl ?? u.profile?.avatarUrl ?? null });
+const personView = (u: Person) => ({ id: u.id, name: u.channel?.name ?? u.profile?.displayName ?? 'Getplay member', handle: u.channel?.handle ?? null, avatarUrl: u.channel?.avatarUrl ?? u.profile?.avatarUrl ?? null });
 
 /**
  * Direct messages between two accounts. Any signed-in account can start a conversation with a Space (by its handle);

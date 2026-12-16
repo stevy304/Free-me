@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { REPORT_DETAILS_MAX, signatureMatches } from '@free-me/shared';
+import { REPORT_DETAILS_MAX, signatureMatches } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { buttonClass, inputClass } from '@/components/Dialog';
 import { api } from '@/lib/client-api';
 
 interface Video { id: string; title: string; thumbnailUrl: string | null; channel: { name: string; handle: string } }
 
-/** Reads a Free Me video address (or a bare id) and returns the video id. */
+/** Reads a Getplay video address (or a bare id) and returns the video id. */
 const videoIdFrom = (text: string) => /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(text)?.[1] ?? null;
 
 /** Copyright notice form: the elements notice-and-takedown laws require, with the sworn statements and a typed signature. */
@@ -25,7 +25,7 @@ export function NoticeForm({ initialVideo, email }: { initialVideo: Video | null
 
   const find = async () => {
     const id = videoIdFrom(link);
-    if (!id) { setError('Paste the address of the video on Free Me (it contains watch?v=…).'); return; }
+    if (!id) { setError('Paste the address of the video on Getplay (it contains watch?v=…).'); return; }
     setFinding(true); setError(null);
     try { setVideo((await api<{ video: Video }>(`/videos/${id}`)).video); } catch (e) { setError((e as Error).message); } finally { setFinding(false); }
   };
@@ -57,7 +57,7 @@ export function NoticeForm({ initialVideo, email }: { initialVideo: Video | null
       <p className="mt-1 text-[15px] text-muted">Ask us to remove a video that uses your work without permission. Only the rights owner or their authorised agent may send this. The creator will see your name and the work you identify.</p>
 
       <section className="mt-6 space-y-3 rounded-2xl border border-line p-4">
-        <h2 className="text-[16px] font-semibold">1. The video on Free Me</h2>
+        <h2 className="text-[16px] font-semibold">1. The video on Getplay</h2>
         {video ? (
           <div className="flex items-center gap-3">
             <div className="aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-surface">{video.thumbnailUrl && <img src={video.thumbnailUrl} alt="" className="h-full w-full object-cover" />}</div>

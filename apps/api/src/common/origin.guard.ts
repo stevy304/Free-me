@@ -25,6 +25,6 @@ export class OriginGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(WEBHOOK, [ctx.getHandler(), ctx.getClass()])) return true;
     const origin = req.headers.origin ?? (() => { try { return req.headers.referer ? new URL(req.headers.referer).origin : undefined; } catch { return undefined; } })();
     if (origin && this.allowed.has(origin)) return true;
-    throw new ForbiddenException('This request must come from the Free Me web app.');
+    throw new ForbiddenException('This request must come from the Getplay web app.');
   }
 }

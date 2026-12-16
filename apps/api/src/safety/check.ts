@@ -4,7 +4,7 @@ import type { AppConfig } from '../config/config';
 import { POLICY, decide, type Decision, type Scores } from './policy';
 import { moderatorTerms, scoreText } from './rules';
 import { engineFrom, type Engine } from './engines';
-import { aiModerator, type AiVerdict } from './ai';
+import { aiModerator, explain, type AiVerdict } from './ai';
 import { secret } from '../settings/secrets';
 import { feedsChanged } from '../catalog/feed-cache';
 
@@ -67,13 +67,15 @@ export const vttText = (vtt: string) => vtt.split('\n').filter((l) => l.trim() &
  * the video is hidden and the creator told why (they can appeal); limited, it leaves feeds and search. Without it,
  * over a line the video is hidden for a moderator. Returns whether the video was hidden.
  */
-export async function checkTranscript(prisma: PrismaClient, config: AppConfig, videoId: string, vtt: string, signal?: AbortSignal): Promise<boolean> {
+export async function checkTranscript(prisma: PrismaClient, config: AppConfig, videoId: string, vtt: string, signal?: AbortSignal, englishVtt?: string | null): Promise<boolean> {
   const video = await prisma.video.findUnique({ where: { id: videoId }, select: { title: true } });
   const words = vttText(vtt).slice(0, 50_000);
+  // The English translation too, when there is one: it helps with languages the moderator reads less well.
+  const english = englishVtt ? vttText(englishVtt).slice(0, 50_000) : '';
   const ai = await aiModerator(prisma, config);
   if (ai && video) {
     try {
-      const v = await ai.decide({ kind: 'transcript', text: `Title: ${video.title}\n\n${words}`, hints: hintsOf(scoreText(words, await moderatorTerms(prisma)).scores) }, signal);
+      const v = await ai.decide({ kind: 'transcript', text: `Title: ${video.title}\n\n${words}${english ? `\n\nEnglish translation:\n${english}` : ''}`, hints: hintsOf(scoreText(`${words}\n${english}`, await moderatorTerms(prisma)).scores) }, signal);
       if (v.decision === 'publish') return false;
       const now = new Date();
       if (v.decision === 'limit') {
@@ -90,7 +92,7 @@ export async function checkTranscript(prisma: PrismaClient, config: AppConfig, v
       return held.count > 0;
     } catch (e) { if (signal?.aborted) throw e; log.warn(`${videoId}: AI moderator unavailable for the transcript: ${(e as Error).message}`); }
   }
-  const verdict = await checkText(prisma, config, words, signal, { ai: false });
+  const verdict = await checkText(prisma, config, english ? `${words}\n${english}` : words, signal, { ai: false });
   if (!verdict.hold) return false;
   const held = await prisma.video.updateMany({ where: { id: videoId, reviewHoldAt: null, takenDownAt: null }, data: { reviewHoldAt: new Date() } });
   if (held.count) await prisma.report.create({ data: { videoId, reason: 'AUTOMATED_MATCH', details: `${verdict.reason} — in what is said (automatic transcript)`, priority: verdict.priority } });
@@ -132,7 +134,7 @@ export async function checkVideo(prisma: PrismaClient, config: AppConfig, video:
   // Downloaded from another app: its marks are in the file. Certain, so decided at once (no AI, no person), and the
   // creator is told how to fix it. They can appeal (e.g. when it is their own video: then they upload the original).
   if (file.madeBy) {
-    const reason = `This video was downloaded from ${file.madeBy}: the file carries ${file.madeBy}'s marks, and usually its logo and the original account's name. Free Me does not publish videos taken from other apps. If it is your own video, upload the original from your phone's camera or editing app, without ${file.madeBy}'s logo.`;
+    const reason = `This video was downloaded from ${file.madeBy}: the file carries ${file.madeBy}'s marks, and usually its logo and the original account's name. Getplay does not publish videos taken from other apps. If it is your own video, upload the original from your phone's camera or editing app, without ${file.madeBy}'s logo.`;
     return { hold: true, category: 'reupload', score: 1, priority: POLICY.reupload.priority, reason, scores: { ...scores, reupload: 1 }, action: 'reject', model: null, scanned: true, unscanned: false };
   }
   let pictures: string[] | null = null;
@@ -167,7 +169,12 @@ export async function checkVideo(prisma: PrismaClient, config: AppConfig, video:
       return { ...combined, hold: v.decision === 'reject', action: v.decision, category, score: v.confidence, priority: category ? POLICY[category].priority : 0, reason: v.reason, model: v.model, scanned: true, unscanned: false };
     } catch (e) {
       if (signal?.aborted) throw e;
-      log.warn(`${video.id}: AI moderator unavailable: ${(e as Error).message}`);
+      log.error({ event: 'ai_moderation_failed', videoId: video.id, error: explain(e) });
+      // A key is set, so the pictures were meant to be looked at: nothing is published unseen. Held for a moderator
+      // (who can release it), unless a picture classifier already looked and found nothing.
+      if (!scanned) {
+        return { ...combined, hold: true, action: 'hold', priority: 40, reason: `The AI check could not run (${explain(e)}); held until a moderator looks at it`, model: null, scanned: false, unscanned: true };
+      }
     }
   }
 
@@ -242,7 +249,10 @@ export async function reviewPublishedVideo(prisma: PrismaClient, config: AppConf
     verdict = await ai.decide({ kind: 'video', text, frames: await frames(), hints: hintsOf(scoreText(text, await moderatorTerms(prisma)).scores) }, signal);
   } catch (e) {
     if (signal?.aborted) throw e;
-    log.warn(`${videoId}: AI moderator unavailable, the video stays published: ${(e as Error).message}`);
+    log.error({ event: 'ai_moderation_failed', videoId, error: explain(e) });
+    // Published already (the creator asked for that): it stays up, and a moderator is asked to look instead.
+    await prisma.report.create({ data: { videoId, reason: 'AUTOMATED_MATCH', priority: 40,
+      details: `The AI check could not run (${explain(e)}); the video is published, a moderator should look at it` } });
     return null;
   }
   const now = new Date();

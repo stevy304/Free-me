@@ -28,7 +28,7 @@ export function configureApp(app: NestExpressApplication, config: AppConfig): Ne
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableShutdownHooks();
   if (config.docsEnabled) {
-    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Free Me API').setDescription('REST API of the Free Me video platform.').setVersion('0.1.0').addCookieAuth('fm_session').build());
+    const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Getplay API').setDescription('REST API of the Getplay video platform.').setVersion('0.1.0').addCookieAuth('fm_session').build());
     SwaggerModule.setup('api/docs', app, doc, { jsonDocumentUrl: 'api/openapi.json' });
   }
   return app;

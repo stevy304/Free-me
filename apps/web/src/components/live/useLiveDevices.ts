@@ -29,7 +29,7 @@ export function useLiveDevices(onError: (message: string | null) => void) {
     const id = ++request.current;
     setBusy(true); onError(null);
     try {
-      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open Free Me over HTTPS or localhost to connect your camera and microphone.');
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open Getplay over HTTPS or localhost to connect your camera and microphone.');
       const stream = await navigator.mediaDevices.getUserMedia({
         video: camera ? { ...(videoId ? { deviceId: { exact: videoId } } : {}), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false,
         audio: withAudio ? { ...(audioId ? { deviceId: { exact: audioId } } : {}), echoCancellation: true, noiseSuppression: true } : false,

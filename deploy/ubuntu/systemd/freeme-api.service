@@ -1,5 +1,5 @@
 [Unit]
-Description=Free Me API (NestJS)
+Description=Getplay API (NestJS)
 After=network-online.target
 Wants=network-online.target
 

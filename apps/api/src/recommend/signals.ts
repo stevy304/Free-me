@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type Redis from 'ioredis';
 import { PUBLIC_VIDEO } from '../catalog/serialize';
-import type { Features } from './rank';
+import { inTest, type Features } from './rank';
 
 /**
  * The feature store and candidate pools of "For you" (see ALGORITHM.md), rebuilt by the worker every few minutes.
@@ -44,16 +44,16 @@ export function quality(v: { views: number; watchSeconds: number; durationSecond
 }
 
 /**
- * One short string per video ("channel|topic|tag,tag|language|country|published|length|short|quality|recent|views"):
+ * One short string per video ("channel|topic|tag,tag|language|country|published|length|short|quality|recent|views|impressions"):
  * a request reads a few hundred of them with one MGET, about 13 times less work than as many Redis hashes.
  */
 export const encodeFeatures = (f: Features): string => [f.channelId, f.categoryId ?? '', f.tagIds.join(','), f.language ?? '', f.country ?? '',
-  f.publishedAt, f.durationSeconds, f.isShort ? 1 : '', f.quality, f.recentViews, f.views].join('|');
+  f.publishedAt, f.durationSeconds, f.isShort ? 1 : '', f.quality, f.recentViews, f.views, f.impressions ?? 0].join('|');
 export const decodeFeatures = (id: string, raw: string | null): Features | null => {
   if (!raw) return null;
-  const [c, k, t, l, o, p, d, s, q, r, v] = raw.split('|');
+  const [c, k, t, l, o, p, d, s, q, r, v, i] = raw.split('|');
   return c ? { id, channelId: c, categoryId: k || null, tagIds: t ? t.split(',') : [], language: l || null, country: o || null,
-    publishedAt: Number(p), durationSeconds: Number(d), isShort: s === '1', quality: Number(q), recentViews: Number(r), views: Number(v) } : null;
+    publishedAt: Number(p), durationSeconds: Number(d), isShort: s === '1', quality: Number(q), recentViews: Number(r), views: Number(v), impressions: Number(i) || 0 } : null;
 };
 
 /** Features of these videos, from the store (missing ones are left out). */
@@ -79,11 +79,14 @@ export async function refreshSignals(prisma: PrismaClient, redis: Redis, opts: {
   const max = opts.maxActive ?? 200_000;
   const day = (ago: number) => new Date(new Date(now - ago * DAY).toISOString().slice(0, 10));
   // Views per video in the last 2 days (momentum) and 7 days (is it active at all).
+  // Cards seen on screen in the last 14 days: how far each new video is through its first-chance test.
+  const seen = prisma.videoSourceStat.groupBy({ by: ['videoId'], where: { day: { gte: day(14) }, impressions: { gt: 0 } }, _sum: { impressions: true } });
   const [recent, week] = await Promise.all([
     prisma.videoDailyStat.groupBy({ by: ['videoId'], where: { day: { gte: day(1) } }, _sum: { views: true } }),
     prisma.videoDailyStat.groupBy({ by: ['videoId'], where: { day: { gte: day(7) }, views: { gt: 0 } }, _sum: { views: true }, orderBy: { _sum: { views: 'desc' } }, take: max }),
   ]);
   const recentViews = new Map(recent.map((r) => [r.videoId, r._sum.views ?? 0]));
+  const impressions = new Map((await seen).map((r) => [r.videoId, r._sum.impressions ?? 0]));
   const ids = new Set(week.map((w) => w.videoId));
   const newer = await prisma.video.findMany({ where: { ...PUBLIC_VIDEO, publishedAt: { gte: new Date(now - 90 * DAY) } }, orderBy: { publishedAt: 'desc' }, take: max, select: { id: true } });
   for (const v of newer) if (ids.size < max) ids.add(v.id);
@@ -104,7 +107,7 @@ export async function refreshSignals(prisma: PrismaClient, redis: Redis, opts: {
     for (const v of rows) {
       const f: Features = {
         id: v.id, channelId: v.channelId, categoryId: v.categoryId, tagIds: v.tags.map((t) => t.tagId), language: v.language, country: v.channel.country,
-        publishedAt: v.publishedAt!.getTime(), durationSeconds: v.durationSeconds, isShort: v.isShort, recentViews: recentViews.get(v.id) ?? 0, views: Number(v.viewCount),
+        publishedAt: v.publishedAt!.getTime(), durationSeconds: v.durationSeconds, isShort: v.isShort, recentViews: recentViews.get(v.id) ?? 0, views: Number(v.viewCount), impressions: impressions.get(v.id) ?? 0,
         quality: quality({ views: Number(v.viewCount), watchSeconds: Number(v.watchTimeSeconds), durationSeconds: v.durationSeconds, likes: v.likeCount, dislikes: v.dislikeCount }),
       };
       p.set(KEY.features(v.id), encodeFeatures(f), 'EX', FEATURE_TTL);
@@ -115,8 +118,8 @@ export async function refreshSignals(prisma: PrismaClient, redis: Redis, opts: {
       if (f.isShort) { push(KEY.moments('all'), base, v.id); if (f.categoryId) push(KEY.moments(f.categoryId), base, v.id); continue; }
       if (f.categoryId) push(KEY.topic(f.categoryId), base, v.id);
       if (f.recentViews > 0) { push(KEY.trending('all'), f.recentViews, v.id); if (f.country) push(KEY.trending(f.country), f.recentViews, v.id); }
-      // New uploads, the least seen first among equally new ones: where new creators are found.
-      if (ageDays <= 7) push(KEY.fresh, Math.exp(-ageDays / 3) + (f.views < 100 ? 0.5 : 0), v.id);
+      // New uploads, those still in their first-chance test first: where new creators are found.
+      if (ageDays <= 7) push(KEY.fresh, Math.exp(-ageDays / 3) + (inTest(f, now) ? 0.5 : 0), v.id);
       push(KEY.quality, f.quality * Math.log10(10 + f.views), v.id);
       stored++;
     }

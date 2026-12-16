@@ -1,9 +1,10 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { tasteChanged } from '../recommend/profile';
 import { RedisService } from '../database/redis.service';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { handleProblem, isCountryCode, isLanguageCode, normalizeHandle } from '@free-me/shared';
+import { handleProblem, isCountryCode, isLanguageCode, normalizeHandle } from '@getplay/shared';
+import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { RateLimitService } from '../common/rate-limit.service';
@@ -18,7 +19,7 @@ import { hasPremiumAccess } from '../billing/billing';
 @ApiTags('channels')
 @Controller('channels')
 export class ChannelsController {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly limits: RateLimitService, private readonly urls: MediaUrls, private readonly redis: RedisService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly limits: RateLimitService, private readonly urls: MediaUrls, private readonly redis: RedisService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   @Get('handle-available')
   @ApiOperation({ summary: 'Whether a handle can be taken' })
@@ -31,7 +32,7 @@ export class ChannelsController {
 
   @Post()
   @RequireAuth()
-  @ApiOperation({ summary: 'Create my channel (one per account); makes the account a creator' })
+  @ApiOperation({ summary: 'Create my channel (one per account); makes the account a creator when approval is off, otherwise uploading needs an invitation or approval' })
   async create(@CurrentAuth() auth: AuthContext, @Body() body: CreateChannelDto, @Req() req: AppRequest) {
     await this.limits.consume(`channel:create:${auth.user.id}`, 10, 3600);
     const problem = handleProblem(body.handle);
@@ -46,7 +47,8 @@ export class ChannelsController {
       const c = await tx.channel.create({ data: { userId: auth.user.id, handle, name: body.name.trim(), description: body.description?.trim() || null, country: body.country?.toUpperCase() ?? null, defaultLanguage: body.defaultLanguage?.toLowerCase() ?? null, ...(await (async () => { const pic = (await tx.profile.findUnique({ where: { userId: auth.user.id } }))?.avatarUrl ?? null; return { avatarUrl: pic, avatarFromProfile: !!pic }; })()),
         // Premium members' Spaces carry the verified badge from the start.
         ...(hasPremiumAccess(auth.user) ? { isVerified: true, verificationSource: 'PREMIUM' } : {}) } });
-      if (!auth.user.roles.includes('CREATOR')) await tx.user.update({ where: { id: auth.user.id }, data: { roles: { set: [...auth.user.roles, 'CREATOR'] } } });
+      // With approval on (the default) a Space alone does not allow uploading: an invitation or an approved application does.
+      if (!this.config.creatorApprovalRequired && !auth.user.roles.includes('CREATOR')) await tx.user.update({ where: { id: auth.user.id }, data: { roles: { set: [...auth.user.roles, 'CREATOR'] } } });
       return c;
     });
     authChanged(auth.user.id); // now a creator
@@ -54,13 +56,13 @@ export class ChannelsController {
     return { channel: publicChannel(channel) };
   }
 
-  /** Names of verified Spaces (businesses and those Free Me verified) cannot be taken by another Space. */
+  /** Names of verified Spaces (businesses and those Getplay verified) cannot be taken by another Space. */
   private async protectedName(name: string, exceptChannelId: string | null) {
     const taken = await this.prisma.channel.findFirst({ where: {
       name: { equals: name.trim(), mode: 'insensitive' }, isVerified: true, verificationSource: { in: ['BUSINESS', 'ADMIN'] },
       ...(exceptChannelId ? { id: { not: exceptChannelId } } : {}),
     }, select: { id: true } });
-    if (taken) throw new ConflictException('This name belongs to a verified Space on Free Me. Choose another name.');
+    if (taken) throw new ConflictException('This name belongs to a verified Space on Getplay. Choose another name.');
   }
 
   @Patch('mine')
@@ -73,8 +75,8 @@ export class ChannelsController {
     if (body.name !== undefined) {
       const v = body.name.trim();
       if (!v) throw new BadRequestException('A channel name cannot be empty.');
-      // A verified business keeps the name we checked; changing it goes through Free Me.
-      if (v !== mine.name && mine.verificationSource === 'BUSINESS') throw new BadRequestException('Your business is verified under this name. Contact Free Me to change it.');
+      // A verified business keeps the name we checked; changing it goes through Getplay.
+      if (v !== mine.name && mine.verificationSource === 'BUSINESS') throw new BadRequestException('Your business is verified under this name. Contact Getplay to change it.');
       if (v.toLowerCase() !== mine.name.toLowerCase()) await this.protectedName(v, mine.id);
       data.name = v;
     }

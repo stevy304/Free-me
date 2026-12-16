@@ -59,7 +59,9 @@ test('Creator Hub stats: daily views, watch time and follows, comparison, top vi
   await ctx.prisma.watchHistory.createMany({ data: [10, 50, 50, 90, 100].map((p, i) => ({ userId: users[i].id, videoId: a.id, progressSeconds: p, completed: p === 100 })) });
   const one = (await c.agent.get(`/api/hub/videos/${a.id}/stats?days=28`).expect(200)).body;
   expect(one.series).toHaveLength(28);
-  expect(one.period).toEqual({ views: 114, watchSeconds: 900 });
+  // 900 s over 114 views of a 100 s video: 8 s on average, 7.9% viewed.
+  expect(one.period).toEqual({ views: 114, watchSeconds: 900, averageViewSeconds: 8, averagePercentViewed: 7.9 });
+  expect(one.lifetime.averagePercentViewed).toBe(50);
   expect(one.lifetime).toMatchObject({ views: 30, averageViewSeconds: 50 });
   expect(one.retention.viewers).toBe(5);
   expect(one.retention.points).toHaveLength(21);

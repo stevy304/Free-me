@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_TTL_MINUTES } from '@free-me/shared';
+import { OTP_LENGTH, OTP_MAX_ATTEMPTS, OTP_TTL_MINUTES } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { MailService, signInCodeMail } from '../mail/mail.service';

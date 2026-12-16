@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { PassStatus } from './pass/PassView';
 import { HubNotices } from './HubNotices';
 import { HubStats } from './HubStats';
+import { HubDashboard } from './HubDashboard';
 import { HubMoney } from './HubMoney';
 import { useShell } from '@/components/shell/ShellContext';
 import { useUploads } from '@/components/hub/UploadsContext';
@@ -22,7 +23,7 @@ const VIS = { PUBLIC: ['details.public', Icon.Globe], UNLISTED: ['details.unlist
 export function HubContent({ handle }: { handle: string }) {
   const { locale, t } = useShell();
   const params = useSearchParams();
-  const [tab, setTab] = useState<'videos' | 'stats' | 'money' | 'rights' | 'notices'>(((t) => (t === 'notices' || t === 'stats' || t === 'money' || t === 'rights' ? t : 'videos'))(params.get('tab')));
+  const [tab, setTab] = useState<'dashboard' | 'videos' | 'stats' | 'money' | 'rights' | 'notices'>(((t) => (t === 'notices' || t === 'stats' || t === 'money' || t === 'rights' || t === 'videos' ? t : 'dashboard'))(params.get('tab')));
   // The Create button on phones opens the upload straight away.
   useEffect(() => { if (params.get('upload') === '1') openDialog(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const { openDialog, items } = useUploads();
@@ -93,11 +94,11 @@ export function HubContent({ handle }: { handle: string }) {
         </p>
       )}
       <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
-        {([['videos', 'hub.tabVideos', Icon.Videos], ['stats', 'hub.tabStats', Icon.Trail], ['money', 'hub.tabMoney', Icon.Wallet], ['rights', 'hub.tabRights', Icon.Scale], ['notices', 'hub.tabNotices', Icon.Shield]] as const).map(([k, l, I]) => (
+        {([['dashboard', 'hub.tabDashboard', Icon.Home], ['videos', 'hub.tabVideos', Icon.Videos], ['stats', 'hub.tabStats', Icon.Trail], ['money', 'hub.tabMoney', Icon.Wallet], ['rights', 'hub.tabRights', Icon.Scale], ['notices', 'hub.tabNotices', Icon.Shield]] as const).map(([k, l, I]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-4 py-2.5 text-[14px] font-medium ${tab === k ? 'border-ink text-ink' : 'border-transparent text-muted hover:text-ink'}`}><I size={18} filled={tab === k} />{t(l)}</button>
         ))}
       </div>
-      {tab === 'stats' ? <HubStats /> : tab === 'money' ? <HubMoney /> : tab === 'rights' ? <HubRights /> : tab === 'notices' ? <HubNotices /> : <>
+      {tab === 'dashboard' ? <HubDashboard handle={handle} onTab={setTab} /> : tab === 'stats' ? <HubStats /> : tab === 'money' ? <HubMoney /> : tab === 'rights' ? <HubRights /> : tab === 'notices' ? <HubNotices /> : <>
       {error && <p role="alert" className="mt-4 rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
       {!videos ? <Icon.Spinner className="mx-auto mt-16 animate-spin text-muted" /> : !videos.length ? (
         <div className="mx-auto mt-16 max-w-sm text-center">
@@ -150,8 +151,8 @@ export function HubContent({ handle }: { handle: string }) {
       )}
       </>}
       {editing && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 sm:p-6" role="dialog" aria-modal="true" aria-label={t('hub.videoDetails')}>
-          <div className="flex h-full w-full max-w-3xl flex-col overflow-hidden bg-elevated sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-0 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={t('hub.videoDetails')}>
+          <div className="glass-menu flex h-full w-full max-w-3xl flex-col overflow-hidden text-ink sm:h-auto sm:border sm:border-line sm:max-h-[92dvh] sm:rounded-2xl">
             <header className="flex items-center justify-between border-b border-line px-6 py-4"><h2 className="text-[20px] font-semibold">{t('hub.videoDetails')}</h2><button type="button" onClick={() => setEditing(null)} aria-label={t('watch.close')} className="rounded-full p-2 hover:bg-surface"><Icon.Close size={22} /></button></header>
             <div className="overflow-y-auto px-6 py-6"><VideoDetailsForm video={editing} onSaved={(v) => { setEditing(v); setVideos((list) => list!.map((x) => (x.id === v.id ? v : x))); }} /></div>
           </div>

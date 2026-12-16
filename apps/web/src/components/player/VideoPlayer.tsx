@@ -1,12 +1,14 @@
 'use client';
 
 import { PlaybackCounts } from '@/lib/playback-counts';
+import { sourceFor } from '@/lib/reach';
 
 import * as Icon from '@/components/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Hls from 'hls.js';
-import { languageName } from '@free-me/shared';
+import { languageName } from '@getplay/shared';
 import { AdBreak, type AdSlot } from './AdBreak';
+import { GoogleAdBreak } from './GoogleAdBreak';
 import { DATA_SAVER_MAX, dataSaverActive } from '@/lib/datasaver';
 import { av1Preferred, codecFamily } from '@/lib/codecs';
 import { QoeSession } from '@/lib/qoe';
@@ -118,7 +120,7 @@ export function VideoPlayer({ src, poster: fullPoster, posterSmall, videoId, dur
   useEffect(() => { if (error) qoe.current?.failed(); }, [error]);
   const counts = useRef<PlaybackCounts | null>(null);
   useEffect(() => {
-    const tracker = videoId ? new PlaybackCounts(videoId) : null;
+    const tracker = videoId ? new PlaybackCounts(videoId, sourceFor(videoId)) : null;
     counts.current = tracker;
     const leave = () => { void tracker?.flush(); };
     window.addEventListener('pagehide', leave);
@@ -506,7 +508,7 @@ export function VideoPlayer({ src, poster: fullPoster, posterSmall, videoId, dur
           <span className="relative rounded-full bg-black/60 px-4 py-2 text-[14px] font-semibold text-white">Sound only · saving data</span>
         </div>
       )}
-      {ad && videoId && <AdBreak slot={ad} videoId={videoId} muted={muted} onDone={adDone} />}
+      {ad && videoId && ('google' in ad ? <GoogleAdBreak key={ad.at} tagUrl={ad.google.tagUrl} muted={muted} onDone={adDone} /> : <AdBreak slot={ad} videoId={videoId} muted={muted} onDone={adDone} />)}
       {waiting && !error && !ad && !recoveryCard && <Icon.Spinner className="pointer-events-none absolute left-1/2 top-1/2 h-14 w-14 -translate-x-1/2 -translate-y-1/2 animate-spin text-white/90" />}
       {flash && <div className="pointer-events-none absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 animate-ping place-items-center rounded-full bg-[rgb(34_173_162/0.6)] text-white [animation-iteration-count:1]">{flash === 'play' ? <Icon.Play size={30} /> : <Icon.Pause size={30} />}</div>}
       {!playing && !waiting && !error && !recoveryCard && showUi && (
@@ -674,14 +676,15 @@ function SeekPreview({ hover, cue, label }: { hover: { x: number; w: number }; c
 
 /** How subtitles look, chosen by the viewer and remembered on this device. */
 interface CaptionStyle { size: 's' | 'm' | 'l' | 'xl'; bg: 'box' | 'solid' | 'none'; color: 'white' | 'yellow' | 'cyan' }
-const CC_DEFAULT: CaptionStyle = { size: 'm', bg: 'box', color: 'white' };
+// No box by default: white text with a dark outline, readable on any picture (a box can still be chosen).
+const CC_DEFAULT: CaptionStyle = { size: 'm', bg: 'none', color: 'white' };
 const CC_SIZE: Record<CaptionStyle['size'], string> = { s: 'text-[11px] sm:text-[15px]', m: 'text-[13px] sm:text-[19px]', l: 'text-[16px] sm:text-[24px]', xl: 'text-[19px] sm:text-[30px]' };
-const CC_BG: Record<CaptionStyle['bg'], string> = { box: 'bg-[rgb(5_10_10/0.8)]', solid: 'bg-black', none: 'bg-transparent [text-shadow:0_0_3px_#000,0_0_3px_#000,0_1px_2px_#000]' };
+const CC_BG: Record<CaptionStyle['bg'], string> = { box: 'bg-[rgb(5_10_10/0.8)]', solid: 'bg-black', none: 'bg-transparent [text-shadow:0_0_2px_#000,0_0_4px_#000,0_1px_3px_rgb(0_0_0/0.9),0_0_10px_rgb(0_0_0/0.55)]' };
 const CC_COLOR: Record<CaptionStyle['color'], string> = { white: 'text-white', yellow: 'text-[#ffe14d]', cyan: 'text-[#7ff3ff]' };
 function useCaptionStyle(): [CaptionStyle, (patch: Partial<CaptionStyle>) => void] {
   const [style, setStyle] = useState<CaptionStyle>(CC_DEFAULT);
-  useEffect(() => { try { const saved = JSON.parse(store.get('fm_cc_style') ?? 'null'); if (saved) setStyle({ ...CC_DEFAULT, ...saved }); } catch { /* ignore a broken value */ } }, []);
-  const update = useCallback((patch: Partial<CaptionStyle>) => setStyle((cur) => { const next = { ...cur, ...patch }; store.set('fm_cc_style', JSON.stringify(next)); return next; }), []);
+  useEffect(() => { try { const saved = JSON.parse(store.get('fm_cc_style') ?? 'null'); if (saved) setStyle({ ...CC_DEFAULT, ...saved, ...(saved.v === 2 ? {} : { bg: CC_DEFAULT.bg }) }); } catch { /* ignore a broken value */ } }, []);
+  const update = useCallback((patch: Partial<CaptionStyle>) => setStyle((cur) => { const next = { ...cur, ...patch }; store.set('fm_cc_style', JSON.stringify({ ...next, v: 2 })); return next; }), []);
   return [style, update];
 }
 
@@ -700,13 +703,14 @@ function useCaptions(video: React.RefObject<HTMLVideoElement | null>, captions: 
     const saved = store.get('fm_cc');
     if (saved === 'off' || !captions.length) { setCc(null); return; }
     const nav = typeof navigator !== 'undefined' ? navigator.language.slice(0, 2) : '';
-    setCc(captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => !c.auto)?.language ?? captions[0].language);
+    // The viewer's choice, then their language, then English (every video in another language gets English).
+    setCc(captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => c.language === 'en')?.language ?? captions.find((c) => !c.auto)?.language ?? captions[0].language);
   }, [langs]); // eslint-disable-line react-hooks/exhaustive-deps
   const chooseCc = useCallback((lang: string | null | 'last') => {
     if (lang === 'last') {
       const saved = store.get('fm_cc');
       const nav = typeof navigator !== 'undefined' ? navigator.language.slice(0, 2) : '';
-      lang = captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions[0]?.language ?? null;
+      lang = captions.find((c) => c.language === saved)?.language ?? captions.find((c) => c.language === nav)?.language ?? captions.find((c) => c.language === 'en')?.language ?? captions[0]?.language ?? null;
     }
     setCc(lang);
     store.set('fm_cc', lang ?? 'off');

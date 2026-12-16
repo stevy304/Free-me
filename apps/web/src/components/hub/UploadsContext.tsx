@@ -32,6 +32,17 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ items, start, dialog, openDialog, closeDialog }}>{children}</Ctx.Provider>;
 }
 
+/**
+ * The file this tab is uploading (or has just uploaded) for a video, so its creator can watch it from their own
+ * device before the server has made it playable. Null elsewhere: other tabs, other people, after a reload.
+ */
+export function useLocalUpload(videoId: string | null): File | null {
+  const v = useContext(Ctx);
+  if (!v || !videoId) return null;
+  const item = v.items.find((i) => i.snap.videoId === videoId && i.snap.state !== 'cancelled');
+  return item?.upload.original ?? null;
+}
+
 export function useUploads() {
   const v = useContext(Ctx);
   if (!v) throw new Error('useUploads outside UploadsProvider');

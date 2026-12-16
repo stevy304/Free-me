@@ -1,4 +1,4 @@
-# Alerts for Free Me. Each one names what users notice and where to look first (MONITORING.md → Alerts).
+# Alerts for Getplay. Each one names what users notice and where to look first (MONITORING.md → Alerts).
 groups:
   - name: freeme
     rules:
@@ -8,7 +8,7 @@ groups:
         labels: { severity: page }
         annotations:
           summary: "{{ $labels.instance }} is not answering"
-          description: "People cannot open Free Me. Check Caddy on the edge server, then the API (systemctl status freeme-api)."
+          description: "People cannot open Getplay. Check Caddy on the edge server, then the API (systemctl status freeme-api)."
 
       - alert: ApiTargetDown
         expr: up{job=~"freeme-api|freeme-worker"} == 0

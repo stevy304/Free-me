@@ -12,8 +12,8 @@ export default async function Privacy() {
     <LegalPage
       path="/legal/privacy" title="Privacy Policy" updated={LAST_UPDATED}
       intro={<>
-        <p>This policy explains what personal data Free Me collects, why, how long we keep it and the choices you have. {op} is responsible for your data (the &ldquo;controller&rdquo;). It is written to meet the EU and UK General Data Protection Regulation, Rwanda&apos;s Law N&deg; 058/2021 on the protection of personal data and privacy, and similar laws in other countries.</p>
-        <p>We do not sell your personal data and Free Me has no third-party advertising or tracking scripts.</p>
+        <p>This policy explains what personal data Getplay collects, why, how long we keep it and the choices you have. {op} is responsible for your data (the &ldquo;controller&rdquo;). It is written to meet the EU and UK General Data Protection Regulation, Rwanda&apos;s Law N&deg; 058/2021 on the protection of personal data and privacy, and similar laws in other countries.</p>
+        <p>We do not sell your personal data and Getplay has no third-party advertising or tracking scripts.</p>
       </>}
       sections={[
         { id: 'collect', title: 'What we collect', body: <>
@@ -29,8 +29,8 @@ export default async function Privacy() {
         </>},
         { id: 'why', title: 'Why we use it, and on what legal basis', body: <>
           <ul>
-            <li>To provide Free Me: your account, publishing and streaming your videos, comments, history, collections and follows (performance of our contract with you).</li>
-            <li>To keep Free Me safe: preventing abuse, fraud and attacks, rate limits, moderating reports (our legitimate interest in a safe service, and legal obligations).</li>
+            <li>To provide Getplay: your account, publishing and streaming your videos, comments, history, collections and follows (performance of our contract with you).</li>
+            <li>To keep Getplay safe: preventing abuse, fraud and attacks, rate limits, moderating reports (our legitimate interest in a safe service, and legal obligations).</li>
             <li>To handle copyright notices and counter-notices, which includes forwarding the details the law requires to the other party (legal obligation).</li>
             <li>To send you service emails: sign-in codes, decisions about your videos and reports (contract and legal obligation). We do not send marketing emails.</li>
           </ul>
@@ -53,7 +53,7 @@ export default async function Privacy() {
           </ul>
         </>},
         { id: 'cookies', title: 'Cookies and storage on your device', body: <>
-          <p>We use only what Free Me needs to work. No advertising or analytics cookies.</p>
+          <p>We use only what Getplay needs to work. No advertising or analytics cookies.</p>
           <ul>
             <li><code>__Host-fm_session</code> (or <code>fm_session</code> on development servers): keeps you signed in.</li>
             <li><code>fm_oauth</code>: a short-lived cookie that protects the &ldquo;Sign in with Google&rdquo; step.</li>
@@ -65,9 +65,9 @@ export default async function Privacy() {
           <p>Depending on where you live, you can ask to access, correct, delete or receive a copy of your personal data, to restrict or object to how we use it, and to withdraw consent where we rely on it. You can already change your profile in <Link href="/settings">Settings</Link>, see and end your sessions, clear your history and delete your videos and comments yourself.</p>
           <p>For anything else, contact us (below). We answer within one month. You can also complain to your data protection authority (in Rwanda, the National Cyber Security Authority; in the EU, the authority of your country).</p>
         </>},
-        { id: 'children', title: 'Children', body: <p>Free Me is not for children under 13. Creators must mark videos made for children; on those videos comments are turned off. If you believe a child under 13 has an account, tell us and we will close it.</p> },
+        { id: 'children', title: 'Children', body: <p>Getplay is not for children under 13. Creators must mark videos made for children; on those videos comments are turned off. If you believe a child under 13 has an account, tell us and we will close it.</p> },
         { id: 'security', title: 'Security', body: <p>Connections are encrypted (HTTPS). We do not use passwords; sign-in codes and session tokens are stored only as one-way hashes. Private videos are served only through short-lived signed links. No system is perfectly secure, and we will tell you and the authorities about a breach as the law requires.</p> },
-        { id: 'contact', title: 'Contact', body: <p>Write to {op} <Contact email={s.contactEmail} address={s.postalAddress} fallback={<>through the report forms on Free Me</>} /> about anything in this policy.</p> },
+        { id: 'contact', title: 'Contact', body: <p>Write to {op} <Contact email={s.contactEmail} address={s.postalAddress} fallback={<>through the report forms on Getplay</>} /> about anything in this policy.</p> },
       ]}
     />
   );

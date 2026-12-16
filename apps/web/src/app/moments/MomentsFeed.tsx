@@ -1,6 +1,7 @@
 'use client';
 
 import { PlaybackCounts } from '@/lib/playback-counts';
+import { sourceFor } from '@/lib/reach';
 import * as Icon from '@/components/icons';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +24,9 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
   const [progress, setProgress] = useState(0);
   const counts = useRef<PlaybackCounts | null>(null);
   useEffect(() => {
-    const tracker = new PlaybackCounts(v.id); counts.current = tracker;
+    // Opened from a card (a Space's Moments, search…): that source; swiped to in the feed: Moments.
+    const from = sourceFor(v.id);
+    const tracker = new PlaybackCounts(v.id, from.source === 'direct' || from.source === 'external' ? { source: 'moments' } : from, true); counts.current = tracker;
     const leave = () => { void tracker.flush(); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);
@@ -97,7 +100,7 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
   const action = 'flex w-full flex-col items-center gap-0.5 sm:gap-1 transition-transform hover:scale-105 [text-shadow:0_1px_3px_rgb(0_0_0/0.5)] sm:[text-shadow:none]';
 
   return (
-    <section className="relative flex h-full snap-start snap-always items-center justify-center gap-4 sm:py-3" aria-label={v.title}>
+    <section className="relative flex h-full snap-start snap-always items-center justify-center gap-4 sm:py-3" aria-label={v.title} data-vid={v.id} data-src="moments">
       <div className="relative h-full w-full overflow-hidden bg-black sm:aspect-[9/16] sm:w-auto sm:max-h-[calc(100dvh-6.5rem)] sm:facet-lg">
         <video ref={el} loop playsInline poster={v.thumbnailUrl ?? undefined} className="h-full w-full object-cover"
           onClick={() => { const x = el.current!; if (x.paused) x.play().catch(() => undefined); else x.pause(); }} onPlay={() => setPaused(false)} onPause={() => { setPaused(true); void counts.current?.flush(); }} onTimeUpdate={onTime} />
@@ -181,8 +184,11 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
 }
 
 /** Vertical feed: scroll, swipe or use the arrow keys; the Moment on screen plays, the others pause. */
-/** One ad after this many Moments. */
+/** The first ad comes after AD_FIRST Moments, then one after every AD_EVERY more; a short feed gets one at its end. */
+const AD_FIRST = 3;
 const AD_EVERY = 6;
+const adAt = (slot: number) => AD_FIRST + (slot - 1) * AD_EVERY;
+const slotAfter = (n: number) => (n >= AD_FIRST && (n - AD_FIRST) % AD_EVERY === 0 ? (n - AD_FIRST) / AD_EVERY + 1 : null);
 
 export function MomentsFeed({ first }: { first: VideoPage }) {
   const { t } = useShell();
@@ -191,24 +197,27 @@ export function MomentsFeed({ first }: { first: VideoPage }) {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
   const box = useRef<HTMLDivElement>(null);
-  // Ads between Moments: one after every AD_EVERY Moments, asked for just before it is reached (none for Plus members).
+  // Ads between Moments while scrolling (AD_FIRST, then every AD_EVERY), asked for just before they are reached (none for Plus members).
   const [ads, setAds] = useState<Record<number, MomentAdData | null>>({});
+  // An ad on screen holds the feed still until it can be skipped (10 seconds, or its end).
+  const [locked, setLocked] = useState(false);
   const list = useMemo(() => {
     const out: Array<{ kind: 'moment'; v: VideoCardData } | { kind: 'ad'; ad: MomentAdData; after: string; slot: number }> = [];
     items.forEach((v, i) => {
       out.push({ kind: 'moment', v });
-      const slot = (i + 1) / AD_EVERY;
-      if (Number.isInteger(slot) && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: v.id, slot });
+      const slot = slotAfter(i + 1) ?? (!cursor && i === items.length - 1 && items.length < AD_FIRST ? 1 : null);
+      if (slot && ads[slot]) out.push({ kind: 'ad', ad: ads[slot]!, after: v.id, slot });
     });
     return out;
-  }, [items, ads]);
+  }, [items, ads, cursor]);
   useEffect(() => {
     const seen = list.slice(0, active + 1).filter((x) => x.kind === 'moment').length;
-    const slot = Math.floor(seen / AD_EVERY) + 1;
-    if (seen < slot * AD_EVERY - 3 || slot in ads || items.length < slot * AD_EVERY) return;
+    const slot = seen < AD_FIRST ? 1 : Math.floor((seen - AD_FIRST) / AD_EVERY) + 2;
+    const at = slot === 1 && !cursor && items.length < AD_FIRST ? items.length : adAt(slot);
+    if (!at || seen < at - 2 || slot in ads || items.length < at) return;
     setAds((a) => ({ ...a, [slot]: null }));
     fetch('/api/moments/ads', { credentials: 'same-origin' }).then((r) => r.json()).then((d: { ad: MomentAdData | null }) => { if (d.ad?.playbackUrl) setAds((a) => ({ ...a, [slot]: d.ad })); }).catch(() => undefined);
-  }, [active, list, ads, items.length]);
+  }, [active, list, ads, items.length, cursor]);
 
   useEffect(() => {
     const root = box.current!;
@@ -240,7 +249,7 @@ export function MomentsFeed({ first }: { first: VideoPage }) {
     if (i >= 0) box.current?.querySelector(`[data-index="${i}"]`)?.scrollIntoView({ behavior: 'smooth' });
     else window.location.assign(`/moments?first=${id}`);
   };
-  const go = (d: number) => box.current?.querySelector(`[data-index="${Math.max(0, Math.min(list.length - 1, active + d))}"]`)?.scrollIntoView({ behavior: 'smooth' });
+  const go = (d: number) => !locked && box.current?.querySelector(`[data-index="${Math.max(0, Math.min(list.length - 1, active + d))}"]`)?.scrollIntoView({ behavior: 'smooth' });
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input, textarea')) return; if (e.key === 'ArrowDown') { e.preventDefault(); go(1); } if (e.key === 'ArrowUp') { e.preventDefault(); go(-1); } };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -248,10 +257,12 @@ export function MomentsFeed({ first }: { first: VideoPage }) {
 
   return (
     <div className="relative">
-      <div ref={box} className="no-scrollbar mx-auto h-[calc(100dvh-6.5rem)] snap-y snap-mandatory overflow-y-auto md:h-[calc(100dvh-4rem-2.5rem)]">
+      <div ref={box} className={`no-scrollbar mx-auto h-[calc(100dvh-6.5rem)] snap-y snap-mandatory md:h-[calc(100dvh-4rem-2.5rem)] ${locked ? 'touch-none overflow-hidden' : 'overflow-y-auto'}`}>
         {list.map((x, i) => x.kind === 'moment'
           ? <div key={x.v.id} data-index={i} className="h-full"><Moment v={x.v} muted={muted} setMuted={setMuted} active={i === active} jump={jump} /></div>
-          : <div key={`ad-${x.slot}`} data-index={i} className="h-full"><MomentAd ad={x.ad} after={x.after} muted={muted} setMuted={setMuted} active={i === active} /></div>)}
+          : <div key={`ad-${x.slot}`} data-index={i} className="h-full"><MomentAd ad={x.ad} after={x.after} muted={muted} setMuted={setMuted} active={i === active}
+            onLock={(l) => { if (i === active || !l) setLocked(l); }}
+            onSkip={() => { setLocked(false); requestAnimationFrame(() => box.current?.querySelector(`[data-index="${i + 1}"]`)?.scrollIntoView({ behavior: 'smooth' })); }} /></div>)}
       </div>
       {/* Phones: no app bar here, only the page's name and search, over the video. */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-gradient-to-b from-black/45 to-transparent px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white md:hidden">

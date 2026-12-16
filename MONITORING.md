@@ -51,7 +51,7 @@ For Telegram alerts, follow the comments in `alertmanager.yml`. Older Alertmanag
 
 ## 3. Dashboards (optional)
 
-Install Grafana OSS from Grafana's apt repository. Add Prometheus (`http://localhost:9090`) as a data source, then import the community dashboard **Node Exporter Full** (ID 1860) for the machines. A first panel set for Free Me:
+Install Grafana OSS from Grafana's apt repository. Add Prometheus (`http://localhost:9090`) as a data source, then import the community dashboard **Node Exporter Full** (ID 1860) for the machines. A first panel set for Getplay:
 
 | Panel | Query |
 | --- | --- |

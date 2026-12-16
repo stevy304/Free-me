@@ -1,4 +1,4 @@
-import { normalizeEmail, adEconomics } from '@free-me/shared';
+import { normalizeEmail, adEconomics } from '@getplay/shared';
 import { validEncoderUrl } from '../live/encoder';
 
 /**
@@ -60,7 +60,7 @@ export interface BillingConfig {
   /** Smallest amount of funds a campaign can start with. */
   adMinBudgetUsdCents: number;
   /** Cost assumptions used for the price floor; unknown costs never imply profitability. */
-  adEconomics?: import("@free-me/shared").AdCostModel;
+  adEconomics?: import("@getplay/shared").AdCostModel;
   /** Verified business badge, per year (paid after an administrator checked the business). */
   verificationUsdCents: number;
   /** Smallest balance a creator can withdraw. */
@@ -110,6 +110,8 @@ export interface AppConfig {
   geoCountryHeader: string | null;
   /** Videos kept in the recommendation feature store (the active part of the catalogue, most watched first). */
   recActiveMax: number;
+  /** Self-tuning recommendations (recommend/tune.ts): share of signed-in viewers whose cards are recorded, how many labelled cards before learning, how long a test runs at least. */
+  recTuning: { enabled: boolean; samplePercent: number; minSamples: number; testDays: number };
   google: { clientId: string; clientSecret: string } | null;
   mail: { transport: 'smtp' | 'console' | 'memory'; from: string; smtp: { host: string; port: number; secure: boolean; user?: string; pass?: string } | null };
   /** Accounts that are administrators (their email addresses). Applied each time they sign in. */
@@ -127,13 +129,26 @@ export interface AppConfig {
   workerMetricsHost: string;
   media: MediaConfig;
   safety: SafetyConfig;
+  /** Uploading needs an invitation or an application an administrator approved (CREATOR_APPROVAL, on unless set to 'off'). */
+  creatorApprovalRequired: boolean;
+  /**
+   * Google video ads (Ad Manager / AdSense for video, played in our own player with Google's IMA SDK). `vastTagUrl` is
+   * the ad tag Google gives you; slots that no business campaign fills are offered to Google. null: Google ads are off.
+   */
+  googleAds: { vastTagUrl: string | null };
   /** To join monetisation: watch hours in the last 365 days and followers (0: not required). */
   monetisation: { minWatchHours: number; minFollowers: number; minMomentViews: number };
+  /**
+   * Sparks (engagement/sparks.ts): the monthly allowance (free accounts, Premium), the most one account can give one
+   * Space in a month, and when a Spark counts for pay (account age, seconds of the video watched). The community pool:
+   * the creators' share of the money recorded for a month, and how it is split (watch time / Sparks / views, in bps).
+   */
+  sparks: { free: number; premium: number; perCreator: number; minAccountDays: number; minWatchSeconds: number; poolBps: number; weights: { watch: number; sparks: number; views: number } };
   /**
    * Which views count (media/view-quality.ts). checks 'full': a play ticket and real watching time are required, and
    * invalid traffic is recorded instead of counted; 'off' (tests only): the player's word is taken.
    */
-  views: { checks: 'full' | 'off'; maxPerNetworkPerVideo: number; maxPerAccountPerDay: number; allowAutomated: boolean };
+  views: { checks: 'full' | 'off'; maxPerNetworkPerVideo: number; maxPerAccountPerDay: number; allowAutomated: boolean; momentLoopsPerDay: number };
   /** Who runs the service, shown on the legal pages and in notices (see ENVIRONMENT.md). */
   legal: LegalConfig;
   billing: BillingConfig;
@@ -254,8 +269,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const smtp = transport === 'smtp'
     ? { host: need('SMTP_HOST'), port: Number(env.SMTP_PORT || 587), secure: env.SMTP_SECURE === 'true' || env.SMTP_PORT === '465', user: env.SMTP_USER || undefined, pass: env.SMTP_PASS || undefined }
     : null;
-  const from = env.MAIL_FROM?.trim() || (prod ? '' : 'Free Me <no-reply@localhost>');
-  if (!from) problems.push('MAIL_FROM is required, e.g. "Free Me <no-reply@freeme.example>".');
+  const from = env.MAIL_FROM?.trim() || (prod ? '' : 'Getplay <no-reply@localhost>');
+  if (!from) problems.push('MAIL_FROM is required, e.g. "Getplay <no-reply@freeme.example>".');
 
   const adminEmails = (env.ADMIN_EMAILS ?? '').split(',').map((e) => normalizeEmail(e)).filter((e): e is string => !!e);
   const extraOrigins = (env.EXTRA_ORIGINS ?? '').split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean);
@@ -266,6 +281,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const s3 = driver === 's3'
     ? { endpoint: need('S3_ENDPOINT'), region: env.S3_REGION?.trim() || 'us-east-1', bucket: need('S3_BUCKET'), accessKeyId: need('S3_ACCESS_KEY'), secretAccessKey: need('S3_SECRET_KEY'), forcePathStyle: env.S3_FORCE_PATH_STYLE !== 'false' }
     : null;
+  const vastTagUrl = env.GOOGLE_VAST_TAG_URL?.trim() || null;
+  if (vastTagUrl) {
+    let u: URL | null = null;
+    try { u = new URL(vastTagUrl); } catch { /* reported below */ }
+    // Only Google's ad servers: a mistyped or hostile address must not put someone else's ads in the player.
+    if (!u || u.protocol !== 'https:' || !/^(pubads\.g\.doubleclick\.net|googleads\.g\.doubleclick\.net)$/.test(u.hostname)) problems.push('GOOGLE_VAST_TAG_URL must be an https address on pubads.g.doubleclick.net or googleads.g.doubleclick.net (the ad tag from Google Ad Manager).');
+  }
   const mib = (k: string, d: number) => Math.round((Number(env[k]) > 0 ? Number(env[k]) : d) * 1024 * 1024);
   const partBytes = mib('UPLOAD_PART_MB', 16);
   if (partBytes < 5 * 1024 * 1024) problems.push('UPLOAD_PART_MB must be at least 5.');
@@ -304,7 +326,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const email = (k: string) => { const v = env[k]?.trim(); if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) problems.push(`${k} must be an email address.`); return v || null; };
   const legal: LegalConfig = {
-    operatorName: env.LEGAL_OPERATOR_NAME?.trim() || 'Free Me', contactEmail: email('LEGAL_CONTACT_EMAIL'), copyrightEmail: email('COPYRIGHT_EMAIL'),
+    operatorName: env.LEGAL_OPERATOR_NAME?.trim() || 'Getplay', contactEmail: email('LEGAL_CONTACT_EMAIL'), copyrightEmail: email('COPYRIGHT_EMAIL'),
     postalAddress: env.LEGAL_POSTAL_ADDRESS?.trim() || null, jurisdiction: env.LEGAL_JURISDICTION?.trim() || null,
   };
 
@@ -336,7 +358,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const adFeeBps = count('AD_PAYMENT_FEE_BPS', 600);
   const adMarginBps = count('AD_TARGET_MARGIN_BPS', 1000);
   if (adCost !== null && adCost > 10_000_000) problems.push('AD_COST_PER_1000_USD_CENTS must not exceed 10000000.');
-  if (adFeeBps + adMarginBps >= 3000) problems.push('AD_PAYMENT_FEE_BPS + AD_TARGET_MARGIN_BPS must be below 3000 (Free Me retains 30%).');
+  if (adFeeBps + adMarginBps >= 3000) problems.push('AD_PAYMENT_FEE_BPS + AD_TARGET_MARGIN_BPS must be below 3000 (Getplay retains 30%).');
   const billing: BillingConfig = {
     adEconomics: { costPer1000UsdCents: adCost, paymentFeeBps: adFeeBps, targetMarginBps: adMarginBps },
     premiumByCountry,
@@ -376,7 +398,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   try { adEconomics(billing.adCpmUsdCents, billing.adEconomics); }
   catch (e) { problems.push(`Advertising cost model: ${(e as Error).message}`); }
-  if (problems.length) throw new ConfigError(`Free Me API configuration:\n- ${problems.join('\n- ')}`);
+  const sparks = sparksConfig(env, problems);
+  if (problems.length) throw new ConfigError(`Getplay API configuration:\n- ${problems.join('\n- ')}`);
   const apk = env.ANDROID_APK_URL?.trim();
   const androidApkUrl = apk === 'off' ? null : apk || (nodeEnv === 'test' ? null : 'https://github.com/stevy304/Free-me/releases/download/android-latest/free-me.apk');
   return {
@@ -385,6 +408,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     sessionTtlDays: Math.min(90, Math.max(1, Number(env.SESSION_TTL_DAYS || 30))),
     geoCountryHeader: env.GEO_COUNTRY_HEADER === 'none' ? null : (env.GEO_COUNTRY_HEADER?.trim().toLowerCase() || 'cf-ipcountry'),
     recActiveMax: Math.max(1000, count('REC_ACTIVE_MAX', 200_000)),
+    recTuning: { enabled: env.REC_TUNING !== 'off', samplePercent: Math.min(100, count('REC_SAMPLE_PERCENT', 20)), minSamples: Math.max(1000, count('REC_TUNE_MIN_SAMPLES', 50_000)), testDays: Math.max(1, count('REC_TEST_DAYS', 7)) },
     sessionCacheSeconds: nodeEnv === 'test' && !env.SESSION_CACHE_SECONDS ? 0 : Math.min(60, count('SESSION_CACHE_SECONDS', 15)),
     google: googleId && googleSecret ? { clientId: googleId, clientSecret: googleSecret } : null,
     mail: { transport, from, smtp }, adminEmails, trustProxy: Number(env.TRUST_PROXY ?? (prod ? 1 : 0)), feedCacheSeconds: nodeEnv === 'test' && !env.FEED_CACHE_SECONDS ? 0 : count('FEED_CACHE_SECONDS', 60), metricsToken, workerMetricsPort, workerMetricsHost: env.WORKER_METRICS_HOST?.trim() || '127.0.0.1',
@@ -393,10 +417,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // YouTube's Partner Programme: 1,000 followers and 4,000 public watch hours in 12 months, or 10 million Moments views in 90 days.
     views: {
       checks: env.VIEW_CHECKS === 'off' && nodeEnv !== 'production' ? 'off' : 'full',
-      maxPerNetworkPerVideo: Math.max(1, count('VIEW_MAX_PER_NETWORK_PER_VIDEO', 100)), maxPerAccountPerDay: Math.max(1, count('VIEW_MAX_PER_ACCOUNT_PER_DAY', 300)),
+      maxPerNetworkPerVideo: Math.max(1, count('VIEW_MAX_PER_NETWORK_PER_VIDEO', 100)), maxPerAccountPerDay: Math.max(1, count('VIEW_MAX_PER_ACCOUNT_PER_DAY', 300)), momentLoopsPerDay: Math.max(1, count('VIEW_MOMENT_LOOPS_PER_DAY', 20)),
       allowAutomated: env.VIEWS_ALLOW_AUTOMATED === 'true' && nodeEnv !== 'production',
     },
     monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 4000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 1000), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 10_000_000) },
+    googleAds: { vastTagUrl },
+    sparks,
+    creatorApprovalRequired: env.CREATOR_APPROVAL?.trim().toLowerCase() !== 'off',
     safety: {
       scanUrl: env.SAFETY_SCAN_URL?.trim() || null, scanToken: env.SAFETY_SCAN_TOKEN?.trim() || null,
       timeoutMs: Math.max(1000, Number(env.SAFETY_SCAN_TIMEOUT_MS) || 60_000), failClosed: env.SAFETY_SCAN_FAIL_CLOSED === 'true',
@@ -410,3 +437,26 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+
+/** SPARKS_* and COMMUNITY_POOL_* (ENVIRONMENT.md). */
+function sparksConfig(env: NodeJS.ProcessEnv, problems: string[]): AppConfig['sparks'] {
+  const int = (name: string, fallback: number) => {
+    const raw = env[name]?.trim();
+    if (!raw) return fallback;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) { problems.push(`${name} must be a whole number of 0 or more.`); return fallback; }
+    return n;
+  };
+  const percent = int('COMMUNITY_POOL_CREATOR_PERCENT', 55);
+  if (percent > 100) problems.push('COMMUNITY_POOL_CREATOR_PERCENT must be 100 or less.');
+  const parts = (env.COMMUNITY_POOL_WEIGHTS?.trim() || '60,25,15').split(',').map((x) => Number(x.trim()));
+  if (parts.length !== 3 || parts.some((x) => !Number.isFinite(x) || x < 0) || parts.reduce((a, b) => a + b, 0) !== 100) {
+    problems.push('COMMUNITY_POOL_WEIGHTS must be three percentages adding up to 100: watch time, Sparks, views (e.g. 60,25,15).');
+  }
+  const [watch = 60, sparks = 25, views = 15] = parts;
+  return {
+    free: int('SPARKS_FREE_PER_MONTH', 100), premium: int('SPARKS_PREMIUM_PER_MONTH', 500), perCreator: Math.max(1, int('SPARKS_PER_CREATOR_MONTH', 20)),
+    minAccountDays: int('SPARKS_MIN_ACCOUNT_DAYS', 7), minWatchSeconds: int('SPARKS_MIN_WATCH_SECONDS', 30),
+    poolBps: Math.min(100, percent) * 100, weights: { watch: watch * 100, sparks: sparks * 100, views: views * 100 },
+  };
+}

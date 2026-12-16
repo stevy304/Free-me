@@ -1,0 +1,67 @@
+name: Deploy
+
+# Every change merged into main goes live by itself once "Verify Getplay" passes on it: each server runs
+# deploy/ubuntu/release.sh for that exact commit, one after another (the first one applies database migrations),
+# as in DEPLOYMENT.md "Releasing a new version". Nothing happens until the owner adds the settings below.
+#
+#   Settings → Environments → production:
+#     variable DEPLOY_HOSTS        servers in release order, e.g. "app-b.example.com app-a.example.com media.example.com"
+#     variable DEPLOY_USER         the SSH account on them (allowed to run release.sh with sudo, nothing else)
+#     secret   DEPLOY_SSH_KEY      that account's private key
+#     secret   DEPLOY_KNOWN_HOSTS  the servers' host keys (ssh-keyscan output), so the runner only talks to them
+#
+# "Run workflow" (Actions → Deploy) releases main again by hand.
+
+on:
+  workflow_run:
+    workflows: ["Verify Getplay"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time; a newer merge waits for the running one instead of cutting it off.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 45
+    env:
+      REF: ${{ github.event.workflow_run.head_sha || github.sha }}
+      HOSTS: ${{ vars.DEPLOY_HOSTS }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+      KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      KNOWN: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - name: Check the deploy settings
+        id: ready
+        run: |
+          if [ -z "$HOSTS" ] || [ -z "$DEPLOY_USER" ] || [ -z "$KEY" ] || [ -z "$KNOWN" ]; then
+            echo "::notice::Not deployed: add DEPLOY_HOSTS, DEPLOY_USER, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS to the production environment (see this file)."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Release on every server
+        if: steps.ready.outputs.go == 'true'
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts
+          migrate=1
+          for host in $HOSTS; do
+            echo "::group::Release ${REF:0:7} on $host"
+            ssh -i ~/.ssh/deploy -o StrictHostKeyChecking=yes -o BatchMode=yes "$DEPLOY_USER@$host" \
+              "sudo FREEME_REF=$REF MIGRATE=$migrate /opt/freeme/app/deploy/ubuntu/release.sh"
+            echo "::endgroup::"
+            migrate=0
+          done
+          rm -f ~/.ssh/deploy

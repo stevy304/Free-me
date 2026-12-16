@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "Campaign" ADD COLUMN "action" TEXT NOT NULL DEFAULT 'WEBSITE';

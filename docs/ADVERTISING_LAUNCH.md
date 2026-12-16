@@ -1,10 +1,10 @@
-# Free Me: affordable advertising and creator economics
+# Getplay: affordable advertising and creator economics
 
 Decision date: 14 November 2026. Product choices below are launch hypotheses, not measured demand or guaranteed profit.
 
 ## Recommendation
 
-Launch direct prepaid campaigns in Rwanda with a **$2 total starter budget** and **$1 CPM** (1,000 ad impressions), subject to the configured cost floor. Do not force a daily spend or sell unlimited delivery. Keep 70% of earned long-video ad revenue for the creator pool, and 60% of Moments revenue for its creator pool. Free Me's retained share must fund payment costs, delivery, operations and reserves. Larger creator percentages alone cannot guarantee larger payouts.
+Launch direct prepaid campaigns in Rwanda with a **$2 total starter budget** and **$1 CPM** (1,000 ad impressions), subject to the configured cost floor. Do not force a daily spend or sell unlimited delivery. Keep 70% of earned long-video ad revenue for the creator pool, and 60% of Moments revenue for its creator pool. Getplay's retained share must fund payment costs, delivery, operations and reserves. Larger creator percentages alone cannot guarantee larger payouts.
 
 The low entry amount is the acquisition offer. The operating model must encourage repeat top-ups and larger campaigns without discounting below cost. At $2, the default campaign can buy up to 2,000 ad impressions, not 2,000 customers. Views may repeat across people and an impression can be skipped. Local-currency estimates use the configured payment method's exchange rate and checkout rounding, not an external live exchange-rate feed.
 
@@ -12,15 +12,15 @@ Existing administrator prices and environment settings override new defaults. Re
 
 ## What the evidence supports
 
-| Verified public fact | Implication for Free Me |
+| Verified public fact | Implication for Getplay |
 | --- | --- |
 | YouTube lists 55% of net watch-page advertising revenue for participating creators; Shorts uses 45% of the allocated Creator Pool. | 70%/60% are larger stated percentages, but these denominators and licensing rules differ. Do not advertise guaranteed higher cash earnings or a universal best-in-market payout. |
-| Google supports CPV and impression-based bidding; skipping before 30 seconds is not universally free. | Disclose Free Me's actual impression billing clearly; never market these impressions as completed views. |
+| Google supports CPV and impression-based bidding; skipping before 30 seconds is not universally free. | Disclose Getplay's actual impression billing clearly; never market these impressions as completed views. |
 | Flutterwave's Rwanda pricing page lists 3.5% mobile-money collections, 4.8% card collections, 500 RWF mobile-money transfers and 2,000 RWF bank transfers, excluding applicable taxes. | Tiny transactions and withdrawals have real costs. The default 6% fee allowance is a conservative planning assumption, not an all-in quote; use the contracted effective rate. |
 | GSMA identifies affordability, digital skills and relevant content as barriers to African mobile-internet adoption. | Prioritize small downloads, local-language content and low entry budgets. This is an inference from the evidence, not proof of advertiser demand. |
 | Hetzner lists included traffic for selected EU cloud plans and separate dedicated-server terms. | Use actual invoices, delivery location, throughput and cache hit rates. Included traffic does not make storage, processing or operations free. |
 
-There is no independently verified Rwanda YouTube CPM, creator rate card or Free Me conversion rate in this analysis. Do not copy Uganda prices into Rwanda forecasts. Telecom subscriptions are not distinct people, active video viewers or Free Me users. No continent-wide revenue forecast is justified by the available evidence.
+There is no independently verified Rwanda YouTube CPM, creator rate card or Getplay conversion rate in this analysis. Do not copy Uganda prices into Rwanda forecasts. Telecom subscriptions are not distinct people, active video viewers or Getplay users. No continent-wide revenue forecast is justified by the available evidence.
 
 ## Initial buyers and route to market
 
@@ -36,7 +36,7 @@ The protected price floor uses the more generous 70% creator allocation. Let C b
 
 `minimum CPM = ceil(C / (0.30 - F - M))` in USD cents.
 
-C must include content delivery when no paid ad is available, storage, encoding, payout fees borne by Free Me, moderation, support, refunds/chargebacks not otherwise excluded from recognized revenue and allocated fixed overhead. Do not divide costs by all video plays and label them costs per paid impression. Include statutory obligations in the accounting basis rather than silently treating taxes as profit. No new tax engine is implemented here.
+C must include content delivery when no paid ad is available, storage, encoding, payout fees borne by Getplay, moderation, support, refunds/chargebacks not otherwise excluded from recognized revenue and allocated fixed overhead. Do not divide costs by all video plays and label them costs per paid impression. Include statutory obligations in the accounting basis rather than silently treating taxes as profit. No new tax engine is implemented here.
 
 The default F is 6%, M is 10%. The 10% remainder includes reserves and reinvestment; it is not a promise of distributable net profit. Unknown costs produce `UNVERIFIED_COSTS`; the price floor is active only once costs are supplied.
 

@@ -10,7 +10,7 @@ export default function Offline() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/free-me.svg" alt="" width={64} height={64} />
       <h1 className="font-display text-[26px] font-extrabold">You are offline</h1>
-      <p className="text-[15px] text-muted">Free Me needs a connection to play videos. Check your mobile data or Wi-Fi, then try again.</p>
+      <p className="text-[15px] text-muted">Getplay needs a connection to play videos. Check your mobile data or Wi-Fi, then try again.</p>
       <a href="/" className="flex h-11 items-center rounded-2xl bg-brand px-5 text-[14px] font-bold text-on-brand">Try again</a>
     </div>
   );

@@ -1,4 +1,4 @@
-# Prometheus for Free Me (free, open source). Runs on the database server (10.0.1.20 in DEPLOYMENT.md) or on the
+# Prometheus for Getplay (free, open source). Runs on the database server (10.0.1.20 in DEPLOYMENT.md) or on the
 # single server of a one-machine launch. Install: sudo apt install prometheus prometheus-node-exporter prometheus-alertmanager
 # Then copy this file to /etc/prometheus/prometheus.yml and alerts.yml beside it, put METRICS_TOKEN in
 # /etc/prometheus/freeme.token (chmod 640, group prometheus) and run: sudo systemctl restart prometheus

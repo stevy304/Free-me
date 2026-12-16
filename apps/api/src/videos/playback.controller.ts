@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import type { Response } from 'express';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../database/prisma.service';
@@ -11,8 +12,10 @@ import { clientIp, userAgent, type AppRequest, type AuthContext } from '../commo
 import { mediaPrefix } from '../media/keys';
 import { STORAGE } from '../media/queue';
 import type { Storage } from '../media/storage';
-import { ViewCounter } from '../media/views';
-import { invalidReason, playTicket, readTicket, spendTicket, ticketHolder } from '../media/view-quality';
+import { ViewCounter, pendingViews } from '../media/views';
+import { publish, room } from '../realtime/publish';
+import { ReachCounter, SOURCES, REASONS, MAX_POSITION, attribution } from '../media/sources';
+import { invalidReason, isAutomated, playTicket, readTicket, spendTicket, ticketHolder } from '../media/view-quality';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import type Redis from 'ioredis';
 import { MediaUrls } from './media-urls';
@@ -25,16 +28,32 @@ const viewerKey = (auth: AuthContext | null, req: AppRequest) => auth ? `u:${aut
 class ViewDto { @ApiProperty({ description: 'Seconds actually watched' }) @IsNumber() @Min(0) @Max(86_400) watchedSeconds!: number }
 class CountViewDto extends ViewDto {
   @ApiPropertyOptional({ description: 'The play ticket from POST /videos/:id/play (required: views without one do not count)' }) @IsOptional() @IsString() @MaxLength(80) ticket?: string;
+  @ApiPropertyOptional({ description: 'Where the viewer found the video (traffic source)', enum: SOURCES }) @IsOptional() @IsString() @MaxLength(20) source?: string;
+  @ApiPropertyOptional({ description: 'Why "For you" showed it', enum: REASONS }) @IsOptional() @IsString() @MaxLength(20) reason?: string;
+  @ApiPropertyOptional({ description: '1-based place of the card in its list' }) @IsOptional() @IsInt() @Min(0) @Max(10_000) position?: number;
+}
+
+class ImpressionDto {
+  @ApiProperty() @IsUUID() videoId!: string;
+  @ApiProperty({ enum: SOURCES }) @IsString() @MaxLength(20) source!: string;
+  @ApiPropertyOptional({ enum: REASONS }) @IsOptional() @IsString() @MaxLength(20) reason?: string;
+  @ApiPropertyOptional({ description: `1-based place in the list (counted together after ${MAX_POSITION})` }) @IsOptional() @IsInt() @Min(0) @Max(10_000) position?: number;
+}
+class ImpressionsDto {
+  @ApiProperty({ type: [ImpressionDto], description: 'Cards at least half on screen for at least a second, up to 50' })
+  @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => ImpressionDto) items!: ImpressionDto[];
 }
 
 @ApiTags('playback')
 @Controller('videos')
 export class PlaybackController {
   private readonly views: ViewCounter;
+  private readonly reach: ReachCounter;
   private readonly redis: Redis | null;
   constructor(private readonly prisma: PrismaService, redis: RedisService, private readonly limits: RateLimitService, private readonly urls: MediaUrls, @Inject(STORAGE) private readonly storage: Storage,
     @Inject(APP_CONFIG) private readonly config: AppConfig) {
     this.views = new ViewCounter(prisma, redis.client);
+    this.reach = new ReachCounter(prisma, redis.client);
     this.redis = redis.client;
   }
 
@@ -121,10 +140,10 @@ export class PlaybackController {
   async play(@Param('id', ParseUUIDPipe) id: string, @CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
     // Generous per address: many people in Rwanda share one address through their mobile operator.
     await this.limits.consume(`play:${clientIp(req) ?? 'unknown'}`, 3000, 3600);
-    await hotViewable(this.prisma, id, auth);
+    const v = await hotViewable(this.prisma, id, auth);
     // `viewed`: this viewer's view was already counted (6 hours): a player coming back (resuming, rewatching the end)
     // reports watch time from the first second instead of waiting 30 seconds for a view that will not count again.
-    return { ticket: playTicket(this.config.sessionSecret, id, ticketHolder(auth?.user.id ?? null, userAgent(req) ?? null)), viewed: await this.views.hasView(id, viewerKey(auth, req)) };
+    return { ticket: playTicket(this.config.sessionSecret, id, ticketHolder(auth?.user.id ?? null, userAgent(req) ?? null)), viewed: !v.isShort && await this.views.hasView(id, viewerKey(auth, req)) };
   }
 
   @Post(':id/views')
@@ -135,7 +154,9 @@ export class PlaybackController {
     await this.limits.consume(`views:${ip}`, 600, 3600);
     const v = await hotViewable(this.prisma, id, auth);
     if (v.ownerId === auth?.user.id) return { counted: false };
-    const minimum = Math.min(30, v.durationSeconds * 0.5);
+    // Moments count like TikTok: a view as soon as playback starts, and every replay (loop) is a new view, at most
+    // `momentLoopsPerDay` per viewer and Moment a day. Long videos: after 30 s (or half of a shorter video), once per 6 hours.
+    const minimum = v.isShort ? 0 : Math.min(30, v.durationSeconds * 0.5);
     if (body.watchedSeconds + 0.5 < minimum) throw new BadRequestException('Not watched long enough to count.');
     let watched = Math.min(body.watchedSeconds, v.durationSeconds + 5);
     let invalid: string | null = null;
@@ -152,8 +173,37 @@ export class PlaybackController {
     const viewer = viewerKey(auth, req);
     // Watch time of Plus, Family and Premium members shares their subscription money with creators.
     const plus = !!auth && await hasPlus(this.prisma, auth.user);
-    const counted = await this.views.record(id, viewer, watched, plus, invalid);
-    return invalid ? { counted: false, reason: 'invalid' } : { counted, ...(counted ? {} : { reason: 'duplicate' }) };
+    if (v.isShort && !invalid && !(await this.loopAllowed(id, viewer))) return { counted: false, reason: 'duplicate' };
+    // A Moment's next view: one loop later (a replay cannot finish sooner), so replays count and refreshes do not.
+    const dedupe = v.isShort ? Math.max(2, Math.floor(v.durationSeconds * 0.8)) : undefined;
+    const counted = await this.views.record(id, viewer, watched, plus, invalid, dedupe);
+    // Players that do not send a source (older apps) are left out: Creator Hub shows those views as "other".
+    if (counted && body.source) await this.reach.view(id, viewer, attribution(body), watched);
+    if (invalid) return { counted: false, reason: 'invalid' };
+    if (!counted) return { counted, reason: 'duplicate' };
+    // Live: everyone on the watch page sees the count go up now, not after the next write to the database.
+    const viewCount = await this.liveViews(id);
+    if (viewCount !== null) publish(room.video(id), 'views', { viewCount });
+    return { counted, ...(viewCount !== null ? { viewCount } : {}) };
+  }
+
+  /** Replays of one Moment by one viewer that count a day (a bound, so a Moment left looping all night does not count thousands). */
+  private readonly localLoops = new Map<string, number>();
+  private async loopAllowed(id: string, viewer: string): Promise<boolean> {
+    const key = `fm:loops:${id}:${viewer}:${new Date().toISOString().slice(0, 10)}`;
+    if (!this.redis) {
+      if (this.localLoops.size > 50_000) this.localLoops.clear();
+      const n = (this.localLoops.get(key) ?? 0) + 1; this.localLoops.set(key, n);
+      return n <= this.config.views.momentLoopsPerDay;
+    }
+    const r = await this.redis.multi().incr(key).expire(key, 2 * 86_400).exec();
+    return Number(r?.[0]?.[1] ?? 0) <= this.config.views.momentLoopsPerDay;
+  }
+
+  /** The stored count plus views counted since the last write (media/views.ts). */
+  private async liveViews(id: string): Promise<string | null> {
+    const [row, pending] = await Promise.all([this.prisma.video.findUnique({ where: { id }, select: { viewCount: true } }), pendingViews(this.redis, id)]);
+    return row ? (row.viewCount + BigInt(pending)).toString() : null;
   }
 
   @Post(':id/watch')
@@ -164,6 +214,19 @@ export class PlaybackController {
     const v = await hotViewable(this.prisma, id, auth);
     if (v.ownerId === auth?.user.id) return { seconds: 0 };
     const plus = !!auth && await hasPlus(this.prisma, auth.user);
-    return { seconds: await this.views.addWatch(id, viewerKey(auth, req), body.watchedSeconds, v.durationSeconds, plus) };
+    const viewer = viewerKey(auth, req);
+    const seconds = await this.views.addWatch(id, viewer, body.watchedSeconds, v.durationSeconds, plus);
+    if (seconds) await this.reach.watch(id, viewer, seconds);
+    return { seconds };
+  }
+
+  @Post('impressions')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Video cards a viewer saw (at least half on screen for at least a second): impressions for YouTube-style reach and click-through rate' })
+  async impressions(@Body() body: ImpressionsDto, @CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
+    await this.limits.consume(`impressions:${clientIp(req) ?? 'unknown'}`, 3000, 3600);
+    // Bots and scripts see pages too: their impressions would lower every creator's click-through rate.
+    if (isAutomated(userAgent(req) ?? null, this.config.views.allowAutomated)) return { counted: 0 };
+    return { counted: await this.reach.impressions(viewerKey(auth, req), body.items) };
   }
 }

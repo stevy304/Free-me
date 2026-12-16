@@ -1,6 +1,6 @@
 # Environment variables
 
-Values for local development are in [.env.example](.env.example). In production every Free Me service on a server reads `/etc/freeme/freeme.env` (owner root, group `freeme`, mode 640; template: `deploy/ubuntu/freeme.env.example`). The API checks them at start-up and stops with a clear message if something required or unsafe is set.
+Values for local development are in [.env.example](.env.example). In production every Getplay service on a server reads `/etc/freeme/freeme.env` (owner root, group `freeme`, mode 640; template: `deploy/ubuntu/freeme.env.example`). The API checks them at start-up and stops with a clear message if something required or unsafe is set.
 
 ## API (apps/api)
 
@@ -12,6 +12,10 @@ Values for local development are in [.env.example](.env.example). In production 
 | `FEED_CACHE_SECONDS` | | `60` (`0` in tests) | How long parts of the home page and Rising that are the same for everyone are reused. New videos appear on the home page within this time |
 | `SESSION_CACHE_SECONDS` | | `15` (`0` in tests), at most `60` | How long each API process keeps a signed-in session and its account, so requests do not each read them from the database. Sign-outs, suspensions, role and plan changes are announced to every process over Redis and seen at once; this is only the longest a change could lag if such a message were lost. `0` reads them on every request |
 | `REC_ACTIVE_MAX` | | `200000` | How many videos the recommendation feature store keeps (the active part of the catalogue: published in the last 90 days or watched in the last 7, most watched first). Raise it with Redis memory (about 300 bytes a video) |
+| `REC_TUNING` | | on | `off` stops the self-tuning feed from recording and learning; the hand-set (or last live) weights stay in use (ALGORITHM.md, "Self-tuning") |
+| `REC_SAMPLE_PERCENT` | | `20` | Share of signed-in viewers whose "For you" cards are recorded for learning |
+| `REC_TUNE_MIN_SAMPLES` | | `50000` | Labelled cards needed before the first weights are learned (at least 1000) |
+| `REC_TEST_DAYS` | | `7` | Shortest time new weights are tested on half the viewers before they can become live |
 | `DATABASE_URL` | yes | | PostgreSQL connection string (private address of server 3) |
 | `REDIS_URL` | production | | Redis: shared rate limits, the video job queue and view counting. Without it (development only) limits are per process and the API processes uploads itself |
 | `APP_URL` | production | `http://localhost:3000` | Public origin of the web app, e.g. `https://freeme.example`. Must be https in production |
@@ -20,10 +24,15 @@ Values for local development are in [.env.example](.env.example). In production 
 | `SESSION_TTL_DAYS` | | `30` | Session lifetime, sliding, 1–90 |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | for Google sign-in | | OAuth client ("Web application"). Authorised redirect URI: `${APP_URL}/api/auth/google/callback`. Easier: set them in the app, **Administration → Sign-in** (stored encrypted; what is saved there wins), which also shows the exact addresses to give Google. Logo for Google's consent screen: `apps/web/public/brand/free-me-logo-120.png` |
 | `MAIL_TRANSPORT` | | `console` (dev), `smtp` (prod) | `smtp`, `console` (prints codes in the log) or `memory` (tests). Production requires `smtp` |
-| `MAIL_FROM` | production | | Sender, e.g. `Free Me <no-reply@freeme.example>` |
+| `MAIL_FROM` | production | | Sender, e.g. `Getplay <no-reply@freeme.example>` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | with smtp | port 587 | Mail provider credentials (`SMTP_SECURE=true` or port 465 for implicit TLS) |
 | `ADMIN_EMAILS` | | | Addresses that get the administrator role when they sign in |
-| `LEGAL_OPERATOR_NAME` | | `Free Me` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
+| `CREATOR_APPROVAL` | | `on` | Uploading needs an invitation code or an application an administrator approved (Administration, Creators tab). `off`: making a Space is enough, as before |
+| `GOOGLE_VAST_TAG_URL` | | | Google Ad Manager video ad tag (https, on `pubads.g.doubleclick.net` or `googleads.g.doubleclick.net`). Slots no business campaign fills play Google's ad in our player with the IMA SDK; never on videos made for children or for Plus members. Empty: Google video ads off |
+| `ADSENSE_CLIENT` | | | Web app only. Your AdSense publisher ID (`ca-pub-…`), for the banner under the video. Needs `ADSENSE_SLOT_WATCH` too |
+| `ADSENSE_SLOT_WATCH` | | | Web app only. The numeric ad unit ID of the banner under the video |
+| `ADS_TXT` | | | Web app only. The line(s) Google gives you for `/ads.txt`, separated by `\|` (e.g. `google.com, pub-123, DIRECT, f08c47fec0942fa0`) |
+| `LEGAL_OPERATOR_NAME` | | `Getplay` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
 | `LEGAL_CONTACT_EMAIL` | | | Contact address shown on the legal pages (privacy requests, account closure) |
 | `COPYRIGHT_EMAIL` | | `LEGAL_CONTACT_EMAIL` | Where copyright notices and counter-notices can also be sent; named in counter-notice emails |
 | `LEGAL_POSTAL_ADDRESS` | | | Postal address for legal notices |
@@ -66,6 +75,8 @@ Values for local development are in [.env.example](.env.example). In production 
 | `GEO_COUNTRY_HEADER` | | `cf-ipcountry` | Header your CDN or proxy sets to the visitor's country (two letters). Used only to count playback quality per country; `none` uses the profile's country instead |
 | `COPY_TOP_RUNG` | | `true` | Use the upload's own H.264 as the top quality when it is suitable (exact size, 8-bit, normal colour, keyframe at least every 4.5 s, bitrate viewers can stream): the most expensive encode is skipped. `false` always re-encodes |
 | `VIDEO_ENCODER` | | `libx264` | `nvenc` (NVIDIA GPU) or `qsv` (Intel Quick Sync) for a media server with a GPU: several times faster. Falls back to `libx264` by itself if the GPU encoder fails |
+| `WORKER_EXIT_WHEN_IDLE_SECONDS` | | off | GPU on demand only (deploy/modal/getplay_gpu.py sets it to 300): the worker takes media jobs only, runs no periodic jobs, and exits once the queues have been empty this long |
+| `GPU_START_URL`, `GPU_START_TOKEN` | | | GPU on demand (DEPLOYMENT.md): the Modal start link and its password. Usually saved in Administration → Secrets instead |
 | `FFMPEG_PATH`, `FFPROBE_PATH` | | `ffmpeg`, `ffprobe` | Binaries |
 | `QUEUE_PREFIX` | | `fm` | Redis key prefix for the job queue |
 | `WHISPER_CPP_PATH`, `WHISPER_MODEL` | | off | Automatic captions on the media server: the whisper.cpp program (e.g. `/opt/whisper.cpp/build/bin/whisper-cli`) and a model file (e.g. `ggml-small.bin`). Set both or neither. See DEPLOYMENT.md → Automatic captions |
@@ -103,7 +114,9 @@ Values for local development are in [.env.example](.env.example). In production 
 
 Premium, ad campaigns and creator earnings are priced in US dollars. **The easiest way: Administration → Money → Payment settings**, in the app. There, administrators set the prices, switch on *Send money (manual)* (people pay to your MoMo, Airtel Money or bank account with a reference code, and you confirm each payment; no provider account needed), create MTN MoMo sandbox keys from a Collections subscription key in one click, or paste live MoMo and Flutterwave keys. Keys are stored encrypted with SESSION_SECRET. Settings saved in the app win over the variables below, which remain for servers configured from files. MONETISATION.md explains the numbers.
 
-To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Free Me" --handle freeme` (the person must have signed in once).
+To give an account ad credit (US dollars of Getplay's own money it spends on its ads in Ad Studio with "Pay with ad credit"; those ads are reviewed, delivered and shared with creators like any paid ad): `npm run grant-ad-credit -- --handle freeme --usd 100` (negative `--usd` takes unspent credit back; also `POST /api/admin/billing/ad-credit`).
+
+To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Getplay" --handle freeme` (the person must have signed in once).
 
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
@@ -132,6 +145,13 @@ To make someone an administrator (everything, including every Premium feature su
 | `MONETISE_MIN_WATCH_HOURS` | | `4000` (YouTube's) | Watch hours a Space needs in the last 12 months to join monetisation. Watch time is counted by the player's heartbeats, checked against real time |
 | `MONETISE_MIN_FOLLOWERS` | | `1000` (YouTube's) | Followers a Space needs to join monetisation |
 | `MONETISE_MIN_MOMENT_VIEWS` | | `10000000` (YouTube's 10 million Shorts views) | Moments views in the last 90 days that count instead of the watch hours. `0` turns this way in off; with both at `0`, only the followers count |
+| `SPARKS_FREE_PER_MONTH` | | `100` | Sparks every account gets each month (UTC). The Spark button spends one; more can be sent from the video menu. Unused Sparks do not roll over |
+| `SPARKS_PREMIUM_PER_MONTH` | | `500` | Sparks a Premium member gets each month |
+| `SPARKS_PER_CREATOR_MONTH` | | `20` | The most Sparks one account can give one Space in a month (more are refused, and the community pool never counts more) |
+| `SPARKS_MIN_ACCOUNT_DAYS` | | `7` | Sparks from an account younger than this when it gave them do not count in the community pool |
+| `SPARKS_MIN_WATCH_SECONDS` | | `30` | A Spark counts in the community pool only if the giver watched at least this much of the video (or finished it) |
+| `COMMUNITY_POOL_CREATOR_PERCENT` | | `55` | Share of the money entered in Administration → Money → Community pool (e.g. a month's AdSense earnings) that goes to monetised creators |
+| `COMMUNITY_POOL_WEIGHTS` | | `60,25,15` | How the community pool is split: percent by watch time, by valid Sparks, by valid views. Must add up to 100 |
 | `MOMO_SUBSCRIPTION_KEY`, `MOMO_API_USER`, `MOMO_API_KEY` | for MTN MoMo | off | MTN MoMo **Collections** product: the primary subscription key and the API user and key from momodeveloper.mtn.com (sandbox) or the MTN partner portal (live). Set all three or none |
 | `MOMO_BASE_URL` | | `https://sandbox.momodeveloper.mtn.com` | Live: the address MTN gives you (e.g. `https://proxy.momoapi.mtn.com`) |
 | `MOMO_TARGET_ENVIRONMENT` | | `sandbox` | Live: your market, e.g. `mtnrwanda` |

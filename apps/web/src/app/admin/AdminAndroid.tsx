@@ -12,7 +12,7 @@ const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
 /**
  * Administration → Android app (ANDROID.md): upload the APK the "Android app" GitHub workflow builds; people download
- * it from Free Me. The link settings let Android open the app full screen (no browser address bar).
+ * it from Getplay. The link settings let Android open the app full screen (no browser address bar).
  */
 export function AdminAndroid() {
   const [info, setInfo] = useState<AndroidInfo | null>(null);
@@ -54,7 +54,7 @@ export function AdminAndroid() {
   const field = 'h-10 w-full rounded-xl border border-line bg-surface px-3 text-[14px] outline-none focus:border-brand';
   return (
     <div className="mt-5 max-w-3xl space-y-5">
-      <p className="text-[14px] text-muted">The Android app opens Free Me full screen from its own icon. The GitHub workflow <b>Android app</b> builds it from <code>android/</code>: download its <b>free-me-apk</b> result, then upload the APK here. People download it from the account menu, the You page and <a href="/app" className="text-brand hover:underline">/app</a>.</p>
+      <p className="text-[14px] text-muted">The Android app opens Getplay full screen from its own icon. The GitHub workflow <b>Android app</b> builds it from <code>android/</code>: download its <b>free-me-apk</b> result, then upload the APK here. People download it from the account menu, the You page and <a href="/app" className="text-brand hover:underline">/app</a>.</p>
       {note && <p role="status" className="rounded-xl bg-brand-soft px-4 py-3 text-[14px] text-brand">{note}</p>}
       {error && <p role="alert" className="rounded-xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
 

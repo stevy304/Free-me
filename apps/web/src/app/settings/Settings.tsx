@@ -6,7 +6,7 @@ import * as Icon from '@/components/icons';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, type ReactNode } from 'react';
-import { BIO_MAX, CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX, DISPLAY_NAME_MAX } from '@free-me/shared';
+import { BIO_MAX, CHANNEL_DESCRIPTION_MAX, CHANNEL_NAME_MAX, DISPLAY_NAME_MAX } from '@getplay/shared';
 import { CountrySelect, LanguageSelect, inputClass } from '@/components/Pickers';
 import { api } from '@/lib/client-api';
 import { fullDate, timeAgo } from '@/lib/format';

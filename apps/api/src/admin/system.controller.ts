@@ -68,7 +68,7 @@ export class SystemController {
       { id: 'payments', required: false, ok: pay.length > 0, label: 'A way to pay', detail: pay.length ? pay.join(', ') : 'None switched on', fix: 'Administration → Money → Payment settings: start with “Send money (manual)” and your MoMo number.' },
       { id: 'google', required: false, ok: googleOn, label: 'Google sign-in', detail: googleOn ? 'On' : 'Off (email codes still work)', fix: 'Administration → Sign-in: paste the Client ID and secret from Google Cloud Console.' },
       { id: 'admin', required: true, ok: admins > 0, label: 'An administrator', detail: `${admins} administrator account(s)`, fix: 'npm run make-admin -- you@example.com' },
-      { id: 'official', required: false, ok: !!official, label: 'Official verified Space', detail: official ? `${official.name} (@${official.handle})` : 'None', fix: 'npm run make-admin -- you@example.com --space "Free Me" --handle freeme' },
+      { id: 'official', required: false, ok: !!official, label: 'Official verified Space', detail: official ? `${official.name} (@${official.handle})` : 'None', fix: 'npm run make-admin -- you@example.com --space "Getplay" --handle freeme' },
       { id: 'push', required: false, ok: !!pushKey && c.appUrl.startsWith('https://'), label: 'Phone notifications', detail: pushKey ? 'Ready' : 'Made automatically the first time someone turns them on', fix: 'Needs the https address; nothing else to set.' },
     ];
     return { ready: checks.every((x) => x.ok || !x.required), checks };

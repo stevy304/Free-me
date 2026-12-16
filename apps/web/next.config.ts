@@ -12,6 +12,10 @@ const config: NextConfig = {
   // `npm run dev` in GitHub Codespaces is opened through the forwarded https address.
   allowedDevOrigins: ['*.app.github.dev', '*.preview.app.github.dev'],
   experimental: {
+    // Pages opened in the last 30 seconds are shown again at once (Home, Following, You from the dock) instead of being
+    // rendered again on the server; prefetched loading screens are kept 5 minutes. Actions that change what a page shows
+    // (follow, settings, plans…) call router.refresh(), which drops these copies.
+    staleTimes: { dynamic: 300, static: 600 },
     // Forwarded /api request bodies are capped at 10 MB by default; upload parts (UPLOAD_PART_MB, 16 MB) and
     // thumbnails pass through here with the local storage driver. In production, parts go straight to object storage.
     middlewareClientMaxBodySize: '64mb',
@@ -50,7 +54,7 @@ const config: NextConfig = {
         // No plugins, no <base> hijacking, never inside another site's frame. Scripts are not restricted here: that needs
         // per-request nonces in Next.js (see SECURITY.md).
         { key: 'Content-Security-Policy', value: "object-src 'none'; base-uri 'self'; frame-ancestors 'none'" },
-        // Camera, microphone and screen sharing only for Free Me's own pages (Live Studio); never for embedded sites.
+        // Camera, microphone and screen sharing only for Getplay's own pages (Live Studio); never for embedded sites.
         { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()' },
       ],
     }];

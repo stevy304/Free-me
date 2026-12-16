@@ -33,16 +33,16 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 /** The sign-in code email: the code first, how long it lasts, and what to do if it was not you. */
 export function signInCodeMail(to: string, code: string, minutes: number): OutgoingMail {
-  const text = `Your Free Me sign-in code is ${code}\n\nIt expires in ${minutes} minutes and works once. If you did not try to sign in, you can ignore this email; nobody can sign in without the code.`;
+  const text = `Your Getplay sign-in code is ${code}\n\nIt expires in ${minutes} minutes and works once. If you did not try to sign in, you can ignore this email; nobody can sign in without the code.`;
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:440px;background:#fff;border-radius:16px;padding:32px">
-<tr><td style="font-size:18px;font-weight:700;color:#0c827e">Free Me</td></tr>
+<tr><td style="font-size:18px;font-weight:700;color:#0c827e">Getplay</td></tr>
 <tr><td style="padding-top:20px;font-size:15px">Your sign-in code:</td></tr>
 <tr><td style="padding:12px 0 4px;font-size:34px;font-weight:700;letter-spacing:8px">${esc(code)}</td></tr>
 <tr><td style="font-size:13px;color:#52525b;padding-top:8px">It expires in ${minutes} minutes and works once. If you did not try to sign in, ignore this email: nobody can sign in without the code.</td></tr>
 </table></td></tr></table></body></html>`;
-  return { to, subject: `${code} is your Free Me sign-in code`, text, html };
+  return { to, subject: `${code} is your Getplay sign-in code`, text, html };
 }
 
 /** A plain notice (moderation decisions, copyright notices): short paragraphs and an optional button. */
@@ -51,7 +51,7 @@ export function noticeMail(to: string, subject: string, paragraphs: string[], ac
   const html = `<!doctype html><html><body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif;color:#18181b">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fff;border-radius:16px;padding:32px">
-<tr><td style="font-size:18px;font-weight:700;color:#0c827e;padding-bottom:12px">Free Me</td></tr>
+<tr><td style="font-size:18px;font-weight:700;color:#0c827e;padding-bottom:12px">Getplay</td></tr>
 ${paragraphs.map((p) => `<tr><td style="font-size:14px;line-height:21px;padding-top:10px;white-space:pre-line">${esc(p)}</td></tr>`).join('\n')}
 ${action ? `<tr><td style="padding-top:22px"><a href="${esc(action.url)}" style="display:inline-block;background:#0c827e;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:11px 20px;border-radius:999px">${esc(action.label)}</a></td></tr>` : ''}
 </table></td></tr></table></body></html>`;

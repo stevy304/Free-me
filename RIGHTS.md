@@ -1,4 +1,4 @@
-# Rights: Content ID for Free Me
+# Rights: Content ID for Getplay
 
 Code: `apps/api/src/media/content-id.ts` (fingerprints and matching), `apps/api/src/rights/` (claims, the Rights
 pages' API), Creator Hub → Rights, Administration → Rights.

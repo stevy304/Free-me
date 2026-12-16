@@ -2,7 +2,9 @@
 
 Going live for the first time? Follow [LAUNCH.md](LAUNCH.md), which links back here.
 
-Free Me runs as plain systemd services on Ubuntu servers. Nothing here has been provisioned yet. Buying servers or storage, pointing a domain and opening the platform to the public each need the owner's go-ahead.
+Starting small? [SMALL-SETUP.md](SMALL-SETUP.md) runs Getplay on two servers (main + media) with Cloudflare R2, for about $30–35 a month.
+
+Getplay runs as plain systemd services on Ubuntu servers. Nothing here has been provisioned yet. Buying servers or storage, pointing a domain and opening the platform to the public each need the owner's go-ahead.
 
 ## Servers
 
@@ -57,13 +59,14 @@ Copy the repository's `deploy/ubuntu` folder to each server (or clone the reposi
 
 ## Automatic captions
 
-Captions are made on the media server with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (open source, no outside service, no per-minute fees). Configure Whisper on every media worker to generate captions without creator uploads. Existing ready videos with a retained source and no caption tracks are queued in small, lower-priority batches.
+Subtitles are made on the media server with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (open source, no outside service, no per-minute fees). **`install.sh` with `ROLE=media` installs it**: it builds whisper.cpp in `/opt/whisper.cpp`, downloads the `small` model (`WHISPER_MODEL_SIZE=base` is faster, `medium` more accurate; `WHISPER=off` skips it) and adds `WHISPER_CPP_PATH`, `WHISPER_MODEL` and `WHISPER_THREADS` to `/etc/freeme/freeme.env`. Existing ready videos with a kept source file and no subtitles are then done in small, lower-priority batches.
 
-1. On each media server: `sudo apt-get install -y build-essential cmake git`, then
-   `sudo git clone https://github.com/ggml-org/whisper.cpp /opt/whisper.cpp && cd /opt/whisper.cpp && sudo cmake -B build && sudo cmake --build build -j --config Release`
-2. A model: `sudo bash ./models/download-ggml-model.sh small` (multilingual; `base` is faster, `medium` more accurate). Model files are 0.1–1.5 GB.
-3. In `/etc/freeme/freeme.env`: `WHISPER_CPP_PATH=/opt/whisper.cpp/build/bin/whisper-cli`, `WHISPER_MODEL=/opt/whisper.cpp/models/ggml-small.bin`, optionally `WHISPER_THREADS=4`; restart the workers.
-4. `/api/admin/system` then shows `autoCaptions: true`. Transcription runs after a video is ready; on 4 cores, the `small` model takes roughly as long as the video, `base` about a third (estimates; measure on your hardware).
+After each video is ready:
+1. Whisper writes subtitles in the language spoken.
+2. English subtitles are added for every video in another language (`AUTO_CAPTIONS_ENGLISH=false` turns this off). With an Anthropic key (Administration → Secrets), Claude Haiku 5.5 translates them line by line; without one, or if that fails, Whisper translates the speech.
+3. What is said (and its English translation) is checked by the AI moderator: a video whose words break the Community Guidelines is hidden and the creator is told why (they can appeal); a borderline one leaves feeds and search. Subtitles a creator uploads are checked the same way.
+
+`/api/admin/system` shows `autoCaptions: true` once Whisper is set up. On 4 cores the `small` model takes about as long as the video, `base` about a third (estimates; measure on your hardware). Whisper hears Kinyarwanda poorly (it is not one of its trained languages), so creators speaking Kinyarwanda should upload their own subtitles for the best result.
 
 Payment receipts are sent by the worker using the configured SMTP transport. Apply the database migrations before restarting the API and worker. Only newly confirmed payments are queued for receipts.
 
@@ -86,6 +89,30 @@ Services run as the unprivileged `freeme` user with systemd hardening (read-only
 3. Server 1: `sudo FREEME_REF=v0.2.0 ./release.sh`. Caddy's health checks keep traffic on server 2 while server 1 restarts.
 4. Server 4: `sudo FREEME_REF=v0.2.0 ./release.sh`. Interrupted transcodes are retried automatically.
 5. Roll back by releasing the previous tag (and a written down-migration if the schema changed).
+
+### Automatic releases (every merge goes live)
+
+`.github/workflows/deploy.yml` does the steps above by itself: when "Verify Getplay" passes on a commit merged into `main`,
+it connects to each server over SSH and runs `release.sh` for that commit, in the order of `DEPLOY_HOSTS` (the first
+server applies migrations). It does nothing until these are set in GitHub → Settings → Environments → `production`:
+
+| Name | Kind | Value |
+| --- | --- | --- |
+| `DEPLOY_HOSTS` | variable | public server names in release order, e.g. `app-b.example.com app-a.example.com media.example.com` |
+| `DEPLOY_USER` | variable | an SSH account on every server, e.g. `deploy` |
+| `DEPLOY_SSH_KEY` | secret | that account's private key (a key made only for this) |
+| `DEPLOY_KNOWN_HOSTS` | secret | the servers' host keys: `ssh-keyscan app-b.example.com app-a.example.com media.example.com` |
+
+On each server, the account may run only the release script as root:
+
+```
+sudo adduser --disabled-password --gecos "" deploy
+echo 'deploy ALL=(root) NOPASSWD:SETENV: /opt/freeme/app/deploy/ubuntu/release.sh' | sudo tee /etc/sudoers.d/freeme-deploy
+sudo -u deploy mkdir -p ~deploy/.ssh && sudo -u deploy tee -a ~deploy/.ssh/authorized_keys < deploy.pub
+```
+
+Add required reviewers to the `production` environment if a person should press "Approve" before each release. To
+release `main` again by hand: Actions → Deploy → Run workflow.
 
 ## Live streaming
 
@@ -155,12 +182,12 @@ as it is). The worker sends its updates (processing, payments) through Redis too
 ## Scaling
 
 - **More uploads at once:** add media servers (`ROLE=media`), all pulling from the shared media queues. Each instance reserves `WORKER_CONCURRENCY` slots for foreground jobs (default 2) and runs up to `WORKER_UPGRADE_CONCURRENCY` background jobs (default 1). Size the combined slots for available CPU, memory and disk. Uploads go straight from the browser to object storage in parts, so the application servers carry no upload traffic.
-- **New uploads first:** processing is two jobs. The first makes a video playable (360p, thumbnails, seek previews); the second adds more qualities on the `media-upgrades` queue. A running upgrade cannot take a foreground slot. Both queues can still compete for CPU, disk, and the shared chunk pool for long videos. When rolling back to a worker without the upgrade queue, drain that queue with the new worker before stopping it.
+- **New uploads first:** processing is two jobs. The first makes a video playable (480p, thumbnails, seek previews); the second adds more qualities on the `media-upgrades` queue. A running upgrade cannot take a foreground slot. Both queues can still compete for CPU, disk, and the shared chunk pool for long videos. When rolling back to a worker without the upgrade queue, drain that queue with the new worker before stopping it.
 - **Long videos on several servers:** a video of 2 minutes or more is cut into 30-second pieces (`CHUNK_SECONDS`) on the `media-chunks` queue. Every media server takes pieces, so adding a server shortens long videos, not only the queue. Pieces made on another server travel through object storage under `tmp/chunks/` and are deleted when joined; add a lifecycle rule on the bucket that expires `tmp/` after 1 day, for pieces left by a crashed server. Background pieces (higher qualities) run at a lower CPU priority, so new uploads stay quick. Measured on one machine split into two 2-core "servers": a 150-second 1080p video was playable in 21 s instead of 33 s and fully ready in 100 s instead of 155 s; one server alone stays the same (157 s vs 155 s).
 - **Smaller uploads from phones:** in browsers that can encode H.264 (Chrome, Edge, Safari 16.4+, Android), a video over 20 MB whose bitrate is well above what viewers need is first made smaller in the browser (1080p at 6 Mbps, keyframes every 2 s, sound copied), typically 2–5× less data to send. The server then copies that H.264 as the top quality instead of encoding it again. HDR videos, very long ones (more than about 450 MB after compressing), and browsers without an H.264 encoder upload the original, as before. The creator can choose "Upload the original instead" while it runs.
 - **No re-encoding when not needed:** a suitable H.264 upload keeps its own top quality (`COPY_TOP_RUNG`). On a 60-second 1080p camera file the 1080p step went from 10.8 s to 0.6 s.
 - **Fast start for viewers:** the first segments are 1 second long, the player downloads the first one while it sets up, the page opens its connection to the CDN early, and the start of the next video is loaded near the end of the current one. Caddy serves HTTP/3 by default (UDP 443 is open in the firewall).
-- **Faster processing per video:** a video gets better in three steps: SD (144p–360p, watchable), then HD (480p, 720p), then 1080p and above. On 4 cores a 60-second 1080p video was playable after 14 s, in 720p after 29 s and in 1080p after 41 s. Processing time grows with length and with the number of cores: a server with twice the cores is about twice as fast, and a GPU (`VIDEO_ENCODER=nvenc` or `qsv`) is several times faster again. The worker log prints how long each step took. `TRANSCODE_PRESET` (default `veryfast`) and `TRANSCODE_PRESET_HIGH` (1080p+, default `superfast`) trade speed for file size.
+- **Faster processing per video:** a video gets better in three steps: 480p first (watchable and clear on a phone), then the lower qualities for weak connections and 720p, then 1080p and above. On 4 cores a 60-second 1080p video was playable after 14 s, in 720p after 29 s and in 1080p after 41 s. Processing time grows with length and with the number of cores: a server with twice the cores is about twice as fast, and a GPU (`VIDEO_ENCODER=nvenc` or `qsv`) is several times faster again. The worker log prints how long each step took. `TRANSCODE_PRESET` (default `veryfast`) and `TRANSCODE_PRESET_HIGH` (1080p+, default `superfast`) trade speed for file size.
 - **More viewers:** almost all traffic is video segments from the CDN, which scales by itself. Add application servers behind Caddy for pages, the API and WebSockets; they share Redis and the database. Put PgBouncer in front of PostgreSQL when you pass a few hundred API connections, and a read replica when the database CPU stays above 60%.
 - **Measure before you promise:** `deploy/loadtest/watch.js` (k6) ramps to a number of simultaneous viewers who open pages and play videos as a player would. Run it at 500, then 2,000, then your launch target, and add servers where it shows a limit.
 
@@ -180,7 +207,7 @@ Free Go Live supports a host and two invited guests. Premium Studio allows six g
 
 Browser broadcasts allow 30 seconds to reconnect on the same application server. The host tab keeps a bounded buffer of video and audio, and the watch page and chat stay open while the host reconnects. Route returning broadcaster sockets to the same server in a multi-server deployment because the active encoder runs there. Guest connections use their own signaling session and may need a new invite after the host reconnects.
 
-Guests need an authenticated Free Me account and a private invitation link. Enable the Socket.IO Redis adapter for signaling across API nodes. Direct WebRTC connections use STUN by default. For networks that require relaying, set `LIVE_TURN_URLS` to your comma-separated coturn addresses and set `LIVE_TURN_SECRET` to the coturn `static-auth-secret` on each API node. The API signs temporary credentials. Keep the shared secret on the servers.
+Guests need an authenticated Getplay account and a private invitation link. Enable the Socket.IO Redis adapter for signaling across API nodes. Direct WebRTC connections use STUN by default. For networks that require relaying, set `LIVE_TURN_URLS` to your comma-separated coturn addresses and set `LIVE_TURN_SECRET` to the coturn `static-auth-secret` on each API node. The API signs temporary credentials. Keep the shared secret on the servers.
 
 Browser composition applies to browser broadcasts. External encoders still supply their own composed program feed through Premium RTMP.
 
@@ -244,5 +271,9 @@ WORKER_UPGRADE_CONCURRENCY=1  # 1080p+ for popular videos
 ```
 
 GeForce cards allow only a few NVENC sessions at a time (each running encode of one quality uses one); data-centre cards (L4, A-series) have no such limit. Keep `WORKER_CONCURRENCY × CHUNK_CONCURRENCY` low on GeForce cards. The CPU worker on the main server can keep running: both take jobs from the same queue.
+
+**GPU on demand (Modal).** The easiest start: no GPU server to rent by the month. A free Modal account (modal.com) includes a monthly credit; a T4 costs well under a dollar an hour and runs only while videos wait. The main worker checks the upload queue every minute; when 3 or more videos wait, or one has waited 5 minutes, it calls the GPU start link. Modal then starts one T4 running the same worker with `VIDEO_ENCODER=nvenc`; it stops by itself after 5 minutes with an empty queue (`WORKER_EXIT_WHEN_IDLE_SECONDS`). Never more than one at a time. PostgreSQL and Redis stay private: the GPU reaches them through an SSH tunnel to the main server, with a key that may only forward those two ports.
+
+Follow the steps in **Administration → Secrets → GPU on demand**: make the Modal account, run `modal setup`, create the `gpu-tunnel` user on the main server, create the Modal secret `getplay-gpu` from a copy of `freeme.env` plus `GPU_START_TOKEN`, `GPU_SSH_TARGET` and `GPU_SSH_KEY_B64`, run `modal deploy deploy/modal/getplay_gpu.py`, then save the printed `…-start.modal.run` link and the password on that page and press **Test GPU** (it checks the GPU's encoder and the tunnel, and takes no videos). Run `modal deploy` again after each release so the GPU runs the same code as the servers.
 
 **Paying for it.** The Creator pass (MONETISATION.md) is priced so that half of it (about $1 per creator a month) can pay for encoding and half for storage. Measure your own cost per hour of video: the worker logs `video_processing_complete` with the time of each step, and `freeme_worker_job_duration_seconds` shows it in Grafana. Divide the GPU's price per hour by the hours of video it encodes in an hour.

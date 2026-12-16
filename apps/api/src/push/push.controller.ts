@@ -53,7 +53,7 @@ export class PushController implements OnModuleInit, OnModuleDestroy {
   @ApiOperation({ summary: 'Send a test notification to my devices' })
   async test(@CurrentAuth() auth: AuthContext) {
     const devices = await this.prisma.pushSubscription.count({ where: { userId: auth.user.id } });
-    pushTo([auth.user.id], { title: 'Free Me', body: 'Notifications are on. You will hear about new videos, replies and lives here.', url: '/', tag: 'test' });
+    pushTo([auth.user.id], { title: 'Getplay', body: 'Notifications are on. You will hear about new videos, replies and lives here.', url: '/', tag: 'test' });
     return { devices };
   }
 }

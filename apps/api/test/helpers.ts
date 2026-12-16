@@ -31,6 +31,8 @@ export async function makeApp(opts: { adminEmails?: string[]; google?: GoogleOAu
     SESSION_SECRET: 'test-session-secret-0123456789-abcdefghijklmnop', ADMIN_EMAILS: (opts.adminEmails ?? []).join(','),
     // Uploads are not limited by the Creator pass unless a test asks (creator-pass tests set it lower).
     CREATOR_FREE_VIDEOS: '1000',
+    // Making a channel makes you a creator unless a test asks for the approval flow (creators.test.ts).
+    CREATOR_APPROVAL: 'off',
     // No audience needed to join monetisation unless a test asks (the production defaults are YouTube's).
     MONETISE_MIN_WATCH_HOURS: '0', MONETISE_MIN_FOLLOWERS: '0', MONETISE_MIN_MOMENT_VIEWS: '0',
     // Views count without play tickets and real waiting unless a test asks (view-quality.test.ts).

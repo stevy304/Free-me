@@ -10,7 +10,7 @@ const get = (id: string) => (/^[0-9a-f-]{36}$/.test(id) ? apiGet<{ stream: LiveI
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const r = await get((await params).id);
-  return r ? { title: `${r.stream.status === 'LIVE' ? '🔴 ' : ''}${r.stream.title}`, description: `${r.stream.channel.name} on Free Me` } : { title: 'Live' };
+  return r ? { title: `${r.stream.status === 'LIVE' ? '🔴 ' : ''}${r.stream.title}`, description: `${r.stream.channel.name} on Getplay` } : { title: 'Live' };
 }
 
 export default async function LivePage({ params }: Props) {

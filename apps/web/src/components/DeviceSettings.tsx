@@ -8,7 +8,7 @@ const PUSH_TEXT: Record<PushState, string> = {
   on: 'On: new videos and lives from Spaces you follow, and replies to you, appear on this device.',
   off: 'Off on this device.',
   blocked: 'Blocked in this browser’s site settings. Allow notifications for this site there, then come back.',
-  unsupported: 'This browser cannot show notifications. On iPhone, add Free Me to the Home Screen first (Share → Add to Home Screen) and open it from there.',
+  unsupported: 'This browser cannot show notifications. On iPhone, add Getplay to the Home Screen first (Share → Add to Home Screen) and open it from there.',
 };
 
 /** Settings that belong to this phone or computer: notifications and data saver. */

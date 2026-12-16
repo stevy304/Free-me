@@ -1,4 +1,4 @@
-# Trust and safety: how Free Me finds harmful content
+# Trust and safety: how Getplay finds harmful content
 
 Code: `apps/api/src/safety/` (rules, engines, policy, checks), `apps/api/src/media/screening.ts` (fingerprints),
 `apps/api/src/trust/` (reports, moderation queue, the moderators' term lists).
@@ -88,7 +88,7 @@ px), and Haiku decides alone unless it would reject a video while unsure.
 
 ## Videos copied from other apps, platforms or TV
 
-Free Me does not publish videos copied from elsewhere. They take someone else's work, and they carry another
+Getplay does not publish videos copied from elsewhere. They take someone else's work, and they carry another
 service's logo and the original account's name. The creator is told at once, on the upload screen: "Unfortunately,
 we are not going to publish this video", with the reason and how to fix it. They can ask for another look once.
 
@@ -167,7 +167,7 @@ instead.
 
 ## Child sexual abuse material: what the law and partners require
 
-No platform builds its own detector for this, and Free Me must not try. What is needed before launch:
+No platform builds its own detector for this, and Getplay must not try. What is needed before launch:
 
 1. **Hash matching with an official partner:**
    - NCMEC (US, free for platforms);

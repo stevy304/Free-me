@@ -96,7 +96,7 @@ export function PremiumView({ viewer }: { viewer: Viewer }) {
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
           <VerifiedBadge size={72} kind="premium" />
           <div className="flex-1">
-            <p className="text-[13px] font-bold uppercase tracking-[0.18em] text-[#ffd88a]">Free Me Premium</p>
+            <p className="text-[13px] font-bold uppercase tracking-[0.18em] text-[#ffd88a]">Getplay Premium</p>
             {active ? (
               <>
                 <h1 className="mt-1 flex items-center gap-2 font-display text-[30px] font-extrabold leading-tight sm:text-[38px]">{name}<VerifiedBadge size={28} kind="premium" /></h1>
@@ -159,7 +159,7 @@ export function PremiumView({ viewer }: { viewer: Viewer }) {
                   <tr key={p.id}>
                     <td className="px-4 py-3 text-muted">{new Date(p.createdAt).toLocaleDateString(locale)}</td>
                     <td className="px-4 py-3">{t(PURPOSE[p.purpose])}{p.months ? `, ${t(p.months === 1 ? 'plans.month.one' : 'plans.month.other', { count: p.months })}` : ''}</td>
-                    <td className="px-4 py-3">{p.method === 'mtn_momo' ? 'MTN MoMo' : p.method === 'airtel_money' ? 'Airtel Money' : p.method === 'manual' ? t('premium.byHand') : t('pay.card')}</td>
+                    <td className="px-4 py-3">{p.method === 'mtn_momo' ? 'MTN MoMo' : p.method === 'airtel_money' ? 'Airtel Money' : p.method === 'manual' ? t('premium.byHand') : p.method === 'credit' ? 'Ad credit' : t('pay.card')}</td>
                     <td className="px-4 py-3 tabular-nums">{money(p.amount, p.currency, locale)}</td>
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${p.status === 'SUCCEEDED' ? 'bg-brand-soft text-brand' : p.status === 'FAILED' ? 'bg-danger/10 text-danger' : 'bg-surface'}`} title={p.failureReason ?? undefined}>{t(STATUS[p.status])}</span></td>
                   </tr>

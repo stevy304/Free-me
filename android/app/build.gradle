@@ -3,7 +3,7 @@ plugins {
 }
 
 /*
- * Free Me for Android (ANDROID.md): the Free Me site in the app's own full-screen window (a WebView), opened from
+ * Getplay for Android (ANDROID.md): the Getplay site in the app's own full-screen window (a WebView), opened from
  * its own icon. Without a site address the app asks for it the first time (testing, such as a Codespace).
  *
  *   ./gradlew assembleRelease -PfreemeHost=freeme.rw -PversionName=1.0.0 -PversionCode=1

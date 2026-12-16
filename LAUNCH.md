@@ -1,6 +1,6 @@
 # Launch checklist
 
-Everything Free Me needs before real people use it, in order. Tick each box; the commands and settings are in
+Everything Getplay needs before real people use it, in order. Tick each box; the commands and settings are in
 [DEPLOYMENT.md](DEPLOYMENT.md) and [ENVIRONMENT.md](ENVIRONMENT.md). Items marked **(you)** need an account, a
 payment or a decision only the operator can make.
 

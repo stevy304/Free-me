@@ -25,13 +25,13 @@ async function serve() {
   }
   const app = await createApp(config);
   await app.listen(config.port, '0.0.0.0');
-  if (cluster.isPrimary) new Logger('Free Me').log(`API listening on :${config.port} (${config.nodeEnv}); web origin ${config.appUrl}`);
+  if (cluster.isPrimary) new Logger('Getplay').log(`API listening on :${config.port} (${config.nodeEnv}); web origin ${config.appUrl}`);
 }
 
 const count = processes();
 if (cluster.isPrimary && count > 1) {
   try { loadConfig(); } catch (e) { if (e instanceof ConfigError) { console.error(e.message); process.exit(1); } throw e; }
-  const log = new Logger('Free Me');
+  const log = new Logger('Getplay');
   log.log(`Starting ${count} API processes`);
   for (let i = 0; i < count; i++) cluster.fork();
   let stopping = false;

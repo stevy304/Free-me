@@ -28,7 +28,12 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
   }, [open]);
 
   const name = viewer.profile?.displayName ?? viewer.user.email;
-  const signOut = async () => { await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined); window.location.href = '/'; };
+  const signOut = async () => {
+    await api('/auth/logout', { method: 'POST', body: {} }).catch(() => undefined);
+    // Pages kept for instant opening (public/sw.js) were this person's own.
+    await caches?.keys().then((keys) => Promise.all(keys.filter((k) => k.endsWith('-pages')).map((k) => caches.delete(k)))).catch(() => undefined);
+    window.location.href = '/';
+  };
   const item = 'flex w-full items-center gap-3.5 rounded-xl px-3 py-2 text-left text-[14px] hover:bg-surface';
   const close = () => setOpen(false);
   const themes: Array<[ThemeChoice, string, string, typeof Icon.Sun]> = [['system', t('theme.device'), t('theme.deviceShort'), Icon.Monitor], ['dark', t('theme.dark'), t('theme.darkShort'), Icon.Moon], ['light', t('theme.light'), t('theme.lightShort'), Icon.Sun]];
@@ -39,7 +44,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
         <Avatar name={name} src={viewer.profile?.avatarUrl ?? viewer.channel?.avatarUrl} size={38} />
       </button>
       {open && (
-        <div role="menu" className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[300px] overflow-y-auto rounded-2xl border border-line bg-elevated px-1.5 py-2 shadow-[var(--shadow)]">
+        <div role="menu" className="absolute right-0 top-12 z-50 max-h-[calc(100dvh-5rem)] w-[300px] overflow-y-auto rounded-2xl border border-line glass-menu px-1.5 py-2 shadow-[var(--shadow)]">
           {view === 'main' ? (
             <>
               <div className="flex gap-3 px-4 pb-3 pt-2">
@@ -95,7 +100,7 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
               <ol className="mt-3 list-decimal space-y-2 pl-5 text-[14px]">
                 <li>Tap the <b>Share</b> button at the bottom of Safari (a square with an arrow).</li>
                 <li>Choose <b>Add to Home Screen</b>.</li>
-                <li>Tap <b>Add</b>. Free Me opens full screen from its icon.</li>
+                <li>Tap <b>Add</b>. Getplay opens full screen from its icon.</li>
               </ol>
             </div>
           ) : view === 'lang' ? (

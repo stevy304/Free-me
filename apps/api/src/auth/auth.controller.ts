@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Que
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { createHash } from 'node:crypto';
-import { normalizeEmail } from '@free-me/shared';
+import { normalizeEmail } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { AuditService } from '../common/audit.service';

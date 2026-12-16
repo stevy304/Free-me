@@ -132,6 +132,7 @@ model User {
   advertiser            Advertiser?
   subscriptions         Subscription[]
   videoLikes            Like[]
+  sparksGiven           SparkGift[]
   comments              Comment[]
   playlists             Playlist[]
   watchHistories        WatchHistory[]
@@ -147,6 +148,7 @@ model User {
   messagesSent          DirectMessage[]
   blocking              UserBlock[]       @relation("Blocker")
   blockedBy             UserBlock[]       @relation("Blocked")
+  creatorApplication    CreatorApplication?
 
   @@index([status])
 
@@ -360,10 +362,12 @@ model Video {
   tags                  VideoTag[]
   captions              Caption[]
   dailyStats            VideoDailyStat[]
+  sourceStats           VideoSourceStat[]
   notifications         Notification[]
   /// When followers were told about this video (once, the first time it is public and ready).
   announcedAt           DateTime?
   likes                 Like[]
+  sparkGifts            SparkGift[]
   contentFingerprint    ContentFingerprint?
   contentReference      ContentReference?
   claims                ContentClaim[]    @relation("ClaimedVideo")
@@ -624,6 +628,8 @@ model Campaign {
   reviewNote            String?
   reviewedAt            DateTime?
   destinationUrl        String            // Advertiser landing page
+  /// The button under the ad: WEBSITE ("Visit website", to destinationUrl), MESSAGE ("Send message", to the advertiser's Space) or NONE
+  action                String            @default("WEBSITE")
   headline              String
   startDate             DateTime
   endDate               DateTime
@@ -1016,6 +1022,37 @@ model VideoDailyStat {
   @@index([day])
 }
 
+/// Reach per video, day and traffic source (media/sources.ts), like YouTube Studio: impressions (cards seen on screen),
+/// and the views and watch time that came from each source
+model VideoSourceStat {
+  videoId               String
+  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  day                   DateTime          @db.Date
+  /// for-you, home, subscriptions, explore, search, related, channel, playlist, history, moments, notifications, external, direct
+  source                String
+  impressions           Int               @default(0)
+  views                 Int               @default(0)
+  watchSeconds          BigInt            @default(0)
+
+  @@id([videoId, day, source])
+  @@index([day])
+}
+
+/// Every feed together, per day, source, reason shown ("For you") and position: whether the recommendation weights work
+/// (ALGORITHM.md, "Tuning")
+model FeedStat {
+  day                   DateTime          @db.Date
+  source                String
+  reason                String
+  /// 1-based place in the list (50 = 50 and after; 0 = unknown)
+  position              Int
+  impressions           Int               @default(0)
+  views                 Int               @default(0)
+  watchSeconds          BigInt            @default(0)
+
+  @@id([day, source, reason, position])
+}
+
 // -------------------------------------------------------------
 // PAYMENTS (Premium and ad campaigns)
 // -------------------------------------------------------------
@@ -1320,4 +1357,133 @@ model Series {
   videos                Video[]
 
   @@index([channelId])
+}
+
+// -------------------------------------------------------------
+// CREATOR ACCESS (creators/creators.controller.ts): uploading needs the CREATOR role, which comes from an invitation
+// code or from an application an administrator approves (when CREATOR_APPROVAL is on, the default).
+// -------------------------------------------------------------
+
+enum CreatorApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A person asks to upload videos: what they make and where to see it. One per account; a rejected one can be sent again.
+model CreatorApplication {
+  id                    String                    @id @default(uuid())
+  userId                String                    @unique
+  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  about                 String
+  links                 String?
+  country               String?
+  status                CreatorApplicationStatus  @default(PENDING)
+  /// Set when the person joined with an invitation code instead of waiting for review.
+  inviteId              String?
+  reviewNote            String?
+  reviewedById          String?
+  reviewedAt            DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+
+  @@index([status, createdAt])
+}
+
+/// An invitation to upload, made by an administrator. Only the SHA-256 of the code is stored; the code is shown once.
+/// With an email, only that address can use it.
+model CreatorInvite {
+  id                    String            @id @default(uuid())
+  codeHash              String            @unique
+  email                 String?
+  note                  String?
+  createdById           String
+  usedById              String?
+  usedAt                DateTime?
+  expiresAt             DateTime
+  createdAt             DateTime          @default(now())
+
+  @@index([createdAt])
+}
+
+/// Sparks a viewer gave a video (engagement/sparks.ts). Every account has a monthly allowance (SPARKS_FREE_PER_MONTH,
+/// more with Premium); a Spark (like) spends one, and more can be sent, up to SPARKS_PER_CREATOR_MONTH to one Space a
+/// month. Free Sparks have no price: they decide each creator's part of the monthly community pool, with watch time
+/// and views (CommunityPool).
+model SparkGift {
+  id                    String            @id @default(uuid())
+  userId                String
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId               String
+  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  /// The Space of the video when it was given (the creator it counts for).
+  channelId             String
+  amount                Int
+  /// Given with the Spark (like) button: taken back when the Spark is.
+  fromLike              Boolean           @default(false)
+  /// First day of the month (UTC) it counts in.
+  month                 DateTime          @db.Date
+  createdAt             DateTime          @default(now())
+
+  @@index([userId, month])
+  @@index([month, channelId])
+  @@index([videoId])
+}
+
+/// One month's money shared with creators through the community pool (an administrator records it, e.g. AdSense
+/// earnings once Google pays them): COMMUNITY_POOL_CREATOR_PERCENT of it, split between monetised Spaces by watch
+/// time, valid Sparks and valid views of that month (COMMUNITY_POOL_WEIGHTS).
+model CommunityPool {
+  id                    String            @id @default(uuid())
+  /// First day of the month (UTC).
+  month                 DateTime          @db.Date
+  /// Where the money came from: adsense, sponsor, other.
+  source                String
+  currency              String
+  grossCents            BigInt
+  poolCents             BigInt
+  allocatedCents        BigInt
+  channels              Int
+  /// The split used, e.g. "5500 | 6000/2500/1500" (pool share | watch time/Sparks/views).
+  rule                  String
+  note                  String?
+  createdBy             String
+  createdAt             DateTime          @default(now())
+
+  @@unique([month, source])
+}
+
+/// Recommendation weights the tuner learned (recommend/tune.ts). One is LIVE; a new one is TESTING on half of the
+/// signed-in viewers until the tuner promotes or retires it.
+model RecWeights {
+  id                    String            @id @default(uuid())
+  status                String            // LIVE, TESTING, RETIRED
+  weights               Json              // { related: 3.0, ... } (rank.ts W keys)
+  trainedOn             Int               @default(0)
+  note                  String?
+  /// What the test measured: per group, cards shown and watched past half, the lift and its z score
+  result                Json?
+  createdAt             DateTime          @default(now())
+  startedAt             DateTime?
+  decidedAt             DateTime?
+
+  @@index([status])
+}
+
+/// A "For you" card shown to a sampled signed-in viewer, with its parts before weighting: what the tuner learns from.
+/// Labelled by the tuner two days later (opened, watched past half). Kept 60 days.
+model RecSample {
+  id                    String            @id @default(uuid())
+  userId                String
+  videoId               String
+  weightsId             String?           // the weights that ranked it (null: the hand-set ones)
+  position              Int
+  x                     Float[]
+  shownAt               DateTime          @default(now())
+  opened                Boolean?
+  watchedHalf           Boolean?
+
+  @@unique([userId, videoId, shownAt])
+  @@index([shownAt])
+  @@index([weightsId, shownAt])
 }

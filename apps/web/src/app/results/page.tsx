@@ -17,7 +17,7 @@ export default async function Results({ searchParams }: { searchParams: Promise<
   const locale = await getLocale();
   const data = q ? await apiGet<VideoPage & { channels: ChannelInfo[] }>(`/search?q=${encodeURIComponent(q)}`) : null;
   if (!data || (!data.videos.length && !data.channels.length)) {
-    return <EmptyState icon={<Icon.SearchEmpty size={36} strokeWidth={1.4} />} title={q ? 'No results found' : 'Search Free Me'}>{q ? 'Try different words, or check the spelling.' : 'Type in the search box above to find videos and channels.'}</EmptyState>;
+    return <EmptyState icon={<Icon.SearchEmpty size={36} strokeWidth={1.4} />} title={q ? 'No results found' : 'Search Getplay'}>{q ? 'Try different words, or check the spelling.' : 'Type in the search box above to find videos and channels.'}</EmptyState>;
   }
   const total = data.videos.length + data.channels.length;
   return (

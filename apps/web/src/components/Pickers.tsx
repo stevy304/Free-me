@@ -1,6 +1,6 @@
 'use client';
 
-import { COUNTRY_CODES, LANGUAGE_CODES, countryName, languageName } from '@free-me/shared';
+import { COUNTRY_CODES, LANGUAGE_CODES, countryName, languageName } from '@getplay/shared';
 import { useMemo } from 'react';
 import { useShell } from './shell/ShellContext';
 

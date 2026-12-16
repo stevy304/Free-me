@@ -148,7 +148,7 @@ export function PaymentSettings({ onSaved }: { onSaved: () => void }) {
       {/* MoMo */}
       <div className="rounded-xl bg-surface p-3">
         <p className="flex items-center gap-2 font-semibold">MTN MoMo (automatic) <Status on={s.momo.active} />{tests && <span className={`text-[12px] ${tests.momo.ok ? 'text-brand' : 'text-danger'}`}>{tests.momo.message}</span>}</p>
-        <p className="text-[13px] text-muted">A prompt appears on the payer’s phone; the payment confirms by itself. For testing, sign up at momodeveloper.mtn.com, subscribe to <b>Collections</b>, and paste the Primary key here: Free Me creates the sandbox keys (test money in EUR). For real money, MTN gives you live keys after signing a merchant agreement.</p>
+        <p className="text-[13px] text-muted">A prompt appears on the payer’s phone; the payment confirms by itself. For testing, sign up at momodeveloper.mtn.com, subscribe to <b>Collections</b>, and paste the Primary key here: Getplay creates the sandbox keys (test money in EUR). For real money, MTN gives you live keys after signing a merchant agreement.</p>
         <div className="mt-2 flex flex-wrap gap-2">
           <input className={`${inputClass} max-w-sm`} placeholder="Collections Primary key" value={form.sandboxKey} onChange={(e) => set('sandboxKey', e.target.value)} />
           <button type="button" disabled={!!busy || form.sandboxKey.length < 10} onClick={() => void run('sandbox', () => api('/admin/billing/settings/momo/sandbox', { body: { subscriptionKey: form.sandboxKey } }), 'MoMo sandbox keys created and switched on.')} className="h-11 rounded-xl bg-[#ffcb05] px-4 text-[14px] font-bold text-[#1a1a1a] disabled:opacity-50">{busy === 'sandbox' ? 'Creating…' : 'Create sandbox keys'}</button>

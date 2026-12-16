@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { tasteChanged } from '../recommend/profile';
 import { notifySpark } from '../notifications/notify';
@@ -15,6 +15,8 @@ import { publish, room } from '../realtime/publish';
 import { RedisService } from '../database/redis.service';
 import { ProgressBuffer } from '../media/progress';
 import { hotWatchable } from './hot-video';
+import { APP_CONFIG, type AppConfig } from '../config/config';
+import { giveSparks, takeBackLikeSpark, type GiveResult } from './sparks';
 
 class ReactionDto {
   @ApiProperty({ enum: ['like', 'dislike', 'none'] }) @IsIn(['like', 'dislike', 'none']) value!: 'like' | 'dislike' | 'none';
@@ -30,7 +32,7 @@ class ProgressDto {
 @Controller()
 export class ReactionsController {
   private readonly positions: ProgressBuffer;
-  constructor(private readonly prisma: PrismaService, private readonly limits: RateLimitService, private readonly urls: MediaUrls, private readonly redis: RedisService) {
+  constructor(private readonly prisma: PrismaService, private readonly limits: RateLimitService, private readonly urls: MediaUrls, private readonly redis: RedisService, @Inject(APP_CONFIG) private readonly config: AppConfig) {
     this.positions = new ProgressBuffer(prisma, redis.client);
   }
 
@@ -52,14 +54,19 @@ export class ReactionsController {
       const delta = (rows: Array<{ isLike: boolean }>, like: boolean) => rows.filter((r) => r.isLike === like).length;
       const likes = delta(inserted, true) - delta(removed, true);
       const dislikes = delta(inserted, false) - delta(removed, false);
-      return { ...(await tx.video.update({ where: { id }, data: { likeCount: { increment: likes }, dislikeCount: { increment: dislikes } }, select: { likeCount: true, dislikeCount: true, isShort: true } })), sparked: likes > 0 };
+      const video = await tx.video.update({ where: { id }, data: { likeCount: { increment: likes }, dislikeCount: { increment: dislikes } }, select: { likeCount: true, dislikeCount: true, isShort: true, channelId: true, channel: { select: { userId: true } } } });
+      // A Spark spends one of the month's Sparks (engagement/sparks.ts); taking it back returns it.
+      let spark: GiveResult | null = null;
+      if (delta(removed, true)) await takeBackLikeSpark(tx, userId, id);
+      if (delta(inserted, true)) spark = await giveSparks(tx, auth.user, { id, channelId: video.channelId, ownerId: video.channel.userId }, 1, this.config.sparks, { fromLike: true });
+      return { likeCount: video.likeCount, dislikeCount: video.dislikeCount, isShort: video.isShort, sparked: likes > 0, spark };
     });
     if (counts.sparked) await notifySpark(this.prisma, id, userId);
     // Moments show both counts to everyone; on other videos dislikes stay private to the creator.
     const shown = counts.isShort ? { likeCount: counts.likeCount, dislikeCount: counts.dislikeCount } : { likeCount: counts.likeCount };
     publish(room.video(id), 'reactions', shown);
     await tasteChanged(this.redis.client, userId);
-    return { reaction: body.value, ...shown };
+    return { reaction: body.value, ...shown, ...(counts.spark ? { sparks: { given: counts.spark.given, left: counts.spark.left, reason: counts.spark.reason } } : {}) };
   }
 
   @Get('videos/:id/sparked-moments')

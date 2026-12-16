@@ -1,4 +1,4 @@
-import { adEconomics } from '@free-me/shared';
+import { adEconomics } from '@getplay/shared';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import type { AppConfig, BillingConfig } from '../config/config';

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { COLLECTION_TITLE_MAX } from '@free-me/shared';
+import { COLLECTION_TITLE_MAX } from '@getplay/shared';
 import * as Icon from '@/components/icons';
 import { Dialog, buttonClass, inputClass } from '@/components/Dialog';
 import { api } from '@/lib/client-api';

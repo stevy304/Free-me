@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, NotFoundE
 import { RedisService } from '../database/redis.service';
 import { tasteChanged } from '../recommend/profile';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { isCountryCode, isLanguageCode } from '@free-me/shared';
+import { isCountryCode, isLanguageCode } from '@getplay/shared';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';

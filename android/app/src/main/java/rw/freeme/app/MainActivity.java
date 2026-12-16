@@ -46,7 +46,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Free Me for Android (ANDROID.md): the Free Me site in the app's own full-screen window (a WebView, like the desktop
+ * Getplay for Android (ANDROID.md): the Getplay site in the app's own full-screen window (a WebView, like the desktop
  * app), not in a browser. The phone layout, no address bar; the back button goes back; videos go full screen; file
  * uploads, the camera and the microphone (going live) work; links to other sites open in the phone's browser.
  *
@@ -81,7 +81,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(INK);
         root = new FrameLayout(this);
         root.setBackgroundColor(INK);
-        // Android 15 draws apps under the status and navigation bars: keep Free Me between them.
+        // Android 15 draws apps under the status and navigation bars: keep Getplay between them.
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (fullscreen != null) v.setPadding(0, 0, 0, 0);
             else if (Build.VERSION.SDK_INT >= 30) {
@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
         String fixed = getString(R.string.launch_url);
         String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(KEY, null);
         home = !fixed.isEmpty() ? fixed : saved;
-        // A Free Me link opened from elsewhere (a message, a search result) opens here.
+        // A Getplay link opened from elsewhere (a message, a search result) opens here.
         Uri link = getIntent().getData();
         String start = home != null && link != null && sameSite(link, Uri.parse(home)) ? link.toString() : home;
         if (start == null) ask(null);
@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
                 String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
                 // mailto:, tel:, whatsapp:, intent: … belong to other apps.
                 if (!scheme.equals("http") && !scheme.equals("https")) { outside(u); return true; }
-                // Everything stays inside the app: Free Me, its redirects and sign-ins (GitHub for a Codespace).
+                // Everything stays inside the app: Getplay, its redirects and sign-ins (GitHub for a Codespace).
                 // Only a link the person taps to another website opens in the phone's browser.
                 boolean tapped = Build.VERSION.SDK_INT < 24 || (req.hasGesture() && !req.isRedirect());
                 if (!tapped || (home != null && sameSite(u, Uri.parse(home))) || internal(u)) return false;
@@ -223,14 +223,14 @@ public class MainActivity extends Activity {
         if (state == null || web.restoreState(state) == null || web.copyBackForwardList().getSize() == 0) web.loadUrl(url);
     }
 
-    /** Free Me's mark and a spinner over the page until it shows; after 20 s, ways out (a slow or stopped site). */
+    /** Getplay's mark and a spinner over the page until it shows; after 20 s, ways out (a slow or stopped site). */
     private void showLoading() {
         shown = false;
         LinearLayout box = screen();
         box.setGravity(Gravity.CENTER);
         ProgressBar spin = new ProgressBar(this);
         box.addView(spin, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        TextView note = text("Opening Free Me…", "#B0A397", 15);
+        TextView note = text("Opening Getplay…", "#B0A397", 15);
         note.setGravity(Gravity.CENTER);
         box.addView(note);
         loading = box;
@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
     /** The phone's WebView is too old to draw the site: offer the update (Google Play), or carry on. */
     private void oldWebView(String start) {
         LinearLayout box = screen();
-        box.addView(text("Free Me needs a newer \"Android System WebView\" (this phone has version " + webViewTooOld() + "). Update it, and Chrome, in Google Play, then open Free Me again.", "#F4EDE3", 16));
+        box.addView(text("Getplay needs a newer \"Android System WebView\" (this phone has version " + webViewTooOld() + "). Update it, and Chrome, in Google Play, then open Getplay again.", "#F4EDE3", 16));
         Button update = button("Update in Google Play", true);
         update.setOnClickListener(v -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=com.google.android.webview"))); }
@@ -382,7 +382,7 @@ public class MainActivity extends Activity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         box.addView(title);
         TextView version = new TextView(this);
-        version.setText("Free Me app " + BuildConfig.VERSION_NAME);
+        version.setText("Getplay app " + BuildConfig.VERSION_NAME);
         version.setTextColor(Color.parseColor("#85786D"));
         version.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         box.addView(version);
@@ -413,10 +413,10 @@ public class MainActivity extends Activity {
         return lp;
     }
 
-    /** The address of the Free Me to open (builds without one, or to change it). */
+    /** The address of the Getplay to open (builds without one, or to change it). */
     private void ask(String current) {
         LinearLayout box = screen();
-        box.addView(text("Which Free Me should this app open? Paste its address, for example https://your-codespace-3000.app.github.dev", "#B0A397", 15));
+        box.addView(text("Which Getplay should this app open? Paste its address, for example https://your-codespace-3000.app.github.dev", "#B0A397", 15));
         final EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         field.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -428,7 +428,7 @@ public class MainActivity extends Activity {
         box.addView(field);
         final TextView error = text("", "#FF6B6B", 14);
         box.addView(error);
-        Button go = button("Open Free Me", true);
+        Button go = button("Open Getplay", true);
         box.addView(go, wide());
         Runnable submit = () -> {
             String url = normalize(field.getText().toString());
@@ -448,7 +448,7 @@ public class MainActivity extends Activity {
     /** The site could not be reached: try again, or (a build without a fixed site) change the address. */
     private void offline(String why) {
         LinearLayout box = screen();
-        box.addView(text("Free Me could not be reached. Check your connection and try again.", "#F4EDE3", 17));
+        box.addView(text("Getplay could not be reached. Check your connection and try again.", "#F4EDE3", 17));
         if (!why.isEmpty()) box.addView(text(why, "#85786D", 13));
         Button retry = button("Try again", true);
         retry.setOnClickListener(v -> browse(home, null));

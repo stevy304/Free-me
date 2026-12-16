@@ -19,7 +19,7 @@ export default async function FollowingPage() {
     return (
       <EmptyState icon={<Icon.Following size={36} strokeWidth={1.4} />} title="You haven't tuned in to anyone yet"
         action={<Link href="/explore" className="inline-flex h-10 items-center rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand">Explore creators</Link>}>
-        Tune in to a Space and every new video from it appears here, in the order it was published.
+        New videos from Spaces you tune in to appear here.
       </EmptyState>
     );
   }

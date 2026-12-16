@@ -1,3 +1,4 @@
+import { pendingViews } from '../media/views';
 import { BadRequestException, Controller, Inject, Get, GoneException, NotFoundException, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { recordOpened } from '../recommend/for-you';
@@ -96,6 +97,9 @@ export class CatalogController {
     if (auth) await recordOpened(this.redis.client, auth.user.id, id);
     // A position saved in the last few seconds may not be in the database yet (see media/progress.ts).
     const history = pending ? { progressSeconds: pending.seconds, completed: pending.completed } : stored;
+    // Views counted in the last few seconds are not in the database yet: shown at once (media/views.ts).
+    const waiting = await pendingViews(this.redis.client, id);
+    if (waiting) card.viewCount = (v.viewCount + BigInt(waiting)).toString();
     return {
       video: { ...card, thumbnailUrl: await this.urls.thumb(v), description: v.description, status: v.status, visibility: v.visibility, likeCount: v.likeCount,
         // Moments show their dislike count to everyone; on other videos it stays private to the creator (Creator Hub).

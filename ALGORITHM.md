@@ -1,4 +1,4 @@
-# How Free Me recommends videos
+# How Getplay recommends videos
 
 This page describes the whole recommendation system: what it uses, how it decides, and how it keeps working at
 100 million viewers. The code is in `apps/api/src/recommend/` (For you), `apps/api/src/catalog/next.controller.ts`
@@ -9,7 +9,7 @@ This page describes the whole recommendation system: what it uses, how it decide
 1. **Watching well beats clicking.** A video is good when people watch most of it and react well, not when many
    people open it. A misleading thumbnail gets clicks and loses viewers in seconds, so it does not rise.
 2. **Every card says why it is there** ("Because you watched…", "From a Space you follow", "More Music",
-   "New on Free Me"). Nothing is recommended for a reason we would not show.
+   "New on Getplay"). Nothing is recommended for a reason we would not show.
 3. **The viewer is in charge.** "Not for me" hides a video and lowers its Space and topic. Removing a video from
    History, or clearing it, removes its influence. Settings → Recommendations turns history-based picks off; then
    only picked topics and followed Spaces count.
@@ -45,7 +45,7 @@ It also builds **pools**, ready-made lists of the best 500 videos by:
 
 - **topic** (`2 × quality + 0.8 × log10(1 + views in 2 days) + freshness`, freshness halving in about 10 days);
 - **trending**, everywhere and per country (views in the last two days);
-- **fresh** (the last 7 days, the least-seen boosted: where new creators are found);
+- **fresh** (the last 7 days, videos still in their first-chance test boosted: where new creators are found);
 - **best ever** (`quality × log10(10 + views)`);
 - **Moments**, overall and per topic.
 
@@ -111,7 +111,8 @@ what the video has going for it (watched a lot now, new, viewers watch it to the
 Highest score first, then:
 
 - a Space at most once in any 4 in a row, a topic at most twice in any 5;
-- every 6th place goes to the best new video (under 7 days, under 100 views) not yet placed;
+- every 6th place goes to the best video still in its **first-chance test** (under 7 days, its card seen by fewer than 150 people) not yet placed. Every new video gets this test audience, whoever made it;
+- after its test, a video under 14 days old that people watched well (quality above 0.45, the most at 0.8) gets up to +1.5 (`W.proven`) and is shown as trending; one they mostly skipped gets nothing extra;
 - hidden videos ("Not for me") are left out;
 - the final page is checked against the database, so a video made private or removed since is never shown.
 
@@ -139,15 +140,38 @@ The ranked list is kept per viewer for 10 minutes, so scrolling does not repeat 
 pools, related lists) happens in the worker, once for everyone, and grows with the number of videos people watch,
 not with the number of viewers.
 
-## Tuning (next)
+## Self-tuning (`recommend/tune.ts`, worker job `rec-tune`, once a day)
 
-The weights above are set by hand. To tune them with evidence:
+The weights in the table above are where the feed starts. From there it tunes itself from what people watch:
 
-1. **Log impressions and outcomes.** "Shown" is already kept per viewer for two days (`rec:seen:*`). Add, per card
-   shown: position, reason, and whether it was opened and how much was watched.
-2. **Measure per reason and weight set** the share opened and the watch time per impression, and compare two
-   weight sets on random halves of viewers (A/B), watching session length and "Not for me" rates.
-3. **Learn the weights** (logistic regression on "watched more than 50%" over the features above) once there are
-   enough impressions; keep the same features, guards and mix rules.
-4. **Embeddings later.** At large scale, replace "related" counts with learned video and viewer vectors (two-tower
+1. **Record.** For a sample of signed-in viewers (`REC_SAMPLE_PERCENT`, 20% by default), every "For you" card shown is
+   kept in `RecSample` with its parts before weighting (the 17 numbers in the table) and the weights that ranked it.
+   Written after the page is sent, so it never slows the feed down. Kept 60 days.
+2. **Label.** Two days later each card gets its outcome from the watch history: opened, and **watched past half**
+   (or finished).
+3. **Learn.** With no test running and at least `REC_TUNE_MIN_SAMPLES` labelled cards (50,000) from the last 30 days,
+   a logistic regression learns how much each part raises the chance a card is watched past half. The result is
+   turned into weights with guard rails: parts that lower a score stay subtracted, the total stays the same as the
+   hand-set total, each weight stays between 0.25× and 3× its hand-set value, a part that never varied keeps its weight,
+   and the new weights move only **halfway** from the live ones. If they are within 5% of the live ones, nothing starts.
+4. **Test (A/B).** The new weights go to half of the signed-in viewers (a different half for every test); the other
+   half keep the live weights. Visitors always get the live weights.
+5. **Decide.** Every night the two halves are compared on cards watched past half per card shown (two-proportion
+   z-test). After `REC_TEST_DAYS` (7) with at least 2,000 cards in each half, the new weights become **live** when they
+   win with 95% confidence. They are **retired** at once if they clearly lose, or after three times `REC_TEST_DAYS`
+   without a clear result. Then learning starts again from the live weights.
+
+What is never learned: the first-chance test for new videos, the variety rules, "Not for me", hidden videos and the
+final check against the database (`arrange`). Learning can change how much a signal counts, never these rules.
+
+Administration → Recommendations shows the cards recorded, the stage, the test running (both halves, the difference
+and its confidence), the hand-set, live and testing weights side by side, and past tests. **Run now** runs the nightly
+job at once; **Back to hand-set** stops any test and retires the learned weights. Both are in the audit log.
+`REC_TUNING=off` stops recording and learning (the hand-set or last live weights stay in use).
+
+## What could come later
+
+1. **Feed performance report.** `GET /admin/recommendations/report?days=` shows click-through rate and watch seconds
+   per impression by source, by "For you" reason and by position (impressions from `apps/web/src/lib/reach.ts`).
+2. **Embeddings.** At large scale, replace "related" counts with learned video and viewer vectors (two-tower
    model) served from a nearest-neighbour index. The candidate → score → arrange shape stays the same.

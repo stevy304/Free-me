@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { randomUUID } from 'node:crypto';
 import { Prisma, type Campaign, type Payment, type PrismaClient, type User } from '@prisma/client';
-import { adRevenuePolicy, allocatePool, splitRevenue } from '@free-me/shared';
+import { adRevenuePolicy, allocatePool, splitRevenue } from '@getplay/shared';
 import type { AppConfig, BillingConfig } from '../config/config';
 import { createProviders, currencyDigits, ProviderError, type PaymentProvider, type ProviderName } from './providers';
 import { type MailService, noticeMail } from '../mail/mail.service';
@@ -73,7 +73,7 @@ export const hasCreatorPass = (u: Pick<User, 'premiumUntil' | 'roles' | 'creator
   hasPremiumAccess(u, now) || (!!u.creatorPassUntil && u.creatorPassUntil > now);
 
 /**
- * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads to try Free Me; then
+ * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads to try Getplay; then
  * the Creator pass (a year at a time) allows `creatorPassVideosPerYear` uploads in any 365 days; Premium (Pro) has no
  * limit. Videos already published stay online whether or not a plan is kept up. `uploadsLastYear` counts the
  * channel's videos uploaded in the last 365 days (deleting one frees its storage, so it frees its place too).
@@ -89,9 +89,9 @@ export function uploadAccess(u: Pick<User, 'premiumUntil' | 'roles' | 'creatorPa
   return { allowed, pro, pass, freeLeft, passLeft, reason };
 }
 
-/** A channel's uploads (not ads) of the last 365 days, for the Creator pass's yearly number. */
+/** A channel's longer uploads (not ads, not Moments) of the last 365 days, for the Creator pass's yearly number. */
 export const uploadsLastYear = (prisma: Pick<PrismaClient, 'video'>, channelId: string, now = new Date()) =>
-  prisma.video.count({ where: { channelId, isAd: false, createdAt: { gt: new Date(now.getTime() - 365 * DAY) } } });
+  prisma.video.count({ where: { channelId, isAd: false, isShort: false, createdAt: { gt: new Date(now.getTime() - 365 * DAY) } } });
 
 /** The paid plans (Premium is the "Pro" plan for creators). */
 export type PlanKey = 'premium' | 'plus' | 'family' | 'creator_pass';
@@ -294,6 +294,51 @@ export class Billing {
     await this.prisma.$transaction((tx) => this.extendCreatorPass(tx, userId, months));
   }
 
+  /**
+   * Ad credit (administrators): US cents an account can spend on its own ads instead of paying. It is money Getplay
+   * puts in, so an ad paid with it is a real paid ad: it is delivered and counted like any other, and the creators
+   * whose videos show it get their share. A negative amount takes unspent credit back (never below zero).
+   */
+  async grantAdCredit(userId: string, usdCents: number, defaults: { businessName: string; country: string }) {
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+      const adv = await tx.advertiser.upsert({
+        where: { userId }, update: {},
+        create: { userId, businessName: defaults.businessName, country: defaults.country, businessType: 'business', currency: EARNINGS_CURRENCY },
+      });
+      if (adv.currency !== EARNINGS_CURRENCY) throw new BillingError('This advertiser account uses another currency.');
+      const changed = await tx.advertiser.updateMany({ where: { id: adv.id, ...(usdCents < 0 ? { creditBalanceCents: { gte: BigInt(-usdCents) } } : {}) }, data: { creditBalanceCents: { increment: BigInt(usdCents) } } });
+      if (!changed.count) throw new BillingError(`Only $${(Number(adv.creditBalanceCents) / 100).toFixed(2)} of ad credit is left to take back.`);
+      if (!user.roles.includes('ADVERTISER')) { await tx.user.update({ where: { id: userId }, data: { roles: { set: [...user.roles, 'ADVERTISER'] } } }); authChanged(userId); }
+      return tx.advertiser.findUniqueOrThrow({ where: { id: adv.id } });
+    });
+  }
+
+  /**
+   * Pays for an ad (its first payment, or Add funds) from the account's ad credit: the credit goes down and a paid
+   * payment is recorded at once, all or nothing. Two payments at the same moment can never spend the same credit.
+   */
+  async payWithCredit(userId: string, campaignId: string, usdCents: number, draft: boolean): Promise<Payment> {
+    const payment = await this.prisma.$transaction(async (tx) => {
+      // The first payment sends a draft to review, only while it is still a draft (a second tap never pays twice);
+      // any later one adds to a paid ad's budget, as a payment from a provider would (see fulfil).
+      const c = draft
+        ? await tx.campaign.updateMany({ where: { id: campaignId, status: 'DRAFT' }, data: { status: 'PENDING_REVIEW' } })
+        : await tx.campaign.count({ where: { id: campaignId, status: { notIn: ['DRAFT', 'REJECTED'] } } });
+      if (!(typeof c === 'number' ? c : c.count)) throw new BillingError(draft ? 'This campaign is already paid.' : 'This ad cannot take more funds.');
+      const taken = await tx.advertiser.updateMany({ where: { userId, currency: EARNINGS_CURRENCY, creditBalanceCents: { gte: BigInt(usdCents) } }, data: { creditBalanceCents: { decrement: BigInt(usdCents) } } });
+      if (!taken.count) throw new BillingError('Not enough ad credit for this amount.');
+      const p = await tx.payment.create({ data: {
+        userId, purpose: 'AD_CAMPAIGN', provider: 'credit', providerRef: `credit-${randomUUID()}`, amountMinor: BigInt(usdCents), currency: EARNINGS_CURRENCY,
+        usdCents, campaignId, status: 'SUCCEEDED', paidAt: new Date(),
+      } });
+      if (!draft) await addAdFunds(tx, campaignId, BigInt(usdCents));
+      return p;
+    });
+    publish(room.user(userId), 'payment', { id: payment.id });
+    return payment;
+  }
+
   private extendCreatorPass(tx: Prisma.TransactionClient, userId: string, months: number) {
     return this.extendPlan(tx, userId, 'creatorPassUntil', months);
   }
@@ -354,7 +399,7 @@ export class Billing {
         const item = payment.purpose === 'PREMIUM' ? `Premium (${payment.months ?? 1} month(s))` : payment.purpose === 'CREATOR_PASS' ? `Creator pass (${Math.round((payment.months ?? 12) / 12)} year(s))`
           : payment.purpose === 'PLUS' ? `Plus (${payment.months ?? 1} month(s))` : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
             : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support' : 'Ad funds';
-        await mail.send(noticeMail(payment.user.email, 'Your Free Me payment receipt', [
+        await mail.send(noticeMail(payment.user.email, 'Your Getplay payment receipt', [
           item, `Amount paid: ${payment.currency} ${amount}`, `Payment date (UTC): ${payment.paidAt!.toISOString().slice(0, 10)}`,
           `Receipt reference: ${payment.id}`,
         ], { label: 'View payment history', url: `${this.config.appUrl}${payment.purpose === 'PREMIUM' ? '/premium' : payment.purpose === 'CREATOR_PASS' ? '/hub/pass' : payment.purpose === 'AD_CAMPAIGN' || payment.purpose === 'VERIFICATION' ? '/studio/ads' : '/plans'}` }));
@@ -393,7 +438,7 @@ export class Billing {
         if (!(await remember(`fm:remind:${u.id}:${p.field}:${until.getTime()}`))) continue;
         const day = until.toISOString().slice(0, 10);
         try {
-          await mail.send(noticeMail(u.email, `Your Free Me ${p.name} ends on ${day}`, [
+          await mail.send(noticeMail(u.email, `Your Getplay ${p.name} ends on ${day}`, [
             `Your ${p.name} ends on ${day} (UTC).`,
             p.field === 'creatorPassUntil' ? 'Renew it to keep uploading. Your videos stay online either way.'
               : p.field === 'familyUntil' ? 'Renew it so everyone in your plan keeps watching without ads.'
@@ -498,11 +543,12 @@ export class Billing {
       WHERE "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : [];
     // A monetized rights claim pays the owner rather than the uploader.
-    const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint }>>`
-      SELECT i."campaignId", COALESCE(cl."ownerChannelId", v."channelId") AS "channelId", count(*)::bigint AS n FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
+    const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint; paid: boolean }>>`
+      SELECT i."campaignId", COALESCE(cl."ownerChannelId", v."channelId") AS "channelId", count(*)::bigint AS n,
+        bool_or(cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL) AS paid FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
       LEFT JOIN LATERAL (SELECT c."ownerChannelId" FROM "ContentClaim" c WHERE c."videoId" = v.id AND c."policy" = 'MONETIZE' AND c."status" = 'ACTIVE' ORDER BY c."createdAt" LIMIT 1) cl ON true
       LEFT JOIN "CreatorEligibility" e ON e."channelId" = v."channelId" AND e."isEligible"
-      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL' AND (cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL)
+      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
         AND i."createdAt" >= ${day.toISOString()}::timestamp AND i."createdAt" < ${end.toISOString()}::timestamp GROUP BY 1, 2` : [];
     const placementByCampaign = new Map(placements.map((p) => [p.campaignId, p]));
     const hostsByCampaign = new Map<string, typeof deliveries>();
@@ -523,7 +569,9 @@ export class Billing {
       split.platform += part.platform; split.reinvestment += part.reinvestment;
       const hosts = hostsByCampaign.get(campaignId) ?? [];
       const allocated = allocatePool(part.creatorPool, Object.fromEntries(hosts.map((r) => [r.channelId, r.n])));
+      // Every video that showed the ad weighs in, but only monetised hosts are paid: the shares of the others stay with Getplay.
       for (const host of hosts) {
+        if (!host.paid) continue;
         rowCounts.set(host.channelId, (rowCounts.get(host.channelId) ?? 0n) + host.n);
         shares[host.channelId] = (shares[host.channelId] ?? 0n) + (allocated[host.channelId] ?? 0n);
       }
@@ -545,7 +593,7 @@ export class Billing {
    * Plus and Family & TV money of one day for creators: each payment counts over the days it pays for (its months of
    * 30 days from when it was paid), and SUBSCRIPTION_CREATOR_SHARE_PERCENT of it (default 50%) is shared between
    * monetised channels in proportion to the watch time members gave their videos that day. A day nobody with a
-   * plan watched a monetised video keeps the money with Free Me (recorded as not allocated).
+   * plan watched a monetised video keeps the money with Getplay (recorded as not allocated).
    */
   async subscriptionDayShares(day: Date) {
     const end = new Date(day.getTime() + DAY);

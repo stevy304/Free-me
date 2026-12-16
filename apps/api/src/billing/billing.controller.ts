@@ -1,4 +1,4 @@
-import { adRevenuePolicy } from '@free-me/shared';
+import { adRevenuePolicy } from '@getplay/shared';
 import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
@@ -112,7 +112,7 @@ export class BillingController {
     const length = plan === 'creator_pass' ? `${body.months / 12} ${body.months === 12 ? 'year' : 'years'}` : `${body.months} ${body.months === 1 ? 'month' : 'months'}`;
     const name = { premium: 'Premium', plus: 'Plus', family: 'Family & TV', creator_pass: 'Creator pass' }[plan];
     const returnPath = { premium: '/premium', plus: '/plans', family: '/plans', creator_pass: '/hub/pass' }[plan];
-    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: PLAN_PURPOSE[plan], method: body.method, phone: body.phone, months: body.months, usdCents, description: `Free Me ${name}, ${length}`, returnPath }));
+    const p = await this.billing.attempt(() => this.billing.start(auth.user, { purpose: PLAN_PURPOSE[plan], method: body.method, phone: body.phone, months: body.months, usdCents, description: `Getplay ${name}, ${length}`, returnPath }));
     return { payment: paymentView(p) };
   }
 
@@ -174,7 +174,7 @@ export class BillingController {
 
   @Post('family/members')
   @RequireAuth()
-  @ApiOperation({ summary: 'Add someone to my Family & TV plan by the email of their Free Me account' })
+  @ApiOperation({ summary: 'Add someone to my Family & TV plan by the email of their Getplay account' })
   async addMember(@CurrentAuth() auth: AuthContext, @Body() body: MemberDto) {
     await this.limits.consume(`family:add:${auth.user.id}`, 20, 86_400, 'Too many changes today. Try again tomorrow.');
     const [holder, b] = await Promise.all([this.prisma.user.findUniqueOrThrow({ where: { id: auth.user.id }, include: { _count: { select: { familyMembers: true } } } }), this.billing.settings()]);
@@ -182,7 +182,7 @@ export class BillingController {
     if (holder._count.familyMembers >= b.familySeats - 1) throw new BadRequestException(`Family & TV is for up to ${b.familySeats} people, you included. Remove someone first.`);
     const email = body.email.trim().toLowerCase();
     const member = await this.prisma.user.findUnique({ where: { email } });
-    if (!member) throw new NotFoundException('No account uses this email. They need to sign in to Free Me once first.');
+    if (!member) throw new NotFoundException('No account uses this email. They need to sign in to Getplay once first.');
     if (member.id === holder.id) throw new BadRequestException('You are already in your plan.');
     const joined = await this.prisma.user.updateMany({ where: { id: member.id, familyOwnerId: null }, data: { familyOwnerId: holder.id } });
     if (joined.count) authChanged(member.id);

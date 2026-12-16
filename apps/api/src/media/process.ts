@@ -1,3 +1,4 @@
+import { LONG_VIDEO_RULE, hasRole } from '../common/auth.guard';
 import { fingerprintFile } from './content-id';
 import { blockedReason, claimUpload } from '../rights/claims';
 import { Logger } from '@nestjs/common';
@@ -50,7 +51,7 @@ async function walk(dir: string): Promise<string[]> {
 }
 
 /**
- * Turns an uploaded source into adaptive HLS: probe → thumbnails → fast pass (up to 360p, the video becomes watchable)
+ * Turns an uploaded source into adaptive HLS: probe → thumbnails → fast pass (up to 480p, the video becomes watchable)
  * → remaining rungs through 720p → 1080p and above. One decode feeds every rung of a pass. Re-running is safe: every
  * output overwrites the same keys and rendition rows are upserted.
  */
@@ -74,7 +75,7 @@ export class VideoProcessor {
 
   /** Returns the extracted speech track (outside the work folder) when automatic captions should be made from it. */
   /**
-   * `playable` (the first job): checks, thumbnails, the 360p rendition and seek previews, so the video can be watched
+   * `playable` (the first job): checks, thumbnails, the 480p rendition (never below what looks clear on a phone) and seek previews, so the video can be watched
    * in seconds. It answers `more: true` when higher qualities remain: they are a second, lower-priority job
    * (`rest`), so every new upload becomes watchable before any video gets its 1080p. Podcasts and videos of 360p or
    * less finish in the first job.
@@ -84,7 +85,7 @@ export class VideoProcessor {
    * is watched enough (see MediaJobs.popularUpgrades). A `rest` job only encodes rungs that are not published yet.
    */
   async process(videoId: string, signal?: AbortSignal, part: 'playable' | 'rest' = 'playable'): Promise<{ speech: string | null; more: boolean }> {
-    const video = await this.prisma.video.findUnique({ where: { id: videoId }, include: { channel: { select: { user: { select: { premiumUntil: true, roles: true } } } } } });
+    const video = await this.prisma.video.findUnique({ where: { id: videoId }, include: { channel: { select: { user: { select: { premiumUntil: true, roles: true, creatorPassUntil: true } } } } } });
     if (!video?.sourceFileS3Key) return { speech: null, more: false }; // deleted, or never uploaded
     if (part === 'rest' && !video.hlsMasterKey) part = 'playable'; // nothing playable yet: start from the beginning
     const started = performance.now();
@@ -116,8 +117,12 @@ export class VideoProcessor {
         info = await probe(this.config.media.ffprobePath, source2);
       }
       const isShort = info.durationSeconds <= 180 && info.height >= info.width;
+      // Uploaded as a free Moment (any Space) but it is not one: only accounts that may post longer videos keep it.
+      if (part === 'playable' && video.isShort && !video.isAd && !(isShort && !podcast) && !hasRole(video.channel.user, 'CREATOR')) {
+        throw new MediaError(`This is not a Moment: ${info.width > info.height ? 'it is landscape' : `it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long`}. ${LONG_VIDEO_RULE}`);
+      }
       const ladder = planLadder(info.width, info.height, info.fps);
-      const first = ladder.filter((r) => r.short <= 360).at(-1) ?? ladder[0];
+      const first = ladder.filter((r) => r.short <= 480).at(-1) ?? ladder[0];
       const fast = [first];
       const remaining = ladder.filter((r) => r !== first);
       // The most expensive rungs wait until people actually watch the video (most uploads are rarely watched).
@@ -169,7 +174,7 @@ export class VideoProcessor {
         const playable = await timed('sdPublishMs', () => this.publish(videoId, work, fast, info, done, thumbs, passes.length ? 'Playable · adding qualities' : 'Playable · preparing seek previews', 5 + fastWeight, !aiLater));
         if (playable !== null && !video.hlsMasterKey) this.log.log({ event: 'video_first_playable', videoId, processingToPlayableMs: Math.round(playable - started), ...timings });
         if (aiLater && !(await timed('aiReviewMs', () => this.aiReview(videoId, source2, info, work, signal)))) return { speech: null, more: false };
-        // Seek previews from the 360p rendition just made: cheap, so they come with the first job.
+        // Seek previews from the first rendition just made: cheap, so they come with the first job.
         try {
           const board = await timed('storyboardMs', () => this.storyboard(join(work, 'out', 'hls', first.name, 'index.m3u8'), work, info, null, signal));
           const current = await this.prisma.video.findUniqueOrThrow({ where: { id: videoId }, select: { mediaLocation: true } });

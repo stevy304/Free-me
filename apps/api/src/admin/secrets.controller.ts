@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Inject, Put, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, Inject, Post, Put, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsObject } from 'class-validator';
 import { CurrentAuth, RequireAuth } from '../common/auth.guard';
@@ -6,7 +6,9 @@ import { AuditService } from '../common/audit.service';
 import type { AppRequest, AuthContext } from '../common/request';
 import { APP_CONFIG, type AppConfig } from '../config/config';
 import { PrismaService } from '../database/prisma.service';
-import { SECRETS, SECRET_NAMES, saveSecrets, secretStatus, type SecretName } from '../settings/secrets';
+import { callGpu } from '../media/gpu-burst';
+import { aiModerator } from '../safety/ai';
+import { SECRETS, SECRET_NAMES, saveSecrets, secret, secretStatus, type SecretName } from '../settings/secrets';
 
 class SecretsDto { @IsObject() values!: Record<string, string> }
 
@@ -36,5 +38,25 @@ export class SecretsController {
     // Which keys changed, never their values.
     if (changed.length) await this.audit.record({ userId: auth.user.id, action: 'SECRETS_SAVED', entityType: 'AppSetting', entityId: 'secrets', req, details: { keys: changed } });
     return { saved: changed, secrets: await secretStatus(this.prisma, this.config) };
+  }
+
+  @Post('test-ai')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Sends one small, harmless request to each AI moderator model (Haiku, then Opus) and says whether the key works' })
+  async testAi() {
+    const ai = await aiModerator(this.prisma, this.config);
+    if (!ai) throw new BadRequestException('No Anthropic key is set.');
+    return { models: await ai.test() };
+  }
+
+  @Post('test-gpu')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Asks the GPU start link to start a GPU, test its video encoder and answer (takes up to 3 minutes; takes no videos)' })
+  async testGpu() {
+    const [url, token] = await Promise.all([secret(this.prisma, this.config, 'GPU_START_URL'), secret(this.prisma, this.config, 'GPU_START_TOKEN')]);
+    if (!url || !token) throw new BadRequestException('Save the GPU start link and the GPU start password first.');
+    const started = Date.now();
+    const reply = await callGpu(url, token, 'check', 180_000).catch((e: Error) => ({ ok: false, message: e.name === 'TimeoutError' ? 'No answer within 3 minutes.' : e.message }));
+    return { ...reply, ms: Date.now() - started };
   }
 }

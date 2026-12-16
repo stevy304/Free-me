@@ -1,7 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import type Redis from 'ioredis';
 import { PUBLIC_VIDEO } from '../catalog/serialize';
-import { arrange, score, tasteSets, type Candidate, type Features, type Reason, type Scored, type Source, type Taste } from './rank';
+import { arrange, score, tasteSets, type Candidate, type Features, type Reason, type Scored, type Source, type Taste, type Weights } from './rank';
+import { sampled, weightsFor } from './tune';
 import { related } from './related';
 import { tasteFor } from './profile';
 import { KEY, poolIds, quality, readFeatures } from './signals';
@@ -14,13 +15,14 @@ const DAY = 86_400_000;
 
 export const emptyTaste = (): Taste => ({ topics: {}, channels: {}, tags: {}, picked: [], follows: [], avoidChannels: {}, avoidTopics: {}, hidden: [], finished: [], started: [], seeds: [], language: null, country: null });
 
-export interface Ranked { id: string; reason: Reason }
+/** A ranked card; `x` (its parts before weighting) and `w` (the weights used) only for viewers sampled for learning (tune.ts). */
+export interface Ranked { id: string; reason: Reason; x?: number[]; w?: string | null }
 
 /**
  * Candidates (a few hundred) from every source, scored against the viewer's taste and arranged.
  * Reads Redis and a few small indexed queries; never the whole catalogue.
  */
-export async function rankForYou(prisma: PrismaClient, redis: Redis | null, userId: string | null, now = Date.now()): Promise<Ranked[]> {
+export async function rankForYou(prisma: PrismaClient, redis: Redis | null, userId: string | null, now = Date.now(), tuning?: { weights?: Weights; weightsId?: string | null; features?: boolean }): Promise<Ranked[]> {
   const taste = userId ? await tasteFor(prisma, redis, userId) : emptyTaste();
   const cands = new Map<string, { sources: Set<Source>; related: number; relatedTo: string | null }>();
   const want = (id: string, source: Source) => { let c = cands.get(id); if (!c) cands.set(id, (c = { sources: new Set(), related: 0, relatedTo: null })); c.sources.add(source); return c; };
@@ -71,18 +73,21 @@ export async function rankForYou(prisma: PrismaClient, redis: Redis | null, user
     const f = features.get(id);
     if (!f || f.isShort) continue;
     const candidate: Candidate = { ...f, ...c };
-    scored.push(score(candidate, taste, { now, seen, seed, sets }));
+    scored.push(score(candidate, taste, { now, seen, seed, sets, weights: tuning?.weights, features: tuning?.features }));
   }
-  return arrange(scored, taste, { limit: FEED_SIZE, now }).map((s) => ({ id: s.id, reason: s.reason }));
+  return arrange(scored, taste, { limit: FEED_SIZE, now }).map((s) => (tuning?.features ? { id: s.id, reason: s.reason, x: s.x, w: tuning.weightsId ?? null } : { id: s.id, reason: s.reason }));
 }
 
 /** The viewer's ranked "For you", kept for a few minutes so pages stay in the same order. */
-export async function forYouFeed(prisma: PrismaClient, redis: Redis | null, userId: string | null): Promise<Ranked[]> {
-  if (!redis) return rankForYou(prisma, null, userId);
+export async function forYouFeed(prisma: PrismaClient, redis: Redis | null, userId: string | null, samplePercent = 0): Promise<Ranked[]> {
+  // The weights: learned ones once the tuner has promoted some, the new ones for half the viewers during a test.
+  const w = await weightsFor(prisma, userId);
+  const tuning = { weights: w.weights, weightsId: w.id, features: !!userId && sampled(userId, samplePercent) };
+  if (!redis) return rankForYou(prisma, null, userId, Date.now(), tuning);
   const key = KEY.feed(userId ? `u:${userId}` : 'visitor');
   const cached = await redis.get(key);
   if (cached) return JSON.parse(cached) as Ranked[];
-  const ranked = await rankForYou(prisma, redis, userId);
+  const ranked = await rankForYou(prisma, redis, userId, Date.now(), tuning);
   await redis.set(key, JSON.stringify(ranked), 'EX', userId ? FEED_TTL.signedIn : FEED_TTL.visitor);
   return ranked;
 }

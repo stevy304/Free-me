@@ -1,4 +1,4 @@
-# Free Me creator payout pilot
+# Getplay creator payout pilot
 
 ## Market evidence
 
@@ -12,7 +12,7 @@ FinScope 2024 reports that approximately 86% of adults used mobile money and 77%
 Source — Ministry of Finance and Economic Planning, FinScope launch
 https://www.minecofin.gov.rw/news-detail/96-of-rwandans-are-financially-included-finscope-survey-2024
 
-Flutterwave documents RWF wallet transfers with transaction approval, API enablement, server IP whitelisting and funded wallets as prerequisites. Documented destination support does not establish that Free Me has an approved merchant account or approved business model.
+Flutterwave documents RWF wallet transfers with transaction approval, API enablement, server IP whitelisting and funded wallets as prerequisites. Documented destination support does not establish that Getplay has an approved merchant account or approved business model.
 
 Sources — Flutterwave Rwanda transfers and testing
 https://developer.flutterwave.com/docs/rwanda-2
@@ -30,7 +30,7 @@ Keep the viewer experience light on data. Reach creators through existing commun
 
 Recruit 20 creators and five local advertisers for an initial four-week pilot, subject to their participation. These are proposed operating targets. No demand study or interviews have been completed.
 
-Interview creators about their current income, payout costs, audience locations, data costs and willingness to use Free Me. Ask advertisers what action they want viewers to take, what they can pay and whether a repeat campaign is worthwhile.
+Interview creators about their current income, payout costs, audience locations, data costs and willingness to use Getplay. Ask advertisers what action they want viewers to take, what they can pay and whether a repeat campaign is worthwhile.
 
 Measure the following before expanding.
 
@@ -38,7 +38,7 @@ Measure the following before expanding.
 | --- | --- |
 | Can creators receive earnings reliably? | Account-review completion, rejected accounts, payout completion, actual fees and time to receive |
 | Do advertisers see value? | Valid impressions, clicks, cost per click, reported outcomes and repeat purchases |
-| Can Free Me cover delivery? | Revenue after refunds and provider costs, creator allocation, video delivery and support cost |
+| Can Getplay cover delivery? | Revenue after refunds and provider costs, creator allocation, video delivery and support cost |
 | Do viewers return? | Returning viewers, watch completion, startup time and buffering on mobile connections |
 | Are earnings understood? | Creator feedback on estimated, available, reserved and paid amounts |
 

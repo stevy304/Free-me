@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup of the local services Free Me needs, on Ubuntu or Debian (including GitHub Codespaces).
+# One-time setup of the local services Getplay needs, on Ubuntu or Debian (including GitHub Codespaces).
 # Installs PostgreSQL, Redis and FFmpeg with apt. No containers. Safe to run again.
 set -euo pipefail
 SUDO=""; [ "$(id -u)" -ne 0 ] && SUDO="sudo"
