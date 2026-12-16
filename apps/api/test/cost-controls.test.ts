@@ -23,9 +23,9 @@ beforeAll(async () => {
 beforeEach(async () => { await resetDb(ctx.prisma); ctx.mail.outbox.length = 0; await ctx.clearLimits(); });
 afterAll(async () => { await ctx.app.close(); rmSync(dir, { recursive: true, force: true }); });
 
-async function uploadAndWait(agent: any, file: string) {
+async function uploadAndWait(agent: any, file: string, extra: object = {}) {
   const data = readFileSync(file);
-  const start = (await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'clip.mp4', sizeBytes: data.length }).expect(201)).body;
+  const start = (await agent.post('/api/uploads').set('Origin', WEB).send({ fileName: 'clip.mp4', sizeBytes: data.length, ...extra }).expect(201)).body;
   const urls = (await agent.post(`/api/uploads/${start.videoId}/parts`).set('Origin', WEB).send({ partNumbers: [1] }).expect(200)).body.urls;
   const etag = (await agent.put(urls[1].replace(WEB, '')).set('Origin', WEB).set('Content-Type', 'application/octet-stream').send(data).expect(200)).headers.etag;
   await agent.post(`/api/uploads/${start.videoId}/complete`).set('Origin', WEB).send({ parts: [{ partNumber: 1, etag }] }).expect(200);
@@ -113,3 +113,21 @@ test('SOURCE_RETENTION_DAYS: an old video\'s original is deleted; it keeps its q
   // Without retention set, nothing is ever deleted.
   expect(await new MediaJobs(ctx.prisma as never, createStorage(ctx.config), ctx.config, null).expireSources()).toBe(0);
 }, 180_000);
+
+test('an ad gets every quality at once, encoded sharper than a video', async () => {
+  const shop = await signIn(ctx.http, ctx.mail, 'shop@example.com');
+  await shop.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'shop', name: 'Shop' }).expect(201);
+  const ad = await uploadAndWait(shop.agent, clip, { ad: true });
+  expect(ad.renditions).toContain('1080p');
+  const row = await ctx.prisma.video.findUniqueOrThrow({ where: { id: ad.id } });
+  expect(row).toMatchObject({ isAd: true, hdPending: false });
+
+  // The same file as a video waits for viewers, and its 720p is smaller than the ad's.
+  const plain = await uploadAndWait(shop.agent, clip);
+  expect(plain.renditions).not.toContain('1080p');
+  const size = async (id: string, rung: string) => {
+    const v = await ctx.prisma.video.findUniqueOrThrow({ where: { id }, include: { renditions: true } });
+    return v.renditions.find((r) => r.resolution === rung && r.codec === 'h264')!.bitrateKbps;
+  };
+  expect(await size(ad.id, '720p')).toBeGreaterThan(await size(plain.id, '720p'));
+}, 240_000);

@@ -252,6 +252,7 @@ export class MediaJobs {
     const rows = await this.prisma.video.findMany({
       where: { hdPending: true, status: 'READY', takenDownAt: null, OR: [
         { viewCount: { gte: BigInt(min) } },
+        { isAd: true }, // ads processed before they got every quality at once
         { channel: { user: { OR: [{ premiumUntil: { gt: now } }, { roles: { has: 'ADMIN' } }] } } },
       ] },
       orderBy: { viewCount: 'desc' }, take: limit, select: { id: true },

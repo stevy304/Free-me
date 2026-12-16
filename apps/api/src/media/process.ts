@@ -55,6 +55,14 @@ async function walk(dir: string): Promise<string[]> {
  * → remaining rungs through 720p → 1080p and above. One decode feeds every rung of a pass. Re-running is safe: every
  * output overwrites the same keys and rendition rows are upserted.
  */
+/**
+ * Ads: a lower CRF than videos (BASE_CRF 21, per-title may raise it to save space) and 40% more bitrate allowed per
+ * rung, so a business's ad looks sharp. Ads are short and few, so the extra storage and encoding are small.
+ */
+const AD_CRF = BASE_CRF - 3;
+const AD_QUALITY = 1.4;
+const adRung = (r: PlannedRung): PlannedRung => ({ ...r, videoKbps: Math.round(r.videoKbps * AD_QUALITY), maxKbps: Math.round(r.maxKbps * AD_QUALITY) });
+
 /** The smallest Moment: pixels on its shorter side, whatever its shape. */
 const MOMENT_MIN_SIDE = 240;
 
@@ -130,13 +138,14 @@ export class VideoProcessor {
       if (part === 'playable' && video.isShort && !video.isAd && !(isShort && !podcast) && !hasRole(video.channel.user, 'CREATOR')) {
         throw new MediaError(`This is not a Moment: it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long. ${LONG_VIDEO_RULE}`);
       }
-      const ladder = planLadder(info.width, info.height, info.fps);
+      // Ads are paid for and play in front of everyone's videos: every quality at once, sharper (see AD_QUALITY).
+      const ladder = video.isAd ? planLadder(info.width, info.height, info.fps).map(adRung) : planLadder(info.width, info.height, info.fps);
       const first = ladder.filter((r) => r.short <= 480).at(-1) ?? ladder[0];
       const fast = [first];
       const remaining = ladder.filter((r) => r !== first);
       // The most expensive rungs wait until people actually watch the video (most uploads are rarely watched).
       const minViews = this.config.media.hdMinViews;
-      const deferred = !podcast && minViews > 0 && video.viewCount < BigInt(minViews) && !hasPremiumAccess(video.channel.user) ? ladder.filter(isHighRung) : [];
+      const deferred = !podcast && !video.isAd && minViews > 0 && video.viewCount < BigInt(minViews) && !hasPremiumAccess(video.channel.user) ? ladder.filter(isHighRung) : [];
       let passes = [remaining.filter((r) => r.short < first.short || HD_RUNGS.has(r.name)), remaining.filter(isHighRung)]
         .map((rungs) => rungs.filter((r) => !deferred.includes(r))).filter((rungs) => rungs.length);
 
@@ -173,7 +182,7 @@ export class VideoProcessor {
             info.hasAudio ? timed('loudnessMs', () => measureLoudness(this.config.media.ffmpegPath, source2, encoding)) : null,
           ]);
           encoding.throwIfAborted();
-          await timed('sdEncodeMs', () => this.encode(source2, work, fast, info, hdr, info.hasAudio ? { loudness: loud! } : null, (f) => { if (!refused.signal.aborted) void this.setProgress(videoId, 5 + f * fastWeight, 'Processing SD').catch(() => undefined); }, encoding, { videoId, sourceKey: podcast ? null : video.sourceFileS3Key!, background: false }));
+          await timed('sdEncodeMs', () => this.encode(source2, work, fast, info, hdr, info.hasAudio ? { loudness: loud! } : null, (f) => { if (!refused.signal.aborted) void this.setProgress(videoId, 5 + f * fastWeight, 'Processing SD').catch(() => undefined); }, encoding, { videoId, sourceKey: podcast ? null : video.sourceFileS3Key!, background: false, ...(video.isAd ? { crf: AD_CRF } : {}) }));
           encoding.throwIfAborted();
         } catch (e) {
           if (refused.signal.aborted && !signal?.aborted) return { speech: null, more: false };
@@ -214,7 +223,7 @@ export class VideoProcessor {
       // Higher qualities. The top rung is copied from the upload when it is already suitable H.264.
       const copyTop = await timed('copyCheckMs', () => this.copyPlan(ladder, info, hdr, source2, signal));
       // Per-title: how much compression this content takes (chosen once, kept for every later pass).
-      const crf = passes.length ? await timed('perTitleMs', () => this.titleCrf(videoId, source2, work, info, ladder, hdr, signal)) : BASE_CRF;
+      const crf = video.isAd ? AD_CRF : passes.length ? await timed('perTitleMs', () => this.titleCrf(videoId, source2, work, info, ladder, hdr, signal)) : BASE_CRF;
       const weight = (rungs: PlannedRung[]) => rungs.reduce((sum, rung) => sum + (rung === copyTop?.rung ? 0 : rung.width * rung.height), 400_000);
       const total = passes.reduce((sum, rungs) => sum + weight(rungs), 0);
       let progress = 5 + fastWeight;
