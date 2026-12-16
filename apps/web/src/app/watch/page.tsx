@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import * as Icon from '@/components/icons';
 import { EmptyState } from '@/components/EmptyState';
-import { apiFetch, apiGet } from '@/lib/server-api';
+import { apiFetch, apiGet, adWebConfig } from '@/lib/server-api';
 import type { VideoPage } from '@/lib/types';
 import { WatchView, type WatchVideo, type WatchViewer } from './WatchView';
 import { SponsoredBanner } from '@/components/ads/SponsoredBanner';
@@ -46,7 +46,7 @@ export default async function Watch({ searchParams }: { searchParams: Promise<{ 
   const d = r.data;
   // ?t=90 (or 1m30s) starts at that moment, e.g. from a shared link or a report.
   const t = parseStart(sp.t);
-  const adsense = process.env.ADSENSE_CLIENT?.trim(); const adsenseSlot = process.env.ADSENSE_SLOT_WATCH?.trim();
+  const ads = await adWebConfig(); const adsense = ads.adsenseClient; const adsenseSlot = ads.adsenseSlotWatch;
   return (
     <>
       <WatchView v={d.video} viewer={t ? { ...d.viewer, resumeAt: t } : d.viewer} more={(more?.videos ?? []).filter((x) => x.id !== d.video.id)} />

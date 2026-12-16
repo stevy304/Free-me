@@ -12,9 +12,9 @@ export interface HouseSlot {
   at: number;
   ad: { campaignId: string; headline: string; businessName: string; advertiser?: AdAdvertiser; action?: AdAction; destinationUrl: string | null; playbackUrl: string | null; thumbnailUrl: string | null; durationSeconds: number; skipAfterSeconds: number };
 }
-/** A slot no campaign filled: Google's ad tag, played with Google's IMA SDK (GoogleAdBreak). */
-export interface GoogleSlot { at: number; google: { tagUrl: string } }
-export type AdSlot = HouseSlot | GoogleSlot;
+/** A slot no business campaign took: video and audio ad networks to try in order, played with Google's IMA SDK (GoogleAdBreak). */
+export interface NetworkSlot { at: number; networks: { id: string; format: 'video' | 'audio'; url: string }[]; podcast?: boolean }
+export type AdSlot = HouseSlot | NetworkSlot;
 
 const post = (path: string, body: object) => fetch(`/api${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

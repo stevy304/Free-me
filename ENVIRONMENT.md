@@ -31,10 +31,11 @@ Values for local development are in [.env.example](.env.example). In production 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` | with smtp | port 587 | Mail provider credentials (`SMTP_SECURE=true` or port 465 for implicit TLS) |
 | `ADMIN_EMAILS` | | | Addresses that get the administrator role when they sign in |
 | `CREATOR_APPROVAL` | | `on` | Uploading needs an invitation code or an application an administrator approved (Administration, Creators tab). `off`: making a Space is enough, as before |
-| `GOOGLE_VAST_TAG_URL` | | | Google Ad Manager video ad tag (https, on `pubads.g.doubleclick.net` or `googleads.g.doubleclick.net`). Slots no business campaign fills play Google's ad in our player with the IMA SDK; never on videos made for children or for Plus members. Empty: Google video ads off |
+| `GOOGLE_VAST_TAG_URL` | | | Google Ad Manager video ad tag (https, on `pubads.g.doubleclick.net` or `googleads.g.doubleclick.net`), used until networks are set in **Administration → Ad networks** (which also takes Adsterra, InMobi, audio networks and any VAST tag, in order). Never on videos made for children or for Plus members. Empty: no Google video ads |
 | `ADSENSE_CLIENT` | | | Web app only. Your AdSense publisher ID (`ca-pub-…`), for the banner under the video. Needs `ADSENSE_SLOT_WATCH` too |
 | `ADSENSE_SLOT_WATCH` | | | Web app only. The numeric ad unit ID of the banner under the video |
-| `ADS_TXT` | | | Web app only. The line(s) Google gives you for `/ads.txt`, separated by `\|` (e.g. `google.com, pub-123, DIRECT, f08c47fec0942fa0`) |
+| `ADS_TXT` | | | The line(s) for `/ads.txt`, separated by `\|` (e.g. `google.com, pub-123, DIRECT, f08c47fec0942fa0`). Easier: **Administration → Ad networks** (what is saved there wins) |
+| `APP_ADS_TXT` | | | The same for `/app-ads.txt`, which app ad networks check for the Android app. Also in **Administration → Ad networks** |
 | `LEGAL_OPERATOR_NAME` | | `Getplay` | The person or company that runs the service, named in the Terms, Privacy Policy and notices |
 | `LEGAL_CONTACT_EMAIL` | | | Contact address shown on the legal pages (privacy requests, account closure) |
 | `COPYRIGHT_EMAIL` | | `LEGAL_CONTACT_EMAIL` | Where copyright notices and counter-notices can also be sent; named in counter-notice emails |

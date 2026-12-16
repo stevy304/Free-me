@@ -1,12 +1,13 @@
 import request from 'supertest';
 import { makeApp, resetDb, signIn, WEB } from './helpers';
 import { loadConfig } from '../src/config/config';
+import { forgetAdNetworks } from '../src/settings/ad-networks';
 
 // Slots that no business campaign fills go to Google's ad tag (played in our own player with Google's IMA SDK).
 const TAG = 'https://pubads.g.doubleclick.net/gampad/ads?iu=/1234/freeme&sz=640x480&ciu_szs=300x250&gdfp_req=1&output=vast&unviewed_position_start=1';
 let ctx: Awaited<ReturnType<typeof makeApp>>;
 beforeAll(async () => { ctx = await makeApp({ env: { GOOGLE_VAST_TAG_URL: TAG } }); });
-beforeEach(async () => { await resetDb(ctx.prisma); ctx.mail.outbox.length = 0; await ctx.clearLimits(); });
+beforeEach(async () => { forgetAdNetworks(); await resetDb(ctx.prisma); ctx.mail.outbox.length = 0; await ctx.clearLimits(); });
 afterAll(async () => { await ctx.app.close(); });
 
 const DAY = 86_400_000;
@@ -22,7 +23,8 @@ describe('Google video ads', () => {
   test('with no campaign, a long video gets Google before it and halfway through; the tag is ours, not the viewer\'s', async () => {
     const v = await monetisedVideo();
     const slots = (await request(ctx.http).get(`/api/videos/${v.id}/ads`).expect(200)).body.slots;
-    expect(slots).toEqual([{ at: 0, google: { tagUrl: TAG } }, { at: 3600, google: { tagUrl: TAG } }]);
+    const google = [{ id: 'google', format: 'video', url: TAG }];
+    expect(slots).toEqual([{ at: 0, networks: google, podcast: false }, { at: 3600, networks: google, podcast: false }]);
   });
 
   test('never on videos made for children, for Plus members, or for creators who are not monetised', async () => {

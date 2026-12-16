@@ -21,6 +21,9 @@
         android:hardwareAccelerated="true"
         android:theme="@style/FreeMe">
 
+        <!-- Google Mobile Ads for the WebView API for Ads only: no AdMob app ID needed (ads come from the page). -->
+        <meta-data android:name="com.google.android.gms.ads.INTEGRATION_MANAGER" android:value="webview" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

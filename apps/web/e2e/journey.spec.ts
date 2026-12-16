@@ -34,7 +34,7 @@ test('a creator signs in, creates a channel; a viewer tunes in, edits their prof
   await creator.getByLabel('Country').selectOption('KE');
   await creator.getByRole('button', { name: 'Create Space' }).click();
   await expect(creator.getByRole('heading', { name: 'End to End Kitchen' })).toBeVisible();
-  await expect(creator.getByRole('link', { name: 'Edit your Space' })).toBeVisible();
+  await expect(creator.getByRole('link', { name: 'Edit Space' })).toBeVisible();
 
   // A browser language Getplay does not translate (German): the interface stays English, numbers and dates still render alike on server and browser.
   const viewer = await (await browser.newContext({ locale: 'de-DE' })).newPage();

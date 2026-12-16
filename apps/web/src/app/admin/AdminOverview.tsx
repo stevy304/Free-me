@@ -26,7 +26,7 @@ interface System {
   processing: { queue: Record<string, number> | null; stuckOver2h: number; failedLast24h: number };
   storage: { sourceBytes: string; mediaBytes: string };
 }
-export type AdminTab = 'overview' | 'recs' | 'users' | 'creators' | 'money' | 'signin' | 'launch' | 'secrets' | 'rights' | 'android' | 'health' | 'audit' | 'words';
+export type AdminTab = 'overview' | 'recs' | 'users' | 'creators' | 'money' | 'signin' | 'launch' | 'secrets' | 'rights' | 'android' | 'health' | 'audit' | 'words' | 'adnets';
 
 const usd = (c: number) => (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const hours = (s: number) => Math.round(s / 3600);
