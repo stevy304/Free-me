@@ -148,6 +148,8 @@ export interface AppConfig {
    * Which views count (media/view-quality.ts). checks 'full': a play ticket and real watching time are required, and
    * invalid traffic is recorded instead of counted; 'off' (tests only): the player's word is taken.
    */
+  /** Paid Spaces: Getplay's part of each membership, in basis points (MEMBERSHIP_FEE_BPS; 0 = all to the creator). */
+  membershipFeeBps: number;
   views: { checks: 'full' | 'off'; maxPerNetworkPerVideo: number; maxPerAccountPerDay: number; allowAutomated: boolean; momentLoopsPerDay: number };
   /** Who runs the service, shown on the legal pages and in notices (see ENVIRONMENT.md). */
   legal: LegalConfig;
@@ -414,6 +416,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: { transport, from, smtp }, adminEmails, trustProxy: Number(env.TRUST_PROXY ?? (prod ? 1 : 0)), feedCacheSeconds: nodeEnv === 'test' && !env.FEED_CACHE_SECONDS ? 0 : count('FEED_CACHE_SECONDS', 60), metricsToken, workerMetricsPort, workerMetricsHost: env.WORKER_METRICS_HOST?.trim() || '127.0.0.1',
     docsEnabled: env.API_DOCS === 'true' || (!prod && env.API_DOCS !== 'false'),
     media, legal, billing, live,
+    membershipFeeBps: Math.min(5000, count('MEMBERSHIP_FEE_BPS', 0)),
     // YouTube's Partner Programme: 1,000 followers and 4,000 public watch hours in 12 months, or 10 million Moments views in 90 days.
     views: {
       checks: env.VIEW_CHECKS === 'off' && nodeEnv !== 'production' ? 'off' : 'full',

@@ -552,3 +552,59 @@ test('Add funds to a paid ad: more views at the same pace, over more days; a fin
   expect(restarted.endDate.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
   expect(restarted.deliverUntil!.getTime()).toBeGreaterThan(restarted.endDate.getTime());
 });
+
+test('paid Space: the creator chooses paid, members pay, the money reaches the creator\'s balance and members-only videos open', async () => {
+  const owner = await creator('paid-maker@example.com', 'paid-maker');
+  const viewer = await creator('paid-viewer@example.com', 'paid-viewer');
+  const admin = await signIn(ctx.http, ctx.mail, 'admin@example.com');
+  const ch = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'paid-maker' } });
+  // Paid needs somewhere to send the money: a reviewed payout account.
+  await owner.put('/api/channels/mine/earning').set('Origin', WEB).send({ mode: 'PAID', priceUsdCents: 200 }).expect(400);
+  await ctx.prisma.payoutAccount.create({ data: { channelId: ch.id, country: 'RW', provider: 'mtn_momo', accountIdentifier: '250788123456', accountHolderName: 'Creator Name', status: 'VERIFIED' } });
+  await ctx.prisma.creatorEligibility.create({ data: { channelId: ch.id, isEligible: true } });
+  const chosen = (await owner.put('/api/channels/mine/earning').set('Origin', WEB).send({ mode: 'PAID', priceUsdCents: 200 }).expect(200)).body;
+  expect(chosen).toMatchObject({ mode: 'PAID', priceUsdCents: 200, open: true, owner: { members: 0, creatorCentsPerMonth: 200 } });
+  // One or the other: a paid Space leaves the community pool.
+  expect((await ctx.prisma.creatorEligibility.findUniqueOrThrow({ where: { channelId: ch.id } })).isEligible).toBe(false);
+
+  const v = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Full episode', durationSeconds: 600, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', publishedAt: new Date(), safetyCheckedAt: new Date(), hlsMasterKey: 'hls/master.m3u8', thumbnailKey: 'thumb.jpg' } });
+  const m = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Teaser', durationSeconds: 20, isShort: true, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', publishedAt: new Date(), safetyCheckedAt: new Date(), hlsMasterKey: 'hls/master.m3u8' } });
+  await owner.patch(`/api/hub/videos/${m.id}`).set('Origin', WEB).send({ membersOnly: true }).expect(400); // Moments stay free
+  await owner.patch(`/api/hub/videos/${v.id}`).set('Origin', WEB).send({ membersOnly: true }).expect(200);
+  await ctx.prisma.video.update({ where: { id: v.id }, data: { mediaLocation: 'PRIVATE' } }); // what the relocate job does
+
+  let page = (await viewer.get(`/api/videos/${v.id}`).expect(200)).body.video;
+  expect(page).toMatchObject({ locked: true, playbackUrl: null, membersOnly: true, membership: { priceUsdCents: 200 } });
+  await viewer.post(`/api/videos/${v.id}/play`).set('Origin', WEB).expect(403);
+  const space = (await request(ctx.http).get('/api/channels/paid-maker?tab=members').expect(200)).body;
+  expect(space.counts).toEqual({ videos: 0, moments: 1, members: 1 });
+  expect(space.videos[0]).toMatchObject({ id: v.id, membersOnly: true, playbackUrl: null, thumbnailUrl: `/api/videos/${v.id}/poster` });
+  expect(space.channel.earning).toEqual({ mode: 'PAID', priceUsdCents: 200 });
+
+  const body = { method: 'mtn_momo', phone: '0788123456', months: 3, requestId: '3f2a3a39-8d6c-4c55-9a57-16f1e8a0b0c1' };
+  await owner.post('/api/spaces/paid-maker/membership').set('Origin', WEB).send(body).expect(400);
+  const pay = (await viewer.post('/api/spaces/paid-maker/membership').set('Origin', WEB).send(body).expect(201)).body.payment;
+  expect(pay.usdCents).toBe(600);
+  [...momo.values()][0].status = 'SUCCESSFUL';
+  await viewer.get(`/api/billing/payments/${pay.id}`).expect(200);
+  let balance = await ctx.prisma.creatorBalance.findUniqueOrThrow({ where: { channelId: ch.id } });
+  expect(balance).toMatchObject({ pendingBalanceCents: 600n, confirmedBalanceCents: 0n, lifetimeEarningsCents: 600n });
+  const mine = (await viewer.get('/api/spaces/paid-maker/membership').expect(200)).body;
+  expect(new Date(mine.member.until).getTime()).toBeGreaterThan(Date.now() + 85 * 86_400_000);
+  page = (await viewer.get(`/api/videos/${v.id}`).expect(200)).body.video;
+  expect(page.locked).toBe(false);
+  expect(page.playbackUrl).toBeTruthy();
+  await viewer.post(`/api/videos/${v.id}/play`).set('Origin', WEB).expect(200);
+  expect((await owner.get('/api/spaces/paid-maker/membership').expect(200)).body.owner.members).toBe(1);
+
+  // Checked against the provider's settlement, then withdrawable.
+  expect((await admin.agent.get('/api/admin/billing/support').expect(200)).body.payments.map((p: { id: string }) => p.id)).toContain(pay.id);
+  await admin.agent.post(`/api/admin/billing/support/${pay.id}/clear`).set('Origin', WEB).send({}).expect(201);
+  balance = await ctx.prisma.creatorBalance.findUniqueOrThrow({ where: { channelId: ch.id } });
+  expect(balance).toMatchObject({ pendingBalanceCents: 0n, confirmedBalanceCents: 600n });
+  await owner.post('/api/hub/monetisation/join').set('Origin', WEB).expect(403);
+
+  // Free again: every video is for everyone.
+  await owner.put('/api/channels/mine/earning').set('Origin', WEB).send({ mode: 'FREE' }).expect(200);
+  expect((await ctx.prisma.video.findUniqueOrThrow({ where: { id: v.id } })).membersOnly).toBe(false);
+});

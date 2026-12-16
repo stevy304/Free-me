@@ -29,12 +29,12 @@ enum OtpPurpose {
 }
 
 enum MediaLocation {
-  PUBLIC   // pub/ prefix: served by the CDN (public and unlisted videos)
-  PRIVATE  // prv/ prefix: served only through short-lived signed links (private videos)
+  PUBLIC // pub/ prefix: served by the CDN (public and unlisted videos)
+  PRIVATE // prv/ prefix: served only through short-lived signed links (private videos)
 }
 
 enum CollectionKind {
-  SAVED   // the built-in "Saved" collection (one per account, private)
+  SAVED // the built-in "Saved" collection (one per account, private)
   CUSTOM
 }
 
@@ -102,68 +102,68 @@ enum ModerationActionType {
 
 // Sign-in is passwordless: Google (OAuthAccount) or a one-time code sent by email (EmailOtp).
 model User {
-  id                    String            @id @default(uuid())
-  email                 String            @unique
-  roles                 Role[]            @default([VIEWER])
-  status                UserStatus        @default(ACTIVE)
-  emailVerifiedAt       DateTime?
-  lastLoginAt           DateTime?
+  id               String     @id @default(uuid())
+  email            String     @unique
+  roles            Role[]     @default([VIEWER])
+  status           UserStatus @default(ACTIVE)
+  emailVerifiedAt  DateTime?
+  lastLoginAt      DateTime?
   /// Premium membership runs until this moment (null or past: not a member).
-  premiumUntil          DateTime?
+  premiumUntil     DateTime?
   /// Creator pass (uploading after the free videos, up to a yearly number) runs until this moment; Premium includes it.
-  creatorPassUntil      DateTime?
+  creatorPassUntil DateTime?
   /// Plus (no ads, every quality) runs until this moment
-  plusUntil             DateTime?
+  plusUntil        DateTime?
   /// Family & TV (Plus for the holder and up to 3 members) runs until this moment
-  familyUntil           DateTime?
+  familyUntil      DateTime?
   /// Member of this account's Family & TV plan
-  familyOwnerId         String?
-  familyOwner           User?             @relation("FamilyMembers", fields: [familyOwnerId], references: [id], onDelete: SetNull)
-  familyMembers         User[]            @relation("FamilyMembers")
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  familyOwnerId    String?
+  familyOwner      User?      @relation("FamilyMembers", fields: [familyOwnerId], references: [id], onDelete: SetNull)
+  familyMembers    User[]     @relation("FamilyMembers")
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
-  payments              Payment[]
-  oauthAccounts         OAuthAccount[]
-  sessions              Session[]
+  payments         Payment[]
+  spaceMemberships SpaceMembership[]
+  oauthAccounts    OAuthAccount[]
+  sessions         Session[]
 
-  profile               Profile?
-  channel               Channel?
-  advertiser            Advertiser?
-  subscriptions         Subscription[]
-  videoLikes            Like[]
-  sparksGiven           SparkGift[]
-  comments              Comment[]
-  playlists             Playlist[]
-  watchHistories        WatchHistory[]
-  interests             UserInterest[]
-  reportsFiled          Report[]          @relation("UserReportsFiled")
-  notifications         Notification[]    @relation("NotificationsReceived")
-  notificationsCaused   Notification[]    @relation("NotificationsCaused")
-  pushSubscriptions     PushSubscription[]
-  moderatorActions      ModerationAction[]
-  auditLogs             AuditLog[]
-  conversationsA        Conversation[]    @relation("ConversationA")
-  conversationsB        Conversation[]    @relation("ConversationB")
-  messagesSent          DirectMessage[]
-  blocking              UserBlock[]       @relation("Blocker")
-  blockedBy             UserBlock[]       @relation("Blocked")
-  creatorApplication    CreatorApplication?
+  profile             Profile?
+  channel             Channel?
+  advertiser          Advertiser?
+  subscriptions       Subscription[]
+  videoLikes          Like[]
+  sparksGiven         SparkGift[]
+  comments            Comment[]
+  playlists           Playlist[]
+  watchHistories      WatchHistory[]
+  interests           UserInterest[]
+  reportsFiled        Report[]            @relation("UserReportsFiled")
+  notifications       Notification[]      @relation("NotificationsReceived")
+  notificationsCaused Notification[]      @relation("NotificationsCaused")
+  pushSubscriptions   PushSubscription[]
+  moderatorActions    ModerationAction[]
+  auditLogs           AuditLog[]
+  conversationsA      Conversation[]      @relation("ConversationA")
+  conversationsB      Conversation[]      @relation("ConversationB")
+  messagesSent        DirectMessage[]
+  blocking            UserBlock[]         @relation("Blocker")
+  blockedBy           UserBlock[]         @relation("Blocked")
+  creatorApplication  CreatorApplication?
 
   @@index([status])
-
   @@index([familyOwnerId])
 }
 
 model OAuthAccount {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider              String            // "google"
-  providerAccountId     String            // the provider's stable subject id ("sub")
-  email                 String
-  createdAt             DateTime          @default(now())
-  lastUsedAt            DateTime          @default(now())
+  id                String   @id @default(uuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider          String // "google"
+  providerAccountId String // the provider's stable subject id ("sub")
+  email             String
+  createdAt         DateTime @default(now())
+  lastUsedAt        DateTime @default(now())
 
   @@unique([provider, providerAccountId])
   @@index([userId])
@@ -171,15 +171,15 @@ model OAuthAccount {
 
 // One-time sign-in codes. Only a keyed hash of the code is stored.
 model EmailOtp {
-  id                    String            @id @default(uuid())
-  email                 String
-  codeHash              String
-  purpose               OtpPurpose        @default(SIGN_IN)
-  attempts              Int               @default(0)
-  expiresAt             DateTime
-  consumedAt            DateTime?
-  requestIp             String?
-  createdAt             DateTime          @default(now())
+  id         String     @id @default(uuid())
+  email      String
+  codeHash   String
+  purpose    OtpPurpose @default(SIGN_IN)
+  attempts   Int        @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  requestIp  String?
+  createdAt  DateTime   @default(now())
 
   @@index([email, createdAt])
   @@index([expiresAt])
@@ -187,198 +187,206 @@ model EmailOtp {
 
 // Server-side sessions. The browser holds a random token; only its SHA-256 is stored.
 model Session {
-  id                    String            @id @default(uuid())
-  tokenHash             String            @unique
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  method                String            // "google" | "email_otp"
-  ipAddress             String?
-  userAgent             String?
-  createdAt             DateTime          @default(now())
-  lastSeenAt            DateTime          @default(now())
-  expiresAt             DateTime
-  revokedAt             DateTime?
+  id         String    @id @default(uuid())
+  tokenHash  String    @unique
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method     String // "google" | "email_otp"
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
 
   @@index([userId, revokedAt])
   @@index([expiresAt])
 }
 
 model Profile {
-  id                    String            @id @default(uuid())
-  userId                String            @unique
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  displayName           String
-  avatarUrl             String?
-  bio                   String?
-  country               String?           // ISO 3166-1 alpha-2, chosen by the user
-  city                  String?
-  preferredLanguage     String            @default("en") // BCP 47
-  timezone              String?           // IANA, e.g. "Africa/Kigali", "America/New_York"
+  id                          String   @id @default(uuid())
+  userId                      String   @unique
+  user                        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName                 String
+  avatarUrl                   String?
+  bio                         String?
+  country                     String? // ISO 3166-1 alpha-2, chosen by the user
+  city                        String?
+  preferredLanguage           String   @default("en") // BCP 47
+  timezone                    String? // IANA, e.g. "Africa/Kigali", "America/New_York"
   /// "For you" may use what this person watches and likes (on by default; off: only picked topics and followed Spaces)
-  personalizedRecommendations Boolean     @default(true)
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  personalizedRecommendations Boolean  @default(true)
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
 
   @@index([country])
 }
 
 model Channel {
-  id                    String            @id @default(uuid())
-  userId                String            @unique
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  handle                String            @unique
-  name                  String
-  description           String?
-  avatarUrl             String?
+  id                   String                @id @default(uuid())
+  userId               String                @unique
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  handle               String                @unique
+  name                 String
+  description          String?
+  avatarUrl            String?
   /// The Space has no picture of its own and shows its owner's profile picture (kept in step: users/pictures.ts)
-  avatarFromProfile     Boolean           @default(false)
-  bannerUrl             String?
-  country               String?           // ISO 3166-1 alpha-2
-  defaultLanguage       String?           // BCP 47
-  isVerified            Boolean           @default(false)
+  avatarFromProfile    Boolean               @default(false)
+  bannerUrl            String?
+  country              String? // ISO 3166-1 alpha-2
+  defaultLanguage      String? // BCP 47
+  isVerified           Boolean               @default(false)
   /// A rights holder an administrator checked (Content ID): may choose "earn" or "track" for its works, not only "block"
-  rightsVerifiedAt      DateTime?
+  rightsVerifiedAt     DateTime?
   /// Why the badge shows: "PREMIUM" (removed when membership ends) or "ADMIN" (kept).
-  verificationSource    String?
-  supportEnabled        Boolean           @default(false)
-  supportPayments       Payment[]         @relation("SupportRecipient")
+  verificationSource   String?
+  supportEnabled       Boolean               @default(false)
+  supportPayments      Payment[]             @relation("SupportRecipient")
+  /// How the Space earns (MONETISATION.md, "Free or paid Space"): FREE shares the community pool, ads and the Plus
+  /// share; PAID sells a monthly membership whose money goes to the creator's balance, and leaves the pool.
+  earningMode          SpaceEarning          @default(FREE)
+  /// The monthly membership price of a PAID Space, in US cents.
+  membershipUsdCents   Int?
+  memberships          SpaceMembership[]
   /// Uploads ever started (deleting a video does not give a free upload back)
-  uploadCount           Int               @default(0)
-  businessVerification  BusinessVerification?
-  subscriberCount       Int               @default(0)
-  totalViews            BigInt            @default(0)
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  uploadCount          Int                   @default(0)
+  businessVerification BusinessVerification?
+  subscriberCount      Int                   @default(0)
+  totalViews           BigInt                @default(0)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
-  videos                Video[]
-  subscriptions         Subscription[]
-  eligibility           CreatorEligibility?
-  balance               CreatorBalance?
-  liveStreams           LiveStream[]
+  videos         Video[]
+  subscriptions  Subscription[]
+  eligibility    CreatorEligibility?
+  balance        CreatorBalance?
+  liveStreams    LiveStream[]
   /// Secret for encoders (OBS, TV): whoever has it can broadcast on this Space. Stays the same between streams.
-  liveStreamKey         String?           @unique
-  payoutAccount         PayoutAccount?
-  payouts               Payout[]
-  revenueRecords        RevenueLedger[]
+  liveStreamKey  String?             @unique
+  payoutAccount  PayoutAccount?
+  payouts        Payout[]
+  revenueRecords RevenueLedger[]
 
-  contentReferences     ContentReference[]
-  claimsOwned           ContentClaim[]    @relation("ClaimOwner")
+  contentReferences ContentReference[]
+  claimsOwned       ContentClaim[]     @relation("ClaimOwner")
+  series            Series[]
 
   @@index([handle])
   @@index([isVerified])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "Channel_name_trgm_idx")
-  series                Series[]
 }
 
 model Video {
-  id                    String            @id @default(uuid())
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  title                 String
-  description           String?
+  id                  String        @id @default(uuid())
+  channelId           String
+  channel             Channel       @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  title               String
+  description         String?
   /// The sound a Moment uses, as its creator names it (a song, "Original sound" when null). A sound matched by
   /// Content ID to a verified rights holder's licensed work is shown with that work's title instead.
-  soundTitle            String?
+  soundTitle          String?
   /// A Moment that is one episode of a series (Series), and its number in it (1, 2, 3...).
-  seriesId              String?
-  series                Series?           @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  episodeNumber         Int?
-  categoryId            String?
-  category              Category?         @relation(fields: [categoryId], references: [id])
-  language              String?           // BCP 47
-  status                VideoStatus       @default(UPLOADING)
-  visibility            Visibility        @default(PUBLIC)
-  durationSeconds       Int               @default(0)
-  width                 Int?              // display size after rotation
-  height                Int?
-  thumbnailKey          String?           // storage key of the chosen thumbnail
+  seriesId            String?
+  series              Series?       @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  episodeNumber       Int?
+  categoryId          String?
+  category            Category?     @relation(fields: [categoryId], references: [id])
+  language            String? // BCP 47
+  status              VideoStatus   @default(UPLOADING)
+  visibility          Visibility    @default(PUBLIC)
+  durationSeconds     Int           @default(0)
+  width               Int? // display size after rotation
+  height              Int?
+  thumbnailKey        String? // storage key of the chosen thumbnail
   /// A 480-pixel copy of the thumbnail for lists and weak connections (thumbs/2-s.jpg); null: only the full one
-  thumbnailSmallKey     String?
-  thumbnailCandidates   String[]          // storage keys of generated frames the creator can choose from
+  thumbnailSmallKey   String?
+  thumbnailCandidates String[] // storage keys of generated frames the creator can choose from
   /// Seek-bar previews: { key, interval, count, cols, rows, width, height } of one sprite sheet under thumbs/.
-  storyboard            Json?
+  storyboard          Json?
   /// Fingerprints of the uploaded file, for matching against blocked content (removed videos, imported lists).
-  sourceSha256          String?
-  sourceMd5             String?
+  sourceSha256        String?
+  sourceMd5           String?
   /// A moderator released this video after the automatic check held it; it is not checked again.
-  screeningClearedAt    DateTime?
-  customThumbnail       Boolean           @default(false)
-  isShort               Boolean           @default(false)
+  screeningClearedAt  DateTime?
+  customThumbnail     Boolean       @default(false)
+  isShort             Boolean       @default(false)
+  /// Only members of its (PAID) Space and its owner can watch it; its media stays private (signed links).
+  membersOnly         Boolean       @default(false)
   /// Made from a sound file (a podcast or music): the cover image with a waveform.
-  isPodcast             Boolean           @default(false)
+  isPodcast           Boolean       @default(false)
   /// An ad uploaded in Ad Studio: unlisted, never in feeds, search or the Space's videos.
-  isAd                  Boolean           @default(false)
-  madeForKids           Boolean           @default(false)
-  processingProgress    Int               @default(0)   // 0-100
-  processingStage       String?           // "Uploading", "SD ready", "HD processing", ...
-  processingError       String?
-  mediaLocation         MediaLocation     @default(PRIVATE)
-  uploadPartBytes       BigInt?           // negotiated size for resumable uploads
-  uploadId              String?           // multipart upload in progress
-  sourceSizeBytes       BigInt?
-  monetizationEnabled   Boolean           @default(false)
-  viewCount             BigInt            @default(0)
-  monetizedViewCount    BigInt            @default(0)
-  watchTimeSeconds      BigInt            @default(0)
-  likeCount             Int               @default(0)
-  dislikeCount          Int               @default(0)   // never shown publicly; only to the creator
-  commentCount          Int               @default(0)
-  commentsEnabled       Boolean           @default(true)
-  takenDownAt           DateTime?         // removed after a report or copyright notice; READY again if restored
-  takedownReason        String?
-  sourceFileS3Key       String?
-  hlsMasterKey          String?           // HLS master playlist, relative to the video's media prefix
+  isAd                Boolean       @default(false)
+  madeForKids         Boolean       @default(false)
+  processingProgress  Int           @default(0) // 0-100
+  processingStage     String? // "Uploading", "SD ready", "HD processing", ...
+  processingError     String?
+  mediaLocation       MediaLocation @default(PRIVATE)
+  uploadPartBytes     BigInt? // negotiated size for resumable uploads
+  uploadId            String? // multipart upload in progress
+  sourceSizeBytes     BigInt?
+  monetizationEnabled Boolean       @default(false)
+  viewCount           BigInt        @default(0)
+  monetizedViewCount  BigInt        @default(0)
+  watchTimeSeconds    BigInt        @default(0)
+  likeCount           Int           @default(0)
+  dislikeCount        Int           @default(0) // never shown publicly; only to the creator
+  commentCount        Int           @default(0)
+  commentsEnabled     Boolean       @default(true)
+  takenDownAt         DateTime? // removed after a report or copyright notice; READY again if restored
+  takedownReason      String?
+  sourceFileS3Key     String?
+  hlsMasterKey        String? // HLS master playlist, relative to the video's media prefix
   /// Every quality (Premium viewers and the owner); null when it is the same as hlsMasterKey (no limit applied)
-  hlsFullMasterKey      String?
+  hlsFullMasterKey    String?
   /// 1080p and above wait until the video is watched enough (HD_MIN_VIEWS); the worker then adds them
   /// Hidden until a moderator reviews it: reported by several established accounts (REPORT_HOLD_THRESHOLD)
-  reviewHoldAt          DateTime?
-  hdPending             Boolean           @default(false)
+  reviewHoldAt        DateTime?
+  hdPending           Boolean       @default(false)
   /// When the AV1 renditions (popular videos, AV1_MIN_VIEWS) were queued; null = not yet. Set once, so it is queued once.
-  av1QueuedAt           DateTime?
+  av1QueuedAt         DateTime?
   /// Per-title encoding (media/per-title.ts): the CRF this video's content needs to look as good as CRF 21 (21–25);
   /// chosen once from samples, then used by every later pass (HD, AV1) so its qualities stay consistent.
-  encodeCrf             Int?
+  encodeCrf           Int?
   /// When the automatic safety check (safety/) passed. Nobody but the owner can see or find the video, and its files
   /// stay off the public CDN, until it is set. Uploads and live recordings start without it; rows made any other way
   /// (seeds, before this existed) count as checked.
-  safetyCheckedAt       DateTime?         @default(now())
+  safetyCheckedAt     DateTime?     @default(now())
   /// The automatic decision (safety/ai.ts): publish, limit (watchable by its link only, kept out of feeds, search and
   /// recommendations until it proves itself) or reject (not published; the creator sees why and can appeal).
-  safetyDecision        String?
+  safetyDecision      String?
   /// Why, in words the creator reads; and which model decided.
-  safetyReason          String?
-  safetyModel           String?
+  safetyReason        String?
+  safetyModel         String?
   /// Set while the video is limited (see safetyDecision); cleared when it is released.
-  safetyLimitedAt       DateTime?
+  safetyLimitedAt     DateTime?
   /// When the creator asked for the decision to be looked at again (once per video).
-  appealedAt            DateTime?
-  publishedAt           DateTime?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  appealedAt          DateTime?
+  publishedAt         DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
 
-  renditions            VideoRendition[]
-  videoFiles            VideoFile[]
-  tags                  VideoTag[]
-  captions              Caption[]
-  dailyStats            VideoDailyStat[]
-  sourceStats           VideoSourceStat[]
-  notifications         Notification[]
+  renditions         VideoRendition[]
+  videoFiles         VideoFile[]
+  tags               VideoTag[]
+  captions           Caption[]
+  dailyStats         VideoDailyStat[]
+  sourceStats        VideoSourceStat[]
+  notifications      Notification[]
   /// When followers were told about this video (once, the first time it is public and ready).
-  announcedAt           DateTime?
-  likes                 Like[]
-  sparkGifts            SparkGift[]
-  contentFingerprint    ContentFingerprint?
-  contentReference      ContentReference?
-  claims                ContentClaim[]    @relation("ClaimedVideo")
-  claimsAsReference     ContentClaim[]    @relation("ClaimReference")
-  comments              Comment[]
-  playlistItems         PlaylistItem[]
-  watchHistories        WatchHistory[]
-  adImpressions         AdImpression[]
-  reports               Report[]
+  announcedAt        DateTime?
+  likes              Like[]
+  sparkGifts         SparkGift[]
+  contentFingerprint ContentFingerprint?
+  contentReference   ContentReference?
+  claims             ContentClaim[]      @relation("ClaimedVideo")
+  claimsAsReference  ContentClaim[]      @relation("ClaimReference")
+  comments           Comment[]
+  playlistItems      PlaylistItem[]
+  watchHistories     WatchHistory[]
+  adImpressions      AdImpression[]
+  reports            Report[]
 
-  captionAttemptedAt    DateTime?
+  captionAttemptedAt DateTime?
 
   @@index([status, captionAttemptedAt])
   @@index([hdPending, viewCount])
@@ -397,50 +405,50 @@ model Video {
 }
 
 model VideoRendition {
-  id                    String            @id @default(uuid())
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  resolution            String            // "1080p", "720p", "480p", "360p"
-  width                 Int
-  height                Int
-  bitrateKbps           Int
-  playlistKey           String            // variant playlist, relative to the video's media prefix ("hls/720/index.m3u8")
-  fileSizeBytes         BigInt
-  codec                 String            @default("h264") // "h264" or "av1" (the same resolution can exist in both)
-  codecs                String            @default("avc1.640028,mp4a.40.2") // RFC 6381, for the master playlist
-  frameRate             Float             @default(30)
+  id            String   @id @default(uuid())
+  videoId       String
+  video         Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  resolution    String // "1080p", "720p", "480p", "360p"
+  width         Int
+  height        Int
+  bitrateKbps   Int
+  playlistKey   String // variant playlist, relative to the video's media prefix ("hls/720/index.m3u8")
+  fileSizeBytes BigInt
+  codec         String   @default("h264") // "h264" or "av1" (the same resolution can exist in both)
+  codecs        String   @default("avc1.640028,mp4a.40.2") // RFC 6381, for the master playlist
+  frameRate     Float    @default(30)
   /// Measured from the encoded segments (video only): the busiest segment's bitrate and the average. The master
   /// playlist declares these, so players choose from what this video really needs, not from the rung's ceiling.
-  peakKbps              Int?
-  averageKbps           Int?
-  createdAt             DateTime          @default(now())
+  peakKbps      Int?
+  averageKbps   Int?
+  createdAt     DateTime @default(now())
 
   @@unique([videoId, resolution, codec])
   @@index([videoId])
 }
 
 model VideoFile {
-  id                    String            @id @default(uuid())
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  s3Key                 String            @unique
-  bucketName            String
-  fileSize              BigInt
-  mimeType              String
-  checksumSha256        String?
-  createdAt             DateTime          @default(now())
+  id             String   @id @default(uuid())
+  videoId        String
+  video          Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  s3Key          String   @unique
+  bucketName     String
+  fileSize       BigInt
+  mimeType       String
+  checksumSha256 String?
+  createdAt      DateTime @default(now())
 
   @@index([videoId])
 }
 
 model Category {
-  id                    String            @id @default(uuid())
-  name                  String            @unique
-  slug                  String            @unique
-  description           String?
-  videos                Video[]
-  campaigns             CampaignCategory[]
-  interestedUsers       UserInterest[]
+  id              String             @id @default(uuid())
+  name            String             @unique
+  slug            String             @unique
+  description     String?
+  videos          Video[]
+  campaigns       CampaignCategory[]
+  interestedUsers UserInterest[]
 
   @@index([slug])
 }
@@ -448,41 +456,41 @@ model Category {
 // Topics a person picked for their "For you" home. The home is built only from these, the creators they tune in
 // to and recency: no watch-behaviour ranking.
 model UserInterest {
-  userId                String
-  categoryId            String
-  createdAt             DateTime          @default(now())
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  category              Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  userId     String
+  categoryId String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([userId, categoryId])
   @@index([categoryId])
 }
 
 model Tag {
-  id                    String            @id @default(uuid())
-  name                  String            @unique
-  videos                VideoTag[]
+  id     String     @id @default(uuid())
+  name   String     @unique
+  videos VideoTag[]
 
   @@index([name])
 }
 
 model VideoTag {
-  videoId               String
-  tagId                 String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  tag                   Tag               @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  videoId String
+  tagId   String
+  video   Video  @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([videoId, tagId])
   @@index([tagId])
 }
 
 model Subscription {
-  id                    String            @id @default(uuid())
-  userId                String
-  channelId             String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  createdAt             DateTime          @default(now())
+  id        String   @id @default(uuid())
+  userId    String
+  channelId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
   @@unique([userId, channelId])
   @@index([channelId])
@@ -490,42 +498,42 @@ model Subscription {
 }
 
 model Like {
-  id                    String            @id @default(uuid())
-  userId                String
-  videoId               String
-  isLike                Boolean           @default(true) // true for like, false for dislike
+  id        String   @id @default(uuid())
+  userId    String
+  videoId   String
+  isLike    Boolean  @default(true) // true for like, false for dislike
   /// Where in the video the Spark was given (seconds): the most Sparked moments are marked on the progress bar
-  atSeconds             Int?
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  createdAt             DateTime          @default(now())
+  atSeconds Int?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
   @@unique([userId, videoId])
   @@index([videoId])
 }
 
 model Comment {
-  id                    String            @id @default(uuid())
-  videoId               String
-  userId                String
-  parentId              String?           // For nested replies
-  content               String
-  likeCount             Int               @default(0)
-  replyCount            Int               @default(0)
-  isPinned              Boolean           @default(false)
-  editedAt              DateTime?
-  deletedAt             DateTime?         // removed by its author, the creator or a moderator; kept while it has replies
+  id            String    @id @default(uuid())
+  videoId       String
+  userId        String
+  parentId      String? // For nested replies
+  content       String
+  likeCount     Int       @default(0)
+  replyCount    Int       @default(0)
+  isPinned      Boolean   @default(false)
+  editedAt      DateTime?
+  deletedAt     DateTime? // removed by its author, the creator or a moderator; kept while it has replies
   /// Checked by the AI moderator. Empty while a low-risk comment, already shown, waits for its check (engagement/comment-check.ts).
-  checkedAt             DateTime?         @default(now())
+  checkedAt     DateTime? @default(now())
   /// Why the automatic check removed it (kept for the record and for moderators).
-  removedReason         String?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  removedReason String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  parent                Comment?          @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
-  replies               Comment[]         @relation("CommentReplies")
+  video   Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
 
   @@index([videoId])
   @@index([userId])
@@ -535,30 +543,30 @@ model Comment {
 }
 
 model Playlist {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  kind                  CollectionKind    @default(CUSTOM)
-  title                 String
-  description           String?
-  visibility            Visibility        @default(PRIVATE)
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  id          String         @id @default(uuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        CollectionKind @default(CUSTOM)
+  title       String
+  description String?
+  visibility  Visibility     @default(PRIVATE)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
-  items                 PlaylistItem[]
+  items PlaylistItem[]
 
   @@index([userId, kind])
 }
 
 model PlaylistItem {
-  id                    String            @id @default(uuid())
-  playlistId            String
-  videoId               String
-  position              Int               @default(0)
-  addedAt               DateTime          @default(now())
+  id         String   @id @default(uuid())
+  playlistId String
+  videoId    String
+  position   Int      @default(0)
+  addedAt    DateTime @default(now())
 
-  playlist              Playlist          @relation(fields: [playlistId], references: [id], onDelete: Cascade)
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  playlist Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  video    Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([playlistId, videoId])
   @@index([playlistId, position])
@@ -566,15 +574,15 @@ model PlaylistItem {
 }
 
 model WatchHistory {
-  id                    String            @id @default(uuid())
-  userId                String
-  videoId               String
-  progressSeconds       Int               @default(0)
-  completed             Boolean           @default(false)
-  lastWatchedAt         DateTime          @default(now())
+  id              String   @id @default(uuid())
+  userId          String
+  videoId         String
+  progressSeconds Int      @default(0)
+  completed       Boolean  @default(false)
+  lastWatchedAt   DateTime @default(now())
 
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
 
   @@unique([userId, videoId])
   @@index([userId, lastWatchedAt])
@@ -586,63 +594,63 @@ model WatchHistory {
 // -------------------------------------------------------------
 
 model Advertiser {
-  id                    String            @id @default(uuid())
-  userId                String            @unique
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  businessName          String
-  registrationNumber    String?           // business or tax registration number in its country
-  country               String            // ISO 3166-1 alpha-2
-  businessType          String
-  contactPhone          String?
-  isVerified            Boolean           @default(false)
-  currency              String            // ISO 4217
-  creditBalanceCents    BigInt            @default(0) // minor units of `currency`
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  businessName       String
+  registrationNumber String? // business or tax registration number in its country
+  country            String // ISO 3166-1 alpha-2
+  businessType       String
+  contactPhone       String?
+  isVerified         Boolean  @default(false)
+  currency           String // ISO 4217
+  creditBalanceCents BigInt   @default(0) // minor units of `currency`
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  campaigns             Campaign[]
+  campaigns Campaign[]
 
   @@index([businessName])
 }
 
 model Campaign {
-  id                    String            @id @default(uuid())
-  advertiserId          String
-  advertiser            Advertiser        @relation(fields: [advertiserId], references: [id], onDelete: Cascade)
-  name                  String
-  adFormat              AdFormat          @default(PRE_ROLL)
-  status                CampaignStatus    @default(DRAFT)
-  currency              String            // ISO 4217
-  budgetAmountCents     BigInt            // minor units of `currency`
-  spentAmountCents      BigInt            @default(0)
-  targetCountries       String[]          // ISO 3166-1 alpha-2; empty = worldwide
-  targetVideoIds        String[]          @default([])
-  targetChannelIds      String[]          @default([])
-  cpmRateCents          Int               @default(0) // cost per 1,000 impressions, minor units (0: priced per day)
-  adCreativeUrl         String?           // Video or banner asset URL
+  id                String         @id @default(uuid())
+  advertiserId      String
+  advertiser        Advertiser     @relation(fields: [advertiserId], references: [id], onDelete: Cascade)
+  name              String
+  adFormat          AdFormat       @default(PRE_ROLL)
+  status            CampaignStatus @default(DRAFT)
+  currency          String // ISO 4217
+  budgetAmountCents BigInt // minor units of `currency`
+  spentAmountCents  BigInt         @default(0)
+  targetCountries   String[] // ISO 3166-1 alpha-2; empty = worldwide
+  targetVideoIds    String[]       @default([])
+  targetChannelIds  String[]       @default([])
+  cpmRateCents      Int            @default(0) // cost per 1,000 impressions, minor units (0: priced per day)
+  adCreativeUrl     String? // Video or banner asset URL
   /// The ad itself: one of the business's own videos (public or unlisted, ready).
-  videoId               String?
+  videoId           String?
   /// Days bought and the price of one day (minor units of `currency`).
-  days                  Int               @default(0)
-  dailyRateCents        Int               @default(0)
-  reviewNote            String?
-  reviewedAt            DateTime?
-  destinationUrl        String            // Advertiser landing page
+  days              Int            @default(0)
+  dailyRateCents    Int            @default(0)
+  reviewNote        String?
+  reviewedAt        DateTime?
+  destinationUrl    String // Advertiser landing page
   /// The button under the ad: WEBSITE ("Visit website", to destinationUrl), MESSAGE ("Send message", to the advertiser's Space) or NONE
-  action                String            @default("WEBSITE")
-  headline              String
-  startDate             DateTime
-  endDate               DateTime
+  action            String         @default("WEBSITE")
+  headline          String
+  startDate         DateTime
+  endDate           DateTime
   /// A campaign priced per 1,000 views keeps running after endDate until it has delivered its budget, at most until here
-  deliverUntil          DateTime?
-  impressionsCount      BigInt            @default(0)
-  clicksCount           BigInt            @default(0)
-  payments              Payment[]
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  deliverUntil      DateTime?
+  impressionsCount  BigInt         @default(0)
+  clicksCount       BigInt         @default(0)
+  payments          Payment[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
-  targetCategories      CampaignCategory[]
-  impressions           AdImpression[]
+  targetCategories CampaignCategory[]
+  impressions      AdImpression[]
 
   @@index([advertiserId])
   @@index([status])
@@ -650,33 +658,33 @@ model Campaign {
 }
 
 model CampaignCategory {
-  campaignId            String
-  categoryId            String
-  campaign              Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  category              Category          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  campaignId String
+  categoryId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([campaignId, categoryId])
 }
 
 model AdImpression {
-  id                    String            @id @default(uuid())
-  campaignId            String
-  campaign              Campaign          @relation(fields: [campaignId], references: [id], onDelete: Cascade)
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  viewerCountry         String?           // ISO 3166-1 alpha-2
-  watchedDurationMs     Int
-  completed             Boolean           @default(false)
-  currency              String            // ISO 4217
-  costChargedCents      Int
+  id                 String      @id @default(uuid())
+  campaignId         String
+  campaign           Campaign    @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  videoId            String
+  video              Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  viewerCountry      String? // ISO 3166-1 alpha-2
+  watchedDurationMs  Int
+  completed          Boolean     @default(false)
+  currency           String // ISO 4217
+  costChargedCents   Int
   /// Where it played: before or halfway through a video (its creator's ad share), or between Moments (the Moments pool)
-  placement             AdPlacement       @default(PRE_ROLL)
-  creatorShareCents     Int               // creator pool share under the split in force
-  platformShareCents    Int
-  reinvestShareCents    Int
-  createdAt             DateTime          @default(now())
+  placement          AdPlacement @default(PRE_ROLL)
+  creatorShareCents  Int // creator pool share under the split in force
+  platformShareCents Int
+  reinvestShareCents Int
+  createdAt          DateTime    @default(now())
 
-  events                AdEvent[]
+  events AdEvent[]
 
   @@index([campaignId])
   @@index([videoId])
@@ -690,12 +698,12 @@ enum AdPlacement {
 }
 
 model AdEvent {
-  id                    String            @id @default(uuid())
-  impressionId          String
-  impression            AdImpression      @relation(fields: [impressionId], references: [id], onDelete: Cascade)
-  eventType             String            // "START", "FIRST_QUARTILE", "MIDPOINT", "COMPLETE", "CLICK", "SKIP"
-  timestampMs           Int
-  createdAt             DateTime          @default(now())
+  id           String       @id @default(uuid())
+  impressionId String
+  impression   AdImpression @relation(fields: [impressionId], references: [id], onDelete: Cascade)
+  eventType    String // "START", "FIRST_QUARTILE", "MIDPOINT", "COMPLETE", "CLICK", "SKIP"
+  timestampMs  Int
+  createdAt    DateTime     @default(now())
 
   @@index([impressionId])
 }
@@ -705,91 +713,91 @@ model AdEvent {
 // -------------------------------------------------------------
 
 model CreatorEligibility {
-  id                    String            @id @default(uuid())
-  channelId             String            @unique
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  isEligible            Boolean           @default(false)
-  appliedForMonetization Boolean          @default(false)
-  subscribersRequired   Int               @default(1000)
-  watchHoursRequired    Int               @default(4000)
-  currentSubscribers    Int               @default(0)
-  currentWatchHours     Float             @default(0.0)
-  approvedAt            DateTime?
-  rejectionReason       String?
-  updatedAt             DateTime          @updatedAt
+  id                     String    @id @default(uuid())
+  channelId              String    @unique
+  channel                Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  isEligible             Boolean   @default(false)
+  appliedForMonetization Boolean   @default(false)
+  subscribersRequired    Int       @default(1000)
+  watchHoursRequired     Int       @default(4000)
+  currentSubscribers     Int       @default(0)
+  currentWatchHours      Float     @default(0.0)
+  approvedAt             DateTime?
+  rejectionReason        String?
+  updatedAt              DateTime  @updatedAt
 }
 
 model CreatorBalance {
-  id                    String            @id @default(uuid())
-  channelId             String            @unique
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  currency              String            // ISO 4217
-  pendingBalanceCents   BigInt            @default(0)
-  confirmedBalanceCents BigInt            @default(0)
-  lifetimeEarningsCents BigInt            @default(0)
-  withdrawnCents        BigInt            @default(0)
-  updatedAt             DateTime          @updatedAt
+  id                    String   @id @default(uuid())
+  channelId             String   @unique
+  channel               Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  currency              String // ISO 4217
+  pendingBalanceCents   BigInt   @default(0)
+  confirmedBalanceCents BigInt   @default(0)
+  lifetimeEarningsCents BigInt   @default(0)
+  withdrawnCents        BigInt   @default(0)
+  updatedAt             DateTime @updatedAt
 }
 
 model RevenueLedger {
-  id                    String            @id @default(uuid())
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  sourceType            String            // "AD_SHARE_PRE_ROLL", "AD_SHARE_BANNER", "PLATFORM_BONUS", "PAYOUT_DEDUCTION"
-  referenceId           String?           // Reference to AdImpression or Payout
-  currency              String            // ISO 4217
-  grossAmountCents      BigInt
-  creatorShareCents     BigInt            // under the split in force (splitBps)
-  platformShareCents    BigInt
-  reinvestShareCents    BigInt
-  splitBps              String            // e.g. "6000/3000/1000", recorded with every entry
-  balanceAfterCents     BigInt
-  description           String
-  isReconciled          Boolean           @default(false)
-  createdAt             DateTime          @default(now())
+  id                 String   @id @default(uuid())
+  channelId          String
+  channel            Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  sourceType         String // "AD_SHARE_PRE_ROLL", "AD_SHARE_BANNER", "PLATFORM_BONUS", "PAYOUT_DEDUCTION"
+  referenceId        String? // Reference to AdImpression or Payout
+  currency           String // ISO 4217
+  grossAmountCents   BigInt
+  creatorShareCents  BigInt // under the split in force (splitBps)
+  platformShareCents BigInt
+  reinvestShareCents BigInt
+  splitBps           String // e.g. "6000/3000/1000", recorded with every entry
+  balanceAfterCents  BigInt
+  description        String
+  isReconciled       Boolean  @default(false)
+  createdAt          DateTime @default(now())
 
   @@index([channelId])
   @@index([createdAt])
 }
 
 model PayoutAccount {
-  id                    String   @id @default(uuid())
-  channelId             String   @unique
-  channel               Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  country               String
-  provider              String
-  accountIdentifier     String
-  accountHolderName     String
-  status                String   @default("PENDING")
-  version               Int      @default(1)
-  reviewNote            String?
-  reviewedAt            DateTime?
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id                String    @id @default(uuid())
+  channelId         String    @unique
+  channel           Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  country           String
+  provider          String
+  accountIdentifier String
+  accountHolderName String
+  status            String    @default("PENDING")
+  version           Int       @default(1)
+  reviewNote        String?
+  reviewedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   @@index([status])
 }
 
 model Payout {
-  idempotencyKey        String?           @unique
-  destinationCurrency   String?
-  destinationAmount     BigInt?
-  feeAmount             BigInt?
-  exchangeRate          Int?
-  id                    String            @id @default(uuid())
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  amountCents           BigInt
-  currency              String            // ISO 4217
-  method                PayoutMethod
-  provider              String            // payout adapter, e.g. "mtn_momo", "mpesa", "bank", "paypal"
-  accountIdentifier     String            // phone number, IBAN or account id at the provider
-  accountHolderName     String
-  status                PayoutStatus      @default(REQUESTED)
+  idempotencyKey         String?      @unique
+  destinationCurrency    String?
+  destinationAmount      BigInt?
+  feeAmount              BigInt?
+  exchangeRate           Int?
+  id                     String       @id @default(uuid())
+  channelId              String
+  channel                Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  amountCents            BigInt
+  currency               String // ISO 4217
+  method                 PayoutMethod
+  provider               String // payout adapter, e.g. "mtn_momo", "mpesa", "bank", "paypal"
+  accountIdentifier      String // phone number, IBAN or account id at the provider
+  accountHolderName      String
+  status                 PayoutStatus @default(REQUESTED)
   referenceTransactionId String?
-  requestedAt           DateTime          @default(now())
-  processedAt           DateTime?
-  rejectionReason       String?
+  requestedAt            DateTime     @default(now())
+  processedAt            DateTime?
+  rejectionReason        String?
 
   @@index([channelId])
   @@index([status])
@@ -800,35 +808,35 @@ model Payout {
 // -------------------------------------------------------------
 
 model Report {
-  id                    String            @id @default(uuid())
-  reporterId            String?           // null: raised by the automatic upload check
-  reporter              User?             @relation("UserReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  reason                String            // see REPORT_REASONS in packages/shared
-  details               String?
-  timestampSeconds      Int?              // where in the video the problem is
-  status                ModerationStatus  @default(PENDING)
+  id               String           @id @default(uuid())
+  reporterId       String? // null: raised by the automatic upload check
+  reporter         User?            @relation("UserReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  videoId          String
+  video            Video            @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  reason           String // see REPORT_REASONS in packages/shared
+  details          String?
+  timestampSeconds Int? // where in the video the problem is
+  status           ModerationStatus @default(PENDING)
   // Copyright notices only: who owns the work, what it is, and the signed statements.
-  claimantName          String?
-  claimantEmail         String?
-  claimantAddress       String?
-  originalWork          String?
-  signature             String?
+  claimantName     String?
+  claimantEmail    String?
+  claimantAddress  String?
+  originalWork     String?
+  signature        String?
   // Counter-notice from the creator after a copyright removal.
-  counterStatement      String?
-  counterName           String?
-  counterAddress        String?
-  counterAt             DateTime?
-  resolution            String?           // what the moderator decided, shown to the reporter and the creator
+  counterStatement String?
+  counterName      String?
+  counterAddress   String?
+  counterAt        DateTime?
+  resolution       String? // what the moderator decided, shown to the reporter and the creator
   /// Higher first in the moderators' queue: 100 child safety, 80 graphic violence or sexual content, 60 hate,
   /// 40 other automatic findings, 0 reports from people (safety/policy.ts)
-  priority              Int               @default(0)
-  resolvedAt            DateTime?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  priority         Int              @default(0)
+  resolvedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 
-  moderationActions     ModerationAction[]
+  moderationActions ModerationAction[]
 
   @@index([videoId])
   @@index([status, createdAt])
@@ -837,31 +845,31 @@ model Report {
 }
 
 model ModerationAction {
-  id                    String            @id @default(uuid())
-  reportId              String?
-  report                Report?           @relation(fields: [reportId], references: [id], onDelete: SetNull)
-  moderatorId           String
-  moderator             User              @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
-  videoId               String?           // the video acted on (also for actions without a report)
-  action                ModerationActionType
-  notes                 String?
-  createdAt             DateTime          @default(now())
+  id          String               @id @default(uuid())
+  reportId    String?
+  report      Report?              @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  moderatorId String
+  moderator   User                 @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+  videoId     String? // the video acted on (also for actions without a report)
+  action      ModerationActionType
+  notes       String?
+  createdAt   DateTime             @default(now())
 
   @@index([moderatorId])
   @@index([videoId])
 }
 
 model AuditLog {
-  id                    String            @id @default(uuid())
-  userId                String?
-  user                  User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
-  action                String            // "USER_LOGIN", "CAMPAIGN_APPROVED", "PAYOUT_APPROVED", "REVENUE_SPLIT_CHANGE", "VIDEO_DELETED"
-  entityType            String            // "User", "Campaign", "Payout", "Video", "SystemSetting"
-  entityId              String?
-  ipAddress             String?
-  userAgent             String?
-  detailsJson           String?           // Detailed payload diff
-  createdAt             DateTime          @default(now())
+  id          String   @id @default(uuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action      String // "USER_LOGIN", "CAMPAIGN_APPROVED", "PAYOUT_APPROVED", "REVENUE_SPLIT_CHANGE", "VIDEO_DELETED"
+  entityType  String // "User", "Campaign", "Payout", "Video", "SystemSetting"
+  entityId    String?
+  ipAddress   String?
+  userAgent   String?
+  detailsJson String? // Detailed payload diff
+  createdAt   DateTime @default(now())
 
   @@index([userId])
   @@index([action])
@@ -875,15 +883,15 @@ enum CaptionSource {
 
 /// Subtitles for one video in one language (WebVTT stored under the video's media prefix: captions/<language>.vtt).
 model Caption {
-  id                    String            @id @default(uuid())
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  language              String            // BCP 47, e.g. "en", "rw"
-  source                CaptionSource
-  key                   String            // relative to the video's media prefix
-  cueCount              Int
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  id        String        @id @default(uuid())
+  videoId   String
+  video     Video         @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  language  String // BCP 47, e.g. "en", "rw"
+  source    CaptionSource
+  key       String // relative to the video's media prefix
+  cueCount  Int
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 
   @@unique([videoId, language])
 }
@@ -901,13 +909,13 @@ enum BlockedHashSource {
 /// Content that must not come back: fingerprints of removed videos, and of known abusive material from imported lists.
 /// An upload that matches is held for a moderator before anyone can see it.
 model BlockedHash {
-  id                    String            @id @default(uuid())
-  algorithm             HashAlgorithm
-  value                 String            // lowercase hex
-  source                BlockedHashSource
-  note                  String?           // list name, or why the video was removed
-  videoId               String?           // the removed video it came from
-  createdAt             DateTime          @default(now())
+  id        String            @id @default(uuid())
+  algorithm HashAlgorithm
+  value     String // lowercase hex
+  source    BlockedHashSource
+  note      String? // list name, or why the video was removed
+  videoId   String? // the removed video it came from
+  createdAt DateTime          @default(now())
 
   @@unique([algorithm, value])
 }
@@ -922,37 +930,37 @@ enum NotificationType {
 
 /// A phone or computer that asked for notifications (Web Push). Removed when the push service says it is gone.
 model PushSubscription {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  endpoint              String            @unique
-  p256dh                String
-  auth                  String
-  userAgent             String?
-  failures              Int               @default(0)
-  createdAt             DateTime          @default(now())
-  lastSentAt            DateTime?
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  failures   Int       @default(0)
+  createdAt  DateTime  @default(now())
+  lastSentAt DateTime?
 
   @@index([userId])
 }
 
 /// What appears under the bell. Sparks on one video are grouped into one unread entry (count, latest actor).
 model Notification {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation("NotificationsReceived", fields: [userId], references: [id], onDelete: Cascade)
-  type                  NotificationType
-  actorId               String?
-  actor                 User?             @relation("NotificationsCaused", fields: [actorId], references: [id], onDelete: SetNull)
-  videoId               String?
-  video                 Video?            @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  id           String           @id @default(uuid())
+  userId       String
+  user         User             @relation("NotificationsReceived", fields: [userId], references: [id], onDelete: Cascade)
+  type         NotificationType
+  actorId      String?
+  actor        User?            @relation("NotificationsCaused", fields: [actorId], references: [id], onDelete: SetNull)
+  videoId      String?
+  video        Video?           @relation(fields: [videoId], references: [id], onDelete: Cascade)
   /// A live stream (type LIVE).
-  liveStreamId          String?
-  commentId             String?           // the comment or reply, to open it
-  count                 Int               @default(1)
-  readAt                DateTime?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  liveStreamId String?
+  commentId    String? // the comment or reply, to open it
+  count        Int              @default(1)
+  readAt       DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
 
   @@index([userId, updatedAt])
   @@index([userId, readAt])
@@ -962,14 +970,14 @@ model Notification {
 /// Words and phrases the automatic text check looks for (safety/rules.ts), kept by moderators per language.
 /// Built-in lists cover the basics; native speakers add what only they know (slang, coded words, local slurs).
 model SafetyTerm {
-  id                    String            @id @default(uuid())
-  term                  String            // lower case; matched as a whole word or phrase after normalising
-  language              String            // BCP 47 (rw, fr, en, sw …) or "any"
-  category              String            // hate, harassment, sexual, violence, self-harm, illicit, spam
+  id          String   @id @default(uuid())
+  term        String // lower case; matched as a whole word or phrase after normalising
+  language    String // BCP 47 (rw, fr, en, sw …) or "any"
+  category    String // hate, harassment, sexual, violence, self-harm, illicit, spam
   /// 1: always hold or refuse; 0.6: hold only together with another finding
-  weight                Float             @default(1)
-  createdById           String?
-  createdAt             DateTime          @default(now())
+  weight      Float    @default(1)
+  createdById String?
+  createdAt   DateTime @default(now())
 
   @@unique([term, language, category])
 }
@@ -978,21 +986,21 @@ model SafetyTerm {
 /// (media/qoe.ts): sessions, time to first frame (histogram), seconds played, rebuffering, quality shown, errors.
 /// No account, video or address: only counts.
 model QoeHourly {
-  hour                  DateTime
-  country               String            // ISO 3166-1 alpha-2, or ZZ when unknown
-  codec                 String            // av1, h264, native (Safari's own player), other
-  device                String            // phone, tablet, desktop, tv, other
-  network               String            // slow-2g, 2g, 3g, 4g, unknown (the browser's estimate)
-  sessions              Int               @default(0)
+  hour            DateTime
+  country         String // ISO 3166-1 alpha-2, or ZZ when unknown
+  codec           String // av1, h264, native (Safari's own player), other
+  device          String // phone, tablet, desktop, tv, other
+  network         String // slow-2g, 2g, 3g, 4g, unknown (the browser's estimate)
+  sessions        Int      @default(0)
   /// Sessions that reached a first frame, by time to it: under 0.5, 1, 2, 3, 5, 8, 15 s and longer (8 buckets)
-  startupBuckets        Int[]
-  playedSeconds         BigInt            @default(0)
-  stalls                Int               @default(0)
-  stallMs               BigInt            @default(0)
-  stalledSessions       Int               @default(0)
+  startupBuckets  Int[]
+  playedSeconds   BigInt   @default(0)
+  stalls          Int      @default(0)
+  stallMs         BigInt   @default(0)
+  stalledSessions Int      @default(0)
   /// Seconds played × the short side of the picture shown (average quality = this ÷ playedSeconds)
-  qualitySeconds        BigInt            @default(0)
-  errors                Int               @default(0)
+  qualitySeconds  BigInt   @default(0)
+  errors          Int      @default(0)
 
   @@id([hour, country, codec, device, network])
   @@index([hour])
@@ -1001,22 +1009,22 @@ model QoeHourly {
 /// A batch of counted views and watch time already written (ViewCounter.flush): written in the same transaction as
 /// the counts, so a batch retried after a crash is never added twice. Rows older than a week are deleted.
 model CounterFlush {
-  stamp                 String            @id
-  createdAt             DateTime          @default(now())
+  stamp     String   @id
+  createdAt DateTime @default(now())
 
   @@index([createdAt])
 }
 
 model VideoDailyStat {
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  day                   DateTime          @db.Date
-  views                 Int               @default(0)
-  watchSeconds          BigInt            @default(0)
+  videoId          String
+  video            Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  day              DateTime @db.Date
+  views            Int      @default(0)
+  watchSeconds     BigInt   @default(0)
   /// Watched by Plus, Family and Premium members: shares their subscription money with creators
-  plusWatchSeconds      BigInt            @default(0)
+  plusWatchSeconds BigInt   @default(0)
   /// Views not counted because they looked automated or abusive (media/view-quality.ts): shown to the creator, like YouTube
-  invalidViews          Int               @default(0)
+  invalidViews     Int      @default(0)
 
   @@id([videoId, day])
   @@index([day])
@@ -1025,14 +1033,14 @@ model VideoDailyStat {
 /// Reach per video, day and traffic source (media/sources.ts), like YouTube Studio: impressions (cards seen on screen),
 /// and the views and watch time that came from each source
 model VideoSourceStat {
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  day                   DateTime          @db.Date
+  videoId      String
+  video        Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  day          DateTime @db.Date
   /// for-you, home, subscriptions, explore, search, related, channel, playlist, history, moments, notifications, external, direct
-  source                String
-  impressions           Int               @default(0)
-  views                 Int               @default(0)
-  watchSeconds          BigInt            @default(0)
+  source       String
+  impressions  Int      @default(0)
+  views        Int      @default(0)
+  watchSeconds BigInt   @default(0)
 
   @@id([videoId, day, source])
   @@index([day])
@@ -1041,14 +1049,14 @@ model VideoSourceStat {
 /// Every feed together, per day, source, reason shown ("For you") and position: whether the recommendation weights work
 /// (ALGORITHM.md, "Tuning")
 model FeedStat {
-  day                   DateTime          @db.Date
-  source                String
-  reason                String
+  day          DateTime @db.Date
+  source       String
+  reason       String
   /// 1-based place in the list (50 = 50 and after; 0 = unknown)
-  position              Int
-  impressions           Int               @default(0)
-  views                 Int               @default(0)
-  watchSeconds          BigInt            @default(0)
+  position     Int
+  impressions  Int      @default(0)
+  views        Int      @default(0)
+  watchSeconds BigInt   @default(0)
 
   @@id([day, source, reason, position])
 }
@@ -1064,6 +1072,7 @@ enum PaymentStatus {
 }
 
 enum PaymentPurpose {
+  SPACE_MEMBERSHIP
   PREMIUM
   AD_CAMPAIGN
   CREATOR_SUPPORT
@@ -1074,63 +1083,64 @@ enum PaymentPurpose {
 }
 
 model Payment {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  purpose               PaymentPurpose
+  id               String         @id @default(uuid())
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  purpose          PaymentPurpose
   /// "mtn_momo" or "flutterwave".
-  provider              String
+  provider         String
   /// The provider's reference (MoMo X-Reference-Id, Flutterwave tx_ref).
-  providerRef           String            @unique
+  providerRef      String         @unique
   /// What is charged, in minor units of `currency` (whole francs for RWF).
-  amountMinor           BigInt
-  currency              String
+  amountMinor      BigInt
+  currency         String
   /// The price in US cents, whatever currency was charged.
-  usdCents              Int
-  status                PaymentStatus     @default(PENDING)
-  supportChannelId      String?
-  supportChannel        Channel?          @relation("SupportRecipient", fields: [supportChannelId], references: [id], onDelete: Restrict)
-  supportClearedAt      DateTime?
-  requestKey            String?           @unique
-  months                Int?
-  campaignId            String?
-  campaign              Campaign?         @relation(fields: [campaignId], references: [id], onDelete: SetNull)
-  phone                 String?
+  usdCents         Int
+  status           PaymentStatus  @default(PENDING)
+  supportChannelId String?
+  supportChannel   Channel?       @relation("SupportRecipient", fields: [supportChannelId], references: [id], onDelete: Restrict)
+  supportClearedAt DateTime?
+  /// Memberships: what the creator receives (the price less the platform fee at the time of payment), in US cents.
+  creatorCents     Int?
+  requestKey       String?        @unique
+  months           Int?
+  campaignId       String?
+  campaign         Campaign?      @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  phone            String?
   /// Manual payments: the transaction id the payer sent from their MoMo / bank message.
-  payerReference        String?
-  checkoutUrl           String?
-  failureReason         String?
-  createdAt             DateTime          @default(now())
-  paidAt                DateTime?
-  receiptDueAt          DateTime?
-  receiptSentAt         DateTime?
+  payerReference   String?
+  checkoutUrl      String?
+  failureReason    String?
+  createdAt        DateTime       @default(now())
+  paidAt           DateTime?
+  receiptDueAt     DateTime?
+  receiptSentAt    DateTime?
 
   @@index([supportChannelId, status])
   @@index([receiptDueAt])
-
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
 
 // One row per settled day of ad revenue (makes settlement safe to run twice).
 model AdDaySettlement {
-  day                   DateTime          @id @db.Date
-  currency              String
-  grossCents            BigInt
-  creatorPoolCents      BigInt
-  allocatedCents        BigInt
-  platformCents         BigInt
-  reinvestCents         BigInt
-  impressions           Int
-  channels              Int
+  day                        DateTime @id @db.Date
+  currency                   String
+  grossCents                 BigInt
+  creatorPoolCents           BigInt
+  allocatedCents             BigInt
+  platformCents              BigInt
+  reinvestCents              BigInt
+  impressions                Int
+  channels                   Int
   /// Plus and Family money of the day set aside for creators, and what was shared out (by members' watch time)
-  subscriptionPoolCents BigInt            @default(0)
-  subscriptionAllocatedCents BigInt       @default(0)
+  subscriptionPoolCents      BigInt   @default(0)
+  subscriptionAllocatedCents BigInt   @default(0)
   /// Ads shown between Moments: their part of the day's ad money, the creators' 45%, and what was shared out (by Moments views)
-  momentsGrossCents     BigInt            @default(0)
-  momentsPoolCents      BigInt            @default(0)
-  momentsAllocatedCents BigInt            @default(0)
-  createdAt             DateTime          @default(now())
+  momentsGrossCents          BigInt   @default(0)
+  momentsPoolCents           BigInt   @default(0)
+  momentsAllocatedCents      BigInt   @default(0)
+  createdAt                  DateTime @default(now())
 }
 
 // -------------------------------------------------------------
@@ -1145,44 +1155,44 @@ enum LiveStatus {
 }
 
 model LiveStream {
-  id                    String            @id @default(uuid())
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  title                 String
+  id                   String     @id @default(uuid())
+  channelId            String
+  channel              Channel    @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  title                String
   /// Shown under the stream, and copied to the replay
-  description           String?
+  description          String?
   /// PUBLIC: listed on Live and followers are told; UNLISTED: only people with the link
-  visibility            Visibility        @default(PUBLIC)
+  visibility           Visibility @default(PUBLIC)
   /// When it is planned to start (shown as Upcoming until then)
-  scheduledFor          DateTime?
+  scheduledFor         DateTime?
   /// Who can chat: everyone signed in, followers only, or nobody
-  chatMode              String            @default("everyone")
+  chatMode             String     @default("everyone")
   /// Seconds each viewer waits between messages (0: none; the host never waits)
-  slowModeSeconds       Int               @default(0)
+  slowModeSeconds      Int        @default(0)
   /// Live captions from the host's browser may be shown to viewers
-  captionsEnabled       Boolean           @default(true)
+  captionsEnabled      Boolean    @default(true)
   /// Keep the recording as a video afterwards, and how visible that video is at first
-  saveReplay            Boolean           @default(true)
-  replayVisibility      Visibility        @default(PRIVATE)
+  saveReplay           Boolean    @default(true)
+  replayVisibility     Visibility @default(PRIVATE)
   /// "normal" (about 10-15 s behind, steadiest on weak connections) or "low" (about 4-6 s, for talking with chat)
-  latencyMode           String            @default("normal")
+  latencyMode          String     @default("normal")
   /// Encoder rehearsal is private until the creator explicitly publishes it.
-  finalizedAt           DateTime?
-  encoderConnectedAt    DateTime?
-  encoderHeartbeatAt    DateTime?
+  finalizedAt          DateTime?
+  encoderConnectedAt   DateTime?
+  encoderHeartbeatAt   DateTime?
   /// First HLS media sequence allowed in public playback and the replay.
-  encoderStartSequence  Int?
-  ingestHealth          Json?
-  status                LiveStatus        @default(IDLE)
+  encoderStartSequence Int?
+  ingestHealth         Json?
+  status               LiveStatus @default(IDLE)
   /// "browser" or "rtmp", while live.
-  source                String?
-  startedAt             DateTime?
-  endedAt               DateTime?
-  peakViewers           Int               @default(0)
+  source               String?
+  startedAt            DateTime?
+  endedAt              DateTime?
+  peakViewers          Int        @default(0)
   /// The recording, processed into an ordinary (private) video once the stream ends.
-  replayVideoId         String?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  replayVideoId        String?
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
 
   @@index([status, startedAt])
   @@index([channelId, createdAt])
@@ -1190,30 +1200,30 @@ model LiveStream {
 
 // Settings administrators change from the app (payment methods and prices). Secrets are encrypted.
 model AppSetting {
-  key                   String            @id
-  value                 Json
-  updatedBy             String?
-  updatedAt             DateTime          @updatedAt
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
 }
 
 /// A business asks for the Verified badge (protects its name): an administrator checks the details, then the business
 /// pays for a year. Status: PENDING (waiting for review), APPROVED (checked; pay to show the badge), ACTIVE (badge on
 /// until verifiedUntil), REJECTED (with the reason).
 model BusinessVerification {
-  id                    String            @id @default(uuid())
-  channelId             String            @unique
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  businessName          String
+  id                 String    @id @default(uuid())
+  channelId          String    @unique
+  channel            Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  businessName       String
   /// Company registration number (RDB in Rwanda) or tax number
-  registrationNumber    String
-  phone                 String
-  website               String?
-  status                String            @default("PENDING")
-  reviewNote            String?
-  reviewedAt            DateTime?
-  verifiedUntil         DateTime?
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  registrationNumber String
+  phone              String
+  website            String?
+  status             String    @default("PENDING")
+  reviewNote         String?
+  reviewedAt         DateTime?
+  verifiedUntil      DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
   @@index([status])
 }
@@ -1225,17 +1235,17 @@ model BusinessVerification {
 
 /// A conversation between two accounts: userAId is the smaller id, so a pair has one conversation.
 model Conversation {
-  id                    String            @id @default(uuid())
-  userAId               String
-  userBId               String
-  userA                 User              @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
-  userB                 User              @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
-  lastMessageAt         DateTime          @default(now())
+  id            String          @id @default(uuid())
+  userAId       String
+  userBId       String
+  userA         User            @relation("ConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB         User            @relation("ConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  lastMessageAt DateTime        @default(now())
   /// When each side last read it (unread: a message from the other side after this)
-  aReadAt               DateTime?
-  bReadAt               DateTime?
-  createdAt             DateTime          @default(now())
-  messages              DirectMessage[]
+  aReadAt       DateTime?
+  bReadAt       DateTime?
+  createdAt     DateTime        @default(now())
+  messages      DirectMessage[]
 
   @@unique([userAId, userBId])
   @@index([userAId, lastMessageAt])
@@ -1243,24 +1253,24 @@ model Conversation {
 }
 
 model DirectMessage {
-  id                    String            @id @default(uuid())
-  conversationId        String
-  conversation          Conversation      @relation(fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId              String
-  sender                User              @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  body                  String
-  createdAt             DateTime          @default(now())
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body           String
+  createdAt      DateTime     @default(now())
 
   @@index([conversationId, createdAt])
 }
 
 /// One account blocking another: no messages either way.
 model UserBlock {
-  blockerId             String
-  blockedId             String
-  blocker               User              @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
-  blocked               User              @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
-  createdAt             DateTime          @default(now())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
 
   @@id([blockerId, blockedId])
   @@index([blockedId])
@@ -1273,20 +1283,20 @@ model UserBlock {
 
 /// A video's fingerprints: one 64-bit picture hash per second (8 bytes each) and Chromaprint sound values (4 bytes each).
 model ContentFingerprint {
-  videoId               String            @id
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  frames                Bytes
+  videoId   String   @id
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  frames    Bytes
   /// The centre of a landscape video (the 9:16 part a vertical repost keeps), the same way as `frames`
-  center                Bytes?
-  audio                 Bytes
-  createdAt             DateTime          @default(now())
+  center    Bytes?
+  audio     Bytes
+  createdAt DateTime @default(now())
 }
 
 /// The search index: short keys taken from the fingerprints, and where in the video they occur.
 model FingerprintKey {
-  key                   BigInt
-  videoId               String
-  at                    Int
+  key     BigInt
+  videoId String
+  at      Int
 
   @@id([key, videoId, at])
   @@index([videoId])
@@ -1301,14 +1311,14 @@ enum RightsPolicy {
 /// How a work is protected. Published videos are protected (block) without a row; a row changes that (another policy,
 /// protection off) or makes a private video a reference work.
 model ContentReference {
-  videoId               String            @id
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  policy                RightsPolicy      @default(BLOCK)
-  active                Boolean           @default(true)
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
+  videoId   String       @id
+  video     Video        @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  channelId String
+  channel   Channel      @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  policy    RightsPolicy @default(BLOCK)
+  active    Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
 
   @@index([channelId])
 }
@@ -1321,24 +1331,24 @@ enum ClaimStatus {
 
 /// An upload that matches someone else's work, and what the owner's policy does to it.
 model ContentClaim {
-  id                    String            @id @default(uuid())
-  videoId               String
-  video                 Video             @relation("ClaimedVideo", fields: [videoId], references: [id], onDelete: Cascade)
-  referenceVideoId      String
-  reference             Video             @relation("ClaimReference", fields: [referenceVideoId], references: [id], onDelete: Cascade)
-  ownerChannelId        String
-  owner                 Channel           @relation("ClaimOwner", fields: [ownerChannelId], references: [id], onDelete: Cascade)
-  policy                RightsPolicy
+  id               String       @id @default(uuid())
+  videoId          String
+  video            Video        @relation("ClaimedVideo", fields: [videoId], references: [id], onDelete: Cascade)
+  referenceVideoId String
+  reference        Video        @relation("ClaimReference", fields: [referenceVideoId], references: [id], onDelete: Cascade)
+  ownerChannelId   String
+  owner            Channel      @relation("ClaimOwner", fields: [ownerChannelId], references: [id], onDelete: Cascade)
+  policy           RightsPolicy
   /// What matched: "picture", "sound" or "picture and sound"
-  matched               String
-  matchedSeconds        Int
-  uploadStart           Int
-  referenceStart        Int
-  status                ClaimStatus       @default(ACTIVE)
-  disputeReason         String?
-  disputedAt            DateTime?
-  resolvedAt            DateTime?
-  createdAt             DateTime          @default(now())
+  matched          String
+  matchedSeconds   Int
+  uploadStart      Int
+  referenceStart   Int
+  status           ClaimStatus  @default(ACTIVE)
+  disputeReason    String?
+  disputedAt       DateTime?
+  resolvedAt       DateTime?
+  createdAt        DateTime     @default(now())
 
   @@unique([videoId, referenceVideoId])
   @@index([ownerChannelId, createdAt])
@@ -1348,13 +1358,13 @@ model ContentClaim {
 /// A series of Moments (episodes) by one Space: a story told in parts. Each episode is a Video with seriesId and its
 /// episodeNumber; the Moments feed shows "Episode 2 of 5" and lists the others.
 model Series {
-  id                    String            @id @default(uuid())
-  channelId             String
-  channel               Channel           @relation(fields: [channelId], references: [id], onDelete: Cascade)
-  title                 String
-  createdAt             DateTime          @default(now())
-  updatedAt             DateTime          @updatedAt
-  videos                Video[]
+  id        String   @id @default(uuid())
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  videos    Video[]
 
   @@index([channelId])
 }
@@ -1372,20 +1382,20 @@ enum CreatorApplicationStatus {
 
 /// A person asks to upload videos: what they make and where to see it. One per account; a rejected one can be sent again.
 model CreatorApplication {
-  id                    String                    @id @default(uuid())
-  userId                String                    @unique
-  user                  User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  about                 String
-  links                 String?
-  country               String?
-  status                CreatorApplicationStatus  @default(PENDING)
+  id           String                   @id @default(uuid())
+  userId       String                   @unique
+  user         User                     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  about        String
+  links        String?
+  country      String?
+  status       CreatorApplicationStatus @default(PENDING)
   /// Set when the person joined with an invitation code instead of waiting for review.
-  inviteId              String?
-  reviewNote            String?
-  reviewedById          String?
-  reviewedAt            DateTime?
-  createdAt             DateTime                  @default(now())
-  updatedAt             DateTime                  @updatedAt
+  inviteId     String?
+  reviewNote   String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime                 @default(now())
+  updatedAt    DateTime                 @updatedAt
 
   @@index([status, createdAt])
 }
@@ -1393,15 +1403,15 @@ model CreatorApplication {
 /// An invitation to upload, made by an administrator. Only the SHA-256 of the code is stored; the code is shown once.
 /// With an email, only that address can use it.
 model CreatorInvite {
-  id                    String            @id @default(uuid())
-  codeHash              String            @unique
-  email                 String?
-  note                  String?
-  createdById           String
-  usedById              String?
-  usedAt                DateTime?
-  expiresAt             DateTime
-  createdAt             DateTime          @default(now())
+  id          String    @id @default(uuid())
+  codeHash    String    @unique
+  email       String?
+  note        String?
+  createdById String
+  usedById    String?
+  usedAt      DateTime?
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
 
   @@index([createdAt])
 }
@@ -1411,19 +1421,19 @@ model CreatorInvite {
 /// month. Free Sparks have no price: they decide each creator's part of the monthly community pool, with watch time
 /// and views (CommunityPool).
 model SparkGift {
-  id                    String            @id @default(uuid())
-  userId                String
-  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  videoId               String
-  video                 Video             @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
   /// The Space of the video when it was given (the creator it counts for).
-  channelId             String
-  amount                Int
+  channelId String
+  amount    Int
   /// Given with the Spark (like) button: taken back when the Spark is.
-  fromLike              Boolean           @default(false)
+  fromLike  Boolean  @default(false)
   /// First day of the month (UTC) it counts in.
-  month                 DateTime          @db.Date
-  createdAt             DateTime          @default(now())
+  month     DateTime @db.Date
+  createdAt DateTime @default(now())
 
   @@index([userId, month])
   @@index([month, channelId])
@@ -1434,21 +1444,21 @@ model SparkGift {
 /// earnings once Google pays them): COMMUNITY_POOL_CREATOR_PERCENT of it, split between monetised Spaces by watch
 /// time, valid Sparks and valid views of that month (COMMUNITY_POOL_WEIGHTS).
 model CommunityPool {
-  id                    String            @id @default(uuid())
+  id             String   @id @default(uuid())
   /// First day of the month (UTC).
-  month                 DateTime          @db.Date
+  month          DateTime @db.Date
   /// Where the money came from: adsense, sponsor, other.
-  source                String
-  currency              String
-  grossCents            BigInt
-  poolCents             BigInt
-  allocatedCents        BigInt
-  channels              Int
+  source         String
+  currency       String
+  grossCents     BigInt
+  poolCents      BigInt
+  allocatedCents BigInt
+  channels       Int
   /// The split used, e.g. "5500 | 6000/2500/1500" (pool share | watch time/Sparks/views).
-  rule                  String
-  note                  String?
-  createdBy             String
-  createdAt             DateTime          @default(now())
+  rule           String
+  note           String?
+  createdBy      String
+  createdAt      DateTime @default(now())
 
   @@unique([month, source])
 }
@@ -1456,16 +1466,16 @@ model CommunityPool {
 /// Recommendation weights the tuner learned (recommend/tune.ts). One is LIVE; a new one is TESTING on half of the
 /// signed-in viewers until the tuner promotes or retires it.
 model RecWeights {
-  id                    String            @id @default(uuid())
-  status                String            // LIVE, TESTING, RETIRED
-  weights               Json              // { related: 3.0, ... } (rank.ts W keys)
-  trainedOn             Int               @default(0)
-  note                  String?
+  id        String    @id @default(uuid())
+  status    String // LIVE, TESTING, RETIRED
+  weights   Json // { related: 3.0, ... } (rank.ts W keys)
+  trainedOn Int       @default(0)
+  note      String?
   /// What the test measured: per group, cards shown and watched past half, the lift and its z score
-  result                Json?
-  createdAt             DateTime          @default(now())
-  startedAt             DateTime?
-  decidedAt             DateTime?
+  result    Json?
+  createdAt DateTime  @default(now())
+  startedAt DateTime?
+  decidedAt DateTime?
 
   @@index([status])
 }
@@ -1473,17 +1483,35 @@ model RecWeights {
 /// A "For you" card shown to a sampled signed-in viewer, with its parts before weighting: what the tuner learns from.
 /// Labelled by the tuner two days later (opened, watched past half). Kept 60 days.
 model RecSample {
-  id                    String            @id @default(uuid())
-  userId                String
-  videoId               String
-  weightsId             String?           // the weights that ranked it (null: the hand-set ones)
-  position              Int
-  x                     Float[]
-  shownAt               DateTime          @default(now())
-  opened                Boolean?
-  watchedHalf           Boolean?
+  id          String   @id @default(uuid())
+  userId      String
+  videoId     String
+  weightsId   String? // the weights that ranked it (null: the hand-set ones)
+  position    Int
+  x           Float[]
+  shownAt     DateTime @default(now())
+  opened      Boolean?
+  watchedHalf Boolean?
 
   @@unique([userId, videoId, shownAt])
   @@index([shownAt])
   @@index([weightsId, shownAt])
+}
+
+enum SpaceEarning {
+  FREE
+  PAID
+}
+
+/// A viewer's paid membership of a PAID Space: members watch its members-only videos until `until`.
+model SpaceMembership {
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  until     DateTime
+  createdAt DateTime @default(now())
+
+  @@id([userId, channelId])
+  @@index([channelId, until])
 }

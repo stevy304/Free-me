@@ -10,6 +10,7 @@ import { api } from '@/lib/client-api';
 import { usd } from '@/lib/money';
 import { useShell } from '@/components/shell/ShellContext';
 import { EarningsHero, WatchHours, type Audience } from '@/components/hub/MoneyLive';
+import { EarningChoice } from '@/components/hub/EarningChoice';
 
 interface Money {
   premium: { active: boolean; until: string | null }; joined: boolean; joinedAt: string | null; earning: boolean;
@@ -76,6 +77,7 @@ export function HubMoney() {
   return (
     <div className="mt-6 space-y-6">
       {error && <p role="alert" className="rounded-2xl bg-danger/10 px-4 py-3 text-[14px] text-danger">{error}</p>}
+      <EarningChoice onChanged={() => void load()} />
       <p className="rounded-2xl border border-line bg-elevated p-4 text-sm text-muted">{t('money.pilot1')} <Link href="/earn/availability" className="font-semibold text-brand underline">{t('money.pilotLink')}</Link> {t('money.pilot2')}</p>
       <section aria-label="Advertising revenue share" className="rounded-2xl border border-line bg-elevated p-5">
         <h2 className="font-display text-lg font-bold">Your share of advertising revenue</h2>

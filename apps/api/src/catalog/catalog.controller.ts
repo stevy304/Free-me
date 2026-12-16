@@ -11,6 +11,7 @@ import { publicChannel } from '../users/serialize';
 import { PUBLIC_VIDEO, videoCard } from './serialize';
 import { momentDetails } from './moments';
 import { MediaUrls } from '../videos/media-urls';
+import { isMember } from '../billing/billing';
 import { hasPlus } from '../billing/billing';
 import { RedisService } from '../database/redis.service';
 import { ProgressBuffer } from '../media/progress';
@@ -85,6 +86,8 @@ export class CatalogController {
     if (v.reviewHoldAt && !owner) throw new NotFoundException('This video is being reviewed by our moderators.');
     if (!v.safetyCheckedAt && !owner) throw new NotFoundException('This video is not available.');
     const card = videoCard(v, this.urls);
+    // Members-only (paid Space): someone who is not a member sees the page, the picture and a Join button, not the video.
+    const locked = v.membersOnly && !owner && !(await isMember(this.prisma, auth?.user.id, v.channelId));
     const fullQuality = owner || (!!auth && await hasPlus(this.prisma, auth.user));
     const [reaction, stored, following, saved, pending] = auth ? await Promise.all([
       this.prisma.like.findUnique({ where: { userId_videoId: { userId: auth.user.id, videoId: id } }, select: { isLike: true } }),
@@ -105,12 +108,14 @@ export class CatalogController {
         // Moments show their dislike count to everyone; on other videos it stays private to the creator (Creator Hub).
         ...(v.isShort ? { dislikeCount: v.dislikeCount } : {}), commentCount: v.commentCount,
         commentsOpen: v.commentsEnabled && !v.madeForKids, takenDownAt: v.takenDownAt,
-        category: v.category ? { name: v.category.name, slug: v.category.slug } : null, playbackUrl: this.urls.playback(v, fullQuality),
+        category: v.category ? { name: v.category.name, slug: v.category.slug } : null, playbackUrl: locked ? null : this.urls.playback(v, fullQuality),
+        membersOnly: v.membersOnly, locked,
+        membership: v.membersOnly ? { priceUsdCents: v.channel.earningMode === 'PAID' ? v.channel.membershipUsdCents : null } : null,
         // Set when this viewer gets a limited playlist: the player can say that higher qualities come with Premium.
         qualityLimit: fullQuality ? null : this.urls.qualityLimit(v),
         processingStage: v.processingStage, width: v.width, height: v.height, madeForKids: v.madeForKids,
-        storyboardUrl: v.storyboard && v.status === 'READY' ? `/api/videos/${v.id}/storyboard.vtt` : null,
-        captions: v.captions.map((c) => ({ language: c.language, auto: c.source === 'AUTO', url: `/api/videos/${v.id}/captions/${c.language}.vtt` })),
+        storyboardUrl: v.storyboard && v.status === 'READY' && !locked ? `/api/videos/${v.id}/storyboard.vtt` : null,
+        captions: (locked ? [] : v.captions).map((c) => ({ language: c.language, auto: c.source === 'AUTO', url: `/api/videos/${v.id}/captions/${c.language}.vtt` })),
         channel: { ...card.channel, followerCount: v.channel.subscriberCount } },
       viewer: {
         signedIn: !!auth, isOwner: owner, following: !!following, saved: saved > 0,

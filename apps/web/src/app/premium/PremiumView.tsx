@@ -22,7 +22,7 @@ const PERKS = [
   { icon: Icon.Upload, title: 'premium.uploads', text: 'premium.uploadsText' },
 ] as const;
 
-const PURPOSE: Record<Payment['purpose'], Key> = { PREMIUM: 'premium.pPro', AD_CAMPAIGN: 'premium.pAds', CREATOR_PASS: 'hub.creatorPass', PLUS: 'premium.pPlus', FAMILY: 'premium.pFamily', VERIFICATION: 'premium.pVerified', CREATOR_SUPPORT: 'premium.pSupport' };
+const PURPOSE: Record<Payment['purpose'], Key> = { PREMIUM: 'premium.pPro', AD_CAMPAIGN: 'premium.pAds', CREATOR_PASS: 'hub.creatorPass', PLUS: 'premium.pPlus', FAMILY: 'premium.pFamily', VERIFICATION: 'premium.pVerified', CREATOR_SUPPORT: 'premium.pSupport', SPACE_MEMBERSHIP: 'premium.pMembership' };
 const STATUS: Record<Payment['status'], Key> = { PENDING: 'premium.sWaiting', SUCCEEDED: 'premium.sPaid', FAILED: 'premium.sNotPaid' };
 
 export function PremiumView({ viewer }: { viewer: Viewer }) {

@@ -14,10 +14,10 @@ beforeAll(async () => {
 beforeEach(async () => { await resetDb(ctx.prisma); ctx.mail.outbox.length = 0; await ctx.clearLimits(); await ctx.app.get(RedisService).client!.flushdb(); });
 afterAll(async () => { await ctx.app.close(); });
 
-async function videos(n: number, durationSeconds = 300) {
+async function videos(n: number, durationSeconds = 300, isShort = false) {
   const u = await ctx.prisma.user.create({ data: { email: `maker${Math.random()}@example.com` } });
   const ch = await ctx.prisma.channel.create({ data: { userId: u.id, handle: `maker${Math.floor(Math.random() * 1e6)}`, name: 'Maker' } });
-  return Promise.all(Array.from({ length: n }, () => ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Video', durationSeconds, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', publishedAt: new Date(), safetyCheckedAt: new Date(), hlsMasterKey: 'hls/master.m3u8' } })));
+  return Promise.all(Array.from({ length: n }, () => ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Video', durationSeconds, isShort, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', publishedAt: new Date(), safetyCheckedAt: new Date(), hlsMasterKey: 'hls/master.m3u8' } })));
 }
 /** A ticket issued `ago` ms before now, as if playback had started then. */
 const ticketFrom = (videoId: string, ua: string, userId: string | null = null, ago = 40_000) => playTicket(ctx.config.sessionSecret, videoId, ticketHolder(userId, ua), Date.now() - ago);
@@ -82,4 +82,22 @@ test('automated browsers, and floods from one network or one account, are record
   await ctx.prisma.user.update({ where: { id: owner.userId }, data: { email: 'owner@example.com', roles: { push: 'CREATOR' } } });
   const creator = await signIn(ctx.http, ctx.mail, 'owner@example.com');
   expect((await creator.agent.get('/api/hub/stats?days=7').expect(200)).body.totals).toMatchObject({ views: 5, invalidViews: 6 });
+});
+
+test('Moments count like TikTok: a view when playback starts, and each replay (loop) is a new view, up to a daily bound', async () => {
+  const [m] = await videos(1, 3, true);
+  const viewer = await signIn(ctx.http, ctx.mail, 'looper@example.com');
+  const play = async () => (await viewer.agent.post(`/api/videos/${m.id}/play`).set('Origin', WEB).set('User-Agent', CHROME).expect(200)).body;
+  // Counted the moment it starts playing: a fresh ticket and one second watched are enough.
+  const first = await play();
+  expect(first.viewed).toBe(false);
+  expect(await view(viewer.agent, m.id, { ticket: first.ticket, watchedSeconds: 1 })).toEqual(expect.objectContaining({ counted: true }));
+  // Opening it again at once (a refresh) is not a replay.
+  expect(await view(viewer.agent, m.id, { ticket: (await play()).ticket, watchedSeconds: 1 })).toEqual({ counted: false, reason: 'duplicate' });
+  // One loop later, it counts again.
+  await new Promise((r) => setTimeout(r, 2_100));
+  expect((await play()).viewed).toBe(false);
+  expect(await view(viewer.agent, m.id, { ticket: (await play()).ticket, watchedSeconds: 1 })).toEqual(expect.objectContaining({ counted: true }));
+  await flush();
+  expect((await ctx.prisma.video.findUniqueOrThrow({ where: { id: m.id } })).viewCount).toBe(2n);
 });

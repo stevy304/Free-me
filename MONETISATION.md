@@ -140,6 +140,17 @@ Creators save their own-name Rwanda MTN wallet in Creator Hub. An administrator 
 Live automated transfers, additional countries, tips, memberships and brand commissions require separate implementation and commercial arrangements. Market sources and pilot measures are in [the creator pilot analysis](docs/CREATOR_PILOT.md).
 
 
+## Free or paid Space
+
+Each creator chooses how their Space earns (Creator Hub → Money → How your Space earns). It is one or the other:
+
+- **Free** (default): everyone watches everything. The Space earns from the community pool (watch time, Sparks and views), ads on long videos and the Plus share, once it joins the programme.
+- **Paid**: the creator sets a monthly membership price ($0.50 to $50) and marks long videos **Members only** in their details. Moments always stay free, so new people still find the Space. Viewers pay for 1, 3 or 12 months at once by MoMo, Airtel Money, card or manual payment; there is no automatic renewal. The money goes to the creator's balance, less `MEMBERSHIP_FEE_BPS` (0 by default, so all of it), recorded on each payment. Like audience support, it is **pending** until an administrator checks the settlement (Administration → Money → Audience support, which lists memberships too), then available to withdraw.
+
+A paid Space needs a reviewed payout account. Making a Space paid takes it out of the community pool and the ad share (it can join again after switching back to free). Switching back to free makes every members-only video free for everyone.
+
+Members-only videos keep their media private (signed links): only members and the owner can play them. They are listed on the Space page (Members only tab) with their picture, not in feeds or search. Non-members see the watch page with a Join button instead of the player.
+
 ## One-time audience support pilot
 
 A creator with a reviewed Rwanda payout account can opt in on their Space or in Creator Hub → Money. Support is separate from advertising eligibility and does not require Premium. Editing payout details suspends new contributions until review; existing paid funds remain in the ledger.

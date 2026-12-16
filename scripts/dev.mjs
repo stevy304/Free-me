@@ -176,7 +176,8 @@ start('worker', process.execPath, ['--watch', 'dist/worker.js'], 'apps/api');
 if (fastMode) {
   // Built as in production; built again only when the code changed since the last build (git commit or edits).
   const stamp = 'apps/web/.next/getplay-build';
-  const version = spawnSync('sh', ['-c', 'git rev-parse HEAD && git status --porcelain apps/web packages'], { encoding: 'utf8' }).stdout;
+  // The contents of uncommitted changes count too (not only which files changed), so every edit is built.
+  const version = spawnSync('sh', ['-c', 'git rev-parse HEAD && (git diff HEAD -- apps/web packages; git ls-files -o --exclude-standard -z apps/web packages | xargs -0 cat 2>/dev/null) | cksum'], { encoding: 'utf8' }).stdout;
   if (!existsSync('apps/web/.next/standalone') || !existsSync(stamp) || readFileSync(stamp, 'utf8') !== version) {
     say('Building the web app as in production (a few minutes the first time; skipped next time if nothing changed)…');
     run('npm run -s build -w @getplay/web', { env: { ...env, NODE_ENV: 'production' } });

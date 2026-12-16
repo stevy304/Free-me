@@ -13,6 +13,7 @@ import { mediaPrefix } from '../media/keys';
 import { STORAGE } from '../media/queue';
 import type { Storage } from '../media/storage';
 import { ViewCounter, pendingViews } from '../media/views';
+import { isMember } from '../billing/billing';
 import { publish, room } from '../realtime/publish';
 import { ReachCounter, SOURCES, REASONS, MAX_POSITION, attribution } from '../media/sources';
 import { invalidReason, isAutomated, playTicket, readTicket, spendTicket, ticketHolder } from '../media/view-quality';
@@ -20,7 +21,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import type Redis from 'ioredis';
 import { MediaUrls } from './media-urls';
 import { hasPlus } from '../billing/billing';
-import { hotViewable } from '../engagement/hot-video';
+import { hotViewable, membersOnly } from '../engagement/hot-video';
 
 /** Who is watching, for counting: the account, or a hash of address and browser for visitors. */
 const viewerKey = (auth: AuthContext | null, req: AppRequest) => auth ? `u:${auth.user.id}` : `a:${createHash('sha256').update(`${clientIp(req) ?? 'unknown'}|${userAgent(req) ?? ''}`).digest('hex').slice(0, 32)}`;
@@ -61,6 +62,7 @@ export class PlaybackController {
     const v = await this.prisma.video.findUnique({ where: { id }, include: { channel: { select: { userId: true } } } });
     if (!v || v.status !== 'READY' || !v.hlsMasterKey) throw new NotFoundException('This video is not available.');
     if ((v.visibility === 'PRIVATE' || v.reviewHoldAt || !v.safetyCheckedAt) && v.channel.userId !== auth?.user.id) throw new NotFoundException('This video is not available.');
+    if (v.membersOnly && v.channel.userId !== auth?.user.id && !(await isMember(this.prisma, auth?.user.id, v.channelId))) throw membersOnly();
     return v;
   }
 
@@ -97,6 +99,15 @@ export class PlaybackController {
     res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(body);
+  }
+
+  @Get(':id/poster')
+  @ApiOperation({ summary: 'The picture of a members-only video (its media is private), for its card on the Space page' })
+  async poster(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const v = await this.prisma.video.findUnique({ where: { id }, select: { id: true, membersOnly: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, mediaLocation: true, thumbnailKey: true, thumbnailSmallKey: true } });
+    if (!v?.membersOnly || v.status !== 'READY' || v.visibility === 'PRIVATE' || v.takenDownAt || v.reviewHoldAt || !v.safetyCheckedAt || !v.thumbnailKey) throw new NotFoundException();
+    res.setHeader('Cache-Control', 'private, max-age=1800');
+    res.redirect(302, await this.urls.file(v, v.thumbnailSmallKey ?? v.thumbnailKey));
   }
 
   @Get(':id/captions/:file')

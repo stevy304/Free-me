@@ -48,10 +48,13 @@ async function reach(prisma: PrismaService, filter: Prisma.Sql, start: Date, tot
   };
 }
 
-/** Creator Hub stats: how the Space and each video are doing, from the daily view counts and follows. */
+/**
+ * Creator Hub stats: how the Space and each video are doing, from the daily view counts and follows. Every Space owner
+ * sees their own (free Spaces that post only Moments too); nothing here reaches another Space.
+ */
 @ApiTags('creator hub')
 @Controller('hub')
-@RequireAuth('CREATOR')
+@RequireAuth()
 export class StatsController {
   constructor(private readonly prisma: PrismaService, private readonly urls: MediaUrls) {}
 

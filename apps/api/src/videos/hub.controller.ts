@@ -33,6 +33,7 @@ class UpdateVideoDto {
   @ApiPropertyOptional({ description: 'Moments: the sound used (a song title); empty = original sound', nullable: true }) @IsOptional() @IsString() @MaxLength(100) soundTitle?: string | null;
   @ApiPropertyOptional({ description: 'Moments: the series this is an episode of (one of mine), or null', nullable: true }) @IsOptional() @IsString() seriesId?: string | null;
   @ApiPropertyOptional({ description: 'Its episode number in the series (default: after the last one)' }) @IsOptional() @IsInt() @Min(1) @Max(9999) episodeNumber?: number;
+  @ApiPropertyOptional({ description: 'Paid Spaces: only members (and the owner) can watch it. Not for Moments.' }) @IsOptional() @IsBoolean() membersOnly?: boolean;
 }
 
 const IMAGE: Array<[string, number[], string]> = [['image/jpeg', [0xff, 0xd8, 0xff], '.jpg'], ['image/png', [0x89, 0x50, 0x4e, 0x47], '.png'], ['image/webp', [0x52, 0x49, 0x46, 0x46], '.webp']];
@@ -69,7 +70,7 @@ export class HubController {
       safety: { decision: v.safetyDecision, reason: v.safetyReason, limited: !!v.safetyLimitedAt, appealedAt: v.appealedAt, rightsClaim: v.safetyModel === 'content-id',
         canAppeal: v.safetyModel !== 'content-id' && !v.appealedAt && !v.takenDownAt && (v.safetyDecision === 'reject' || v.safetyDecision === 'limit') },
       processingError: v.processingError, viewCount: v.viewCount.toString(), likeCount: v.likeCount, dislikeCount: v.dislikeCount, commentCount: v.commentCount, commentsEnabled: v.commentsEnabled,
-      takenDownAt: v.takenDownAt, takedownReason: v.takedownReason,
+      takenDownAt: v.takenDownAt, takedownReason: v.takedownReason, membersOnly: v.membersOnly,
       createdAt: v.createdAt, publishedAt: v.publishedAt, thumbnailUrl: await this.urls.thumb(v), customThumbnail: v.customThumbnail,
       thumbnailCandidates: await Promise.all(v.thumbnailCandidates.map((k) => this.urls.file(v, k))),
       renditions: (v.renditions ?? []).sort((a, b) => a.height * a.width - b.height * b.width).map((r) => r.resolution).filter((name, i, all) => all.indexOf(name) === i),
@@ -123,6 +124,14 @@ export class HubController {
       if (!(data.seriesId ?? v.seriesId)) throw new BadRequestException('Put the video in a series first.');
       data.episodeNumber = body.episodeNumber;
     }
+    if (body.membersOnly !== undefined && body.membersOnly !== v.membersOnly) {
+      if (body.membersOnly) {
+        if (v.isShort) throw new BadRequestException('Moments stay free for everyone: they are how new people find your Space.');
+        const ch = await this.prisma.channel.findUniqueOrThrow({ where: { id: v.channelId }, select: { earningMode: true } });
+        if (ch.earningMode !== 'PAID') throw new BadRequestException('Make your Space paid first (Creator Hub → Money), then choose videos for members.');
+      }
+      data.membersOnly = body.membersOnly;
+    }
     if (body.madeForKids !== undefined) data.madeForKids = body.madeForKids;
     if (body.commentsEnabled !== undefined) data.commentsEnabled = body.commentsEnabled;
     if (body.thumbnail !== undefined) {
@@ -162,7 +171,7 @@ export class HubController {
       }
     });
     // Media follows visibility: public/unlisted to the CDN prefix, private (and removed) behind signed links.
-    const want = wantedLocation({ visibility: (data.visibility as string | undefined) ?? v.visibility, safetyCheckedAt: v.safetyCheckedAt, takenDownAt: v.takenDownAt });
+    const want = wantedLocation({ visibility: (data.visibility as string | undefined) ?? v.visibility, safetyCheckedAt: v.safetyCheckedAt, takenDownAt: v.takenDownAt, membersOnly: (data.membersOnly as boolean | undefined) ?? v.membersOnly });
     if (v.hlsMasterKey && want !== v.mediaLocation) await this.queue.add({ name: 'relocate', videoId: id });
     await feedsChanged();
     await announceVideo(this.prisma, id);

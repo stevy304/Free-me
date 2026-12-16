@@ -14,4 +14,4 @@ export const AUDIO_EXTENSIONS = new Set(['.mp3', '.m4a', '.aac', '.wav', '.ogg',
 
 /** Where a video's media belongs: private videos and removed videos behind signed links, the rest on the CDN. */
 /** Not yet through the safety check (safety/): stays private too, so its files are never on the public CDN early. */
-export const wantedLocation = (v: { visibility: string; takenDownAt: Date | null; safetyCheckedAt: Date | null }) => (v.visibility === 'PRIVATE' || v.takenDownAt || v.safetyCheckedAt === null ? 'PRIVATE' : 'PUBLIC') as 'PRIVATE' | 'PUBLIC';
+export const wantedLocation = (v: { visibility: string; takenDownAt: Date | null; safetyCheckedAt: Date | null; membersOnly?: boolean }) => (v.visibility === 'PRIVATE' || v.takenDownAt || v.safetyCheckedAt === null || v.membersOnly ? 'PRIVATE' : 'PUBLIC') as 'PRIVATE' | 'PUBLIC';
