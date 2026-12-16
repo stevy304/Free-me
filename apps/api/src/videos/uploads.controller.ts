@@ -3,6 +3,7 @@ import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { hasPremiumAccess, uploadAccess, uploadsLastYear } from '../billing/billing';
+import { gb, spaceStorageBytes, storageQuota } from './storage-quota';
 import { effective, loadStored } from '../billing/settings';
 
 /** 200 → "$2", 250 → "$2.50". */
@@ -89,6 +90,15 @@ export class UploadsController {
       }
       if (access.reason === 'PASS_LIMIT') {
         throw new HttpException({ statusCode: 402, code: 'CREATOR_PASS_LIMIT', message: `The Creator pass includes ${prices.creatorPassVideosPerYear} uploads a year, and you have used them. Premium has no limit; or delete old videos you no longer need. Your videos stay online either way.` }, 402);
+      }
+    }
+    // Storage is the cost that grows for ever: each Space keeps up to its limit (more with Premium). Ads do not count.
+    const quota = body.ad ? null : storageQuota(this.config, auth.user);
+    if (quota !== null) {
+      const used = await spaceStorageBytes(this.prisma, channel.id);
+      if (used + body.sizeBytes > quota) {
+        throw new HttpException({ statusCode: 413, code: 'STORAGE_FULL', usedBytes: used, quotaBytes: quota,
+          message: `Your Space keeps up to ${gb(quota)} GB and uses ${gb(used)} GB; this file needs ${gb(body.sizeBytes)} GB. Delete videos you no longer need${hasPremiumAccess(auth.user) ? '' : ', or get Premium for more room'}.` }, 413);
       }
     }
     // Daily limits count only uploads that can actually start (not refused ones).

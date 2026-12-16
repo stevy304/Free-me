@@ -10,6 +10,7 @@ import { ApiOperation, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import type { Video, Visibility } from '@prisma/client';
 import { isLanguageCode } from '@getplay/shared';
+import { spaceStorageBytes, storageQuota } from './storage-quota';
 import { PrismaService } from '../database/prisma.service';
 import { AuditService } from '../common/audit.service';
 import { CurrentAuth, RequireAuth, requireCreatorUnless } from '../common/auth.guard';
@@ -89,6 +90,14 @@ export class HubController {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 31, ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}), include: { category: true, renditions: { select: { resolution: true, width: true, height: true } } },
     });
     return { videos: await Promise.all(rows.slice(0, 30).map((v) => this.view(v))), nextCursor: rows.length > 30 ? rows[29].id : null };
+  }
+
+  @Get('storage')
+  @ApiOperation({ summary: "My Space's storage: what it keeps and its limit (null = no limit)" })
+  async storageUse(@CurrentAuth() auth: AuthContext) {
+    const channel = await this.prisma.channel.findUnique({ where: { userId: auth.user.id }, select: { id: true } });
+    if (!channel) throw new NotFoundException('Create your Space first.');
+    return { usedBytes: await spaceStorageBytes(this.prisma, channel.id), quotaBytes: storageQuota(this.config, auth.user) };
   }
 
   @Get(':id')

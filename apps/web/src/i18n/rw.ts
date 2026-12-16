@@ -500,6 +500,8 @@ export const rw: Partial<Record<Key, string>> = {
   'hub.uploadVideo': 'Shyiraho videwo',
   'hub.freeLeft.one': 'Hasigaye {left} kuri {count} yo gushyiraho ku buntu.',
   'hub.freeLeft.other': 'Hasigaye {left} kuri {count} zo gushyiraho ku buntu.',
+  'hub.storage': 'Ububiko: {used} GB kuri {quota} GB',
+  'hub.storageFull': 'Ububiko bwawe bugiye kuzura. Siba amashusho utagikeneye kugira ngo ukomeze gushyiraho.',
   'hub.passLimit': 'Wakoresheje ibyo gushyiraho by’uyu mwaka bya Creator pass.',
   'hub.freeUsed': 'Ibyo gushyiraho ku buntu warabikoresheje.',
   'hub.creatorPass': 'Creator pass',

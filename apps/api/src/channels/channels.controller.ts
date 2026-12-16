@@ -102,11 +102,11 @@ export class ChannelsController {
     const offset = cursor && /^o:\d{1,5}$/.test(cursor) ? Number(cursor.slice(2)) : 0;
     const take = tabQ ? 24 : 30;
     const [rows, videoCount, longCount, momentCount, membersCount, following] = await Promise.all([
-      this.prisma.video.findMany({ where: where[tab], orderBy: sort === 'popular' ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: sort === 'oldest' ? 'asc' : 'desc' }, skip: offset, take: take + 1, include: { channel: true } }),
-      this.prisma.video.count({ where: where.all }),
-      this.prisma.video.count({ where: where.videos }),
-      this.prisma.video.count({ where: where.moments }),
-      this.prisma.video.count({ where: membersWhere }),
+      this.prisma.read.video.findMany({ where: where[tab], orderBy: sort === 'popular' ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: sort === 'oldest' ? 'asc' : 'desc' }, skip: offset, take: take + 1, include: { channel: true } }),
+      this.prisma.read.video.count({ where: where.all }),
+      this.prisma.read.video.count({ where: where.videos }),
+      this.prisma.read.video.count({ where: where.moments }),
+      this.prisma.read.video.count({ where: membersWhere }),
       auth ? this.prisma.subscription.findUnique({ where: { userId_channelId: { userId: auth.user.id, channelId: channel.id } }, select: { id: true } }) : null,
     ]);
     const page = rows.slice(0, take);

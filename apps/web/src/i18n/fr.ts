@@ -515,6 +515,8 @@ export const fr: Partial<Record<Key, string>> = {
   'hub.uploadVideo': 'Mettre en ligne',
   'hub.freeLeft.one': '{left} sur {count} envoi gratuit restant.',
   'hub.freeLeft.other': '{left} sur {count} envois gratuits restants.',
+  'hub.storage': 'Stockage : {used} Go sur {quota} Go',
+  'hub.storageFull': 'Votre stockage est presque plein. Supprimez les vidéos dont vous n’avez plus besoin pour continuer à publier.',
   'hub.passLimit': 'Vous avez utilisé les envois de cette année du Creator pass.',
   'hub.freeUsed': 'Vos envois gratuits sont épuisés.',
   'hub.creatorPass': 'Creator pass',

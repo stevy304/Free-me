@@ -207,6 +207,12 @@ export interface MediaConfig {
    */
   sourceRetentionDays: number;
   /**
+   * Storage a Space may keep (renditions plus originals still kept), in bytes; 0 = no limit. Premium Spaces get
+   * `storageQuotaPremiumBytes`. Ads do not count. Uploads that would go over are refused before they start.
+   */
+  storageQuotaBytes: number;
+  storageQuotaPremiumBytes: number;
+  /**
    * AV1 renditions for popular videos (see media/av1.ts): about a third fewer bytes than H.264 for the same picture,
    * for viewers whose device decodes AV1. Made once a video has `minViews` views; minViews 0 turns AV1 off.
    */
@@ -314,6 +320,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     preset: env.TRANSCODE_PRESET?.trim() || 'veryfast', presetHigh: env.TRANSCODE_PRESET_HIGH?.trim() || 'superfast',
     copyTopRung: env.COPY_TOP_RUNG !== 'false',
     hdMinViews, freeMaxShort, sourceRetentionDays: count('SOURCE_RETENTION_DAYS', 0),
+    storageQuotaBytes: count('STORAGE_QUOTA_GB', 50) * 1e9, storageQuotaPremiumBytes: count('STORAGE_QUOTA_PREMIUM_GB', 500) * 1e9,
     av1: { minViews: count('AV1_MIN_VIEWS', 500), preset: av1Preset, crf: av1Crf },
     perTitle: env.PER_TITLE_ENCODING !== 'false',
     chunked: env.CHUNKED_ENCODING !== 'false', chunkMinSeconds: Math.max(10, Number(env.CHUNK_MIN_SECONDS) || 120),

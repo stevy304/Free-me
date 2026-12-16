@@ -36,6 +36,8 @@ export function HubContent({ handle, canUploadLong = true }: { handle: string; c
   const [error, setError] = useState<string | null>(null);
   const [pass, setPass] = useState<PassStatus | null>(null);
   useEffect(() => { api<PassStatus>('/billing/creator-pass').then(setPass).catch(() => undefined); }, []);
+  const [storage, setStorage] = useState<{ usedBytes: number; quotaBytes: number | null } | null>(null);
+  useEffect(() => { api<{ usedBytes: number; quotaBytes: number | null }>('/hub/videos/storage').then(setStorage).catch(() => undefined); }, [videos?.length]);
 
   const load = useCallback(async () => {
     try { const r = await api<{ videos: HubVideo[]; nextCursor: string | null }>('/hub/videos'); setVideos(r.videos); setCursor(r.nextCursor); } catch (e) { setError((e as Error).message); }
@@ -93,6 +95,19 @@ export function HubContent({ handle, canUploadLong = true }: { handle: string; c
           <button type="button" onClick={upload} className="flex h-10 items-center gap-2 rounded-xl bg-brand px-5 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Upload size={18} />{uploadLabel}</button>
         </div>
       </div>
+      {storage?.quotaBytes ? (() => {
+        const share = Math.min(1, storage.usedBytes / storage.quotaBytes);
+        const gb = (b: number) => (b / 1e9).toFixed(b < 10e9 ? 1 : 0);
+        return (
+          <div className="mt-4 max-w-md">
+            <div className="flex justify-between text-[13px] text-muted"><span>{t('hub.storage', { used: gb(storage.usedBytes), quota: gb(storage.quotaBytes) })}</span><span>{Math.round(share * 100)}%</span></div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)}>
+              <div className={`h-full rounded-full ${share > 0.9 ? 'bg-danger' : 'bg-brand'}`} style={{ width: `${share * 100}%` }} />
+            </div>
+            {share > 0.9 && <p className="mt-1 text-[13px] text-danger">{t('hub.storageFull')}</p>}
+          </div>
+        );
+      })() : null}
       {pass && (!pass.pass.active || !pass.canUpload) && (
         <p className={`mt-4 flex flex-wrap items-center gap-2 rounded-2xl px-4 py-3 text-[14px] ${pass.canUpload ? 'bg-surface' : 'bg-danger/10 text-danger'}`}>
           {pass.canUpload ? t(pass.freeVideos === 1 ? 'hub.freeLeft.one' : 'hub.freeLeft.other', { left: pass.freeLeft, count: pass.freeVideos }) : pass.reason === 'PASS_LIMIT' ? t('hub.passLimit') : t('hub.freeUsed')}

@@ -37,13 +37,13 @@ export class CatalogController {
   @Get('categories')
   @ApiOperation({ summary: 'Video categories' })
   async categories() {
-    return { categories: await this.prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }) };
+    return { categories: await this.prisma.read.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, slug: true } }) };
   }
 
   private async page(where: Prisma.VideoWhereInput, cursor?: string, limit?: string) {
     const c = parseCursor(cursor);
     const take = pageSize(limit);
-    const rows = await this.prisma.video.findMany({
+    const rows = await this.prisma.read.video.findMany({
       where: { AND: [where, PUBLIC_VIDEO, ...(c ? [{ OR: [{ publishedAt: { lt: c.at } }, { publishedAt: c.at, id: { lt: c.id } }] }] : [])] },
       orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }], take: take + 1, include: { channel: true },
     });
@@ -67,10 +67,10 @@ export class CatalogController {
     if (moments !== 'true') return page;
     // Moments carry what is shown over them: description, tags, sound, and their place in a series.
     const lead = first && !cursor && /^[0-9a-f-]{36}$/.test(first)
-      ? await this.prisma.video.findFirst({ where: { id: first, isShort: true, ...PUBLIC_VIDEO }, include: { channel: true } }) : null;
+      ? await this.prisma.read.video.findFirst({ where: { id: first, isShort: true, ...PUBLIC_VIDEO }, include: { channel: true } }) : null;
     const cards = lead ? [videoCard(lead, this.urls), ...page.videos.filter((v) => v.id !== lead.id)] : page.videos;
-    const rows = await this.prisma.video.findMany({ where: { id: { in: cards.map((c) => c.id) } }, select: { id: true, description: true, soundTitle: true, seriesId: true, episodeNumber: true } });
-    const details = await momentDetails(this.prisma as never, rows);
+    const rows = await this.prisma.read.video.findMany({ where: { id: { in: cards.map((c) => c.id) } }, select: { id: true, description: true, soundTitle: true, seriesId: true, episodeNumber: true } });
+    const details = await momentDetails(this.prisma.read, rows);
     return { ...page, videos: cards.map((c) => ({ ...c, moment: details.get(c.id) ?? null })) };
   }
 
@@ -142,9 +142,9 @@ export class CatalogController {
     const handle = term.replace(/^@/, '').toLowerCase();
     // One ranked query: whole words in the title count most, then the description, tags, the Space's name and a
     // close spelling of the title (pg_trgm, so "gorrilas" finds "Gorillas"); views only break ties.
-    const [, rows, channels] = await this.prisma.$transaction([
-      this.prisma.$executeRaw`SET LOCAL pg_trgm.word_similarity_threshold = 0.4`,
-      this.prisma.$queryRaw<{ id: string }[]>`
+    const [, rows, channels] = await this.prisma.read.$transaction([
+      this.prisma.read.$executeRaw`SET LOCAL pg_trgm.word_similarity_threshold = 0.4`,
+      this.prisma.read.$queryRaw<{ id: string }[]>`
         WITH q AS (SELECT plainto_tsquery('simple', ${term}) AS tsq),
         -- Matches found through indexes (full text, close spellings of titles and Space names, tags), then only
         -- those are ranked: a search never reads every video.
@@ -165,13 +165,13 @@ export class CatalogController {
           + ln(v."viewCount"::float8 + 1) * 0.05
         ) DESC, v."publishedAt" DESC, v.id
         LIMIT ${take + 1} OFFSET ${offset}`,
-      this.prisma.channel.findMany({
+      this.prisma.read.channel.findMany({
         where: { OR: [{ name: { contains: term, mode: 'insensitive' } }, { handle: { contains: handle } }] },
         orderBy: { subscriberCount: 'desc' }, take: offset ? 0 : 5, // Spaces only on the first page
       }),
     ]);
     const ids = rows.slice(0, take).map((r) => r.id);
-    const found = await this.prisma.video.findMany({ where: { id: { in: ids } }, include: { channel: true } });
+    const found = await this.prisma.read.video.findMany({ where: { id: { in: ids } }, include: { channel: true } });
     const byId = new Map(found.map((v) => [v.id, v]));
     const videos = ids.map((id) => byId.get(id)).filter((v) => !!v).map((v) => videoCard(v, this.urls));
     return { query: term, channels: channels.map(publicChannel), videos, nextCursor: rows.length > take ? `o:${offset + take}` : null };

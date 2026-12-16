@@ -13,7 +13,7 @@ sudo -u freeme npm run build -w @getplay/api
 if systemctl list-unit-files freeme-web.service >/dev/null 2>&1 && systemctl is-enabled --quiet freeme-web; then sudo -u freeme NEXT_TELEMETRY_DISABLED=1 npm run build -w @getplay/web; fi
 if [ "${MIGRATE:-0}" = 1 ]; then
   echo "Applying database migrations"
-  sudo -u freeme bash -c 'set -a; . /etc/freeme/freeme.env; set +a; npx prisma migrate deploy && npm run db:seed'
+  sudo -u freeme bash -c 'set -a; . /etc/freeme/freeme.env; set +a; DATABASE_URL=${DATABASE_DIRECT_URL:-$DATABASE_URL} npx prisma migrate deploy && DATABASE_URL=${DATABASE_DIRECT_URL:-$DATABASE_URL} npm run db:seed'
 fi
 for unit in freeme-api freeme-web $(systemctl list-units --plain --no-legend 'freeme-worker@*' | awk '{print $1}'); do
   systemctl is-enabled --quiet "$unit" 2>/dev/null || continue

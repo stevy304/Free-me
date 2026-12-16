@@ -17,6 +17,9 @@ Values for local development are in [.env.example](.env.example). In production 
 | `REC_TUNE_MIN_SAMPLES` | | `50000` | Labelled cards needed before the first weights are learned (at least 1000) |
 | `REC_TEST_DAYS` | | `7` | Shortest time new weights are tested on half the viewers before they can become live |
 | `DATABASE_URL` | yes | | PostgreSQL connection string (private address of server 3) |
+| `DATABASE_DIRECT_URL` | with PgBouncer | | The direct PostgreSQL address (port 5432) for migrations and seeding when `DATABASE_URL` goes through PgBouncer (port 6432, `?pgbouncer=true`). The installer writes both with `PGBOUNCER=1` |
+| `DATABASE_READ_URL` | | | A read replica for public browsing (feeds, search, Space pages, Up next). Checked every 10 s; when it is down or too far behind, reads go back to the primary on their own. `/api/health` shows `replica` (GROWTH.md) |
+| `DATABASE_READ_MAX_LAG_SECONDS` | | `30` | How far behind the replica may be before reads go back to the primary |
 | `REDIS_URL` | production | | Redis: shared rate limits, the video job queue and view counting. Without it (development only) limits are per process and the API processes uploads itself |
 | `APP_URL` | production | `http://localhost:3000` | Public origin of the web app, e.g. `https://freeme.example`. Must be https in production |
 | `EXTRA_ORIGINS` | | | Other web origins allowed to send changes (comma-separated) |
@@ -68,6 +71,8 @@ Values for local development are in [.env.example](.env.example). In production 
 | `HD_MIN_VIEWS` | | `100` | Popularity-based encoding: 1080p and above are made only once a video has this many views (checked every minute by the worker). Premium creators' uploads get them at once. `0` makes every quality straight away |
 | `FREE_MAX_QUALITY` | | `720` | Highest quality free viewers get (`144`, `240`, `360`, `480`, `720`, `1080`, `1440` or `2160`); Premium members and the video's owner get every quality. `0` = no limit. Applies to videos processed after it is set. It saves delivery cost, it is not protection: the higher-quality files of public videos are still on the CDN |
 | `SOURCE_RETENTION_DAYS` | | `0` (keep) | Delete a ready video's original upload after this many days, keeping its renditions. Originals are often the largest file, so this can cut storage a lot. A video that has not reached `HD_MIN_VIEWS` by then keeps up to 720p for good, and the original cannot be used again (for example for new formats later). Try `90` once you are sure |
+| `STORAGE_QUOTA_GB` | | `50` | Storage each Space may keep (renditions plus originals still kept; ads do not count). An upload that would go over is refused before it starts; Creator Hub shows the meter. `0` = no limit |
+| `STORAGE_QUOTA_PREMIUM_GB` | | `500` | The same for Spaces whose owner has Premium |
 | `AV1_MIN_VIEWS` | | `500` | AV1 renditions for popular videos: once a ready video has this many views, the worker (every 5 minutes, most watched first) adds an AV1 version of every quality beside the H.264 ones. AV1 needs roughly a third fewer bytes for the same picture, for every later viewer whose device plays it well; other devices keep H.264. Several times slower to encode than H.264, so it is kept for videos that are watched. Needs an ffmpeg with `libsvtav1` (Ubuntu's has it); without it nothing is queued. `0` turns AV1 off |
 | `AV1_PRESET` | | `8` | SVT-AV1 speed, `0` (slowest, smallest files) to `13` (fastest). Lower it when encoding capacity is spare: each step down saves a little more delivery for a lot more encoding time |
 | `AV1_CRF` | | `32` | AV1 quality, `10`–`55` (lower is better and bigger). 360p and below use 2 less. Each rendition also has a bitrate ceiling of 65% of its H.264 one |

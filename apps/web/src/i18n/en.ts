@@ -527,6 +527,8 @@ export const en = {
   'hub.uploadVideo': 'Upload video',
   'hub.freeLeft.one': '{left} of {count} free upload left.',
   'hub.freeLeft.other': '{left} of {count} free uploads left.',
+  'hub.storage': 'Storage: {used} GB of {quota} GB',
+  'hub.storageFull': 'Your storage is nearly full. Delete videos you no longer need to keep uploading.',
   'hub.passLimit': 'You used this year’s uploads of the Creator pass.',
   'hub.freeUsed': 'Your free uploads are used.',
   'hub.creatorPass': 'Creator pass',

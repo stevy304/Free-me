@@ -17,6 +17,7 @@ export class HealthController {
     const redis = await this.redis.ping();
     // Several API instances must share rate limits: production without Redis is unhealthy.
     const ok = db === 'ok' && (redis === 'ok' || (redis === 'not configured' && this.config.nodeEnv !== 'production'));
-    res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', database: db, redis, time: new Date().toISOString() });
+    // A replica that is down or behind is reported, not fatal: reads fall back to the primary on their own.
+    res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'degraded', database: db, replica: this.prisma.replicaStatus(), redis, time: new Date().toISOString() });
   }
 }
