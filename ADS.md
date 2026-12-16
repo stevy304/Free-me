@@ -31,16 +31,21 @@ Not usable for these slots, and why (also shown on the admin page):
 - **AdSense**: display ads for web pages; link it to Ad Manager instead.
 - **PropellerAds, Monetag, BidVertiser, MGID**: mainly pop-unders, push and native widgets, which Getplay does not run.
 
-## Setting up
+## Setting up Google Ad Manager (the main network)
 
-1. Get a USD bank account with a SWIFT code, or a Payoneer account, for the networks' payouts.
-2. Google: create an AdSense account, sign up for Ad Manager, create a video ad unit (and an audio one for podcasts),
-   copy each VAST tag into **Administration → Ad networks** (Google Ad Manager, video or audio).
-3. Add a backup video network (e.g. Adsterra) below Google.
-4. Paste each network's `ads.txt` line into ads.txt, and the app lines into app-ads.txt. Put the site's address in the
-   Android app's store listing so networks find `/app-ads.txt`.
-5. After a month, replace the "expected pay per 1,000 ads" with the real figure from each network's report: the admin
-   page then estimates earnings from the ads it counted.
+1. Get a USD bank account with a SWIFT code for Google's payouts.
+2. Create an AdSense account, then sign up for Ad Manager (admanager.google.com) with it.
+3. In Ad Manager, **Inventory → Ad units → New ad unit**: one for video (e.g. `getplay/preroll`) and one for audio
+   (e.g. `getplay/podcast`).
+4. In **Administration → Ad networks → Google Ad Manager**, type the network code (Ad Manager → Admin → Global
+   settings), the two ad unit codes and the AdSense publisher ID (`pub-…`). Press **Use Google Ad Manager**, then
+   **Save**. Getplay builds both VAST tags and puts Google's line in `/ads.txt` and `/app-ads.txt`.
+5. Put the site's address in the Android app's store listing, so Google finds `/app-ads.txt`.
+6. After a month, replace "expected pay per 1,000 ads" with the real figure from Ad Manager's reports: the admin page
+   then estimates earnings from the ads it counted.
+
+Other networks can be added below Google as backups (Edit → paste their VAST tag); each one is asked only when the
+ones above it have no ad.
 
 The Android app registers its window with Google's SDK (WebView API for Ads): Google's ads in the app are then
 treated as app inventory, which pays more. Because of that SDK, declare the advertising ID in Google Play's Data
