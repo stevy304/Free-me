@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { AdActionBar, AdAvatar, type AdAction, type AdAdvertiser } from './AdActionBar';
 import type Hls from 'hls.js';
 import * as Icon from '@/components/icons';
-import { hlsSettings } from '@/lib/network';
+import { hlsSettings, weakConnection } from '@/lib/network';
 
 /** A business's campaign, played from our own storage. */
 export interface HouseSlot {
@@ -52,6 +52,12 @@ export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; vid
       if (!H.isSupported()) { onDone(); return; }
       h = new H({ capLevelToPlayerSize: true, maxBufferLength: 20, startFragPrefetch: true, ...hlsSettings('short') });
       h.on(H.Events.ERROR, (_e, d) => { if (d.fatal) finish('SKIP'); });
+      // An ad lasts seconds, too short for the player to climb from the lowest quality: on a good connection it
+      // starts at 720p (or the best below it), then adapts as usual. Weak connections keep starting low.
+      if (!weakConnection()) h.on(H.Events.MANIFEST_PARSED, (_e, d) => {
+        const sharp = d.levels.reduce((best, l, i) => (Math.min(l.width, l.height) <= 720 && (best < 0 || l.bitrate > d.levels[best].bitrate) ? i : best), -1);
+        if (sharp >= 0 && h) h.startLevel = sharp;
+      });
       h.loadSource(src); h.attachMedia(v);
     });
     v.play().catch(() => { v.muted = true; setSound(false); v.play().catch(() => setBlocked(true)); });
