@@ -60,12 +60,13 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
   if (!plans) return error ? <p role="alert" className="mx-auto mt-10 max-w-xl rounded-xl bg-danger/10 px-4 py-3 text-danger">{error}</p> : <Icon.Spinner className="mx-auto mt-16 animate-spin text-muted" />;
   const until = (d: string | null) => (d ? new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   // Mobile money charges in francs (or another local currency): show that amount, the one people will pay.
-  const local = plans.methods.find((m) => m.currency !== 'USD' && (m.name === 'mtn_momo' || m.name === 'airtel_money'));
+  const local = plans.methods.find((m) => m.currency !== 'USD' && (m.name === 'mtn_momo' || m.name === 'airtel_money')) ?? plans.methods.find((m) => m.currency !== 'USD');
   const price = (p: PlanPrice | undefined, per: string) => p && (
     <p className="mt-2"><b className="font-display text-[26px] font-extrabold">{local && p.country ? money(charge(p.usdCents, local), local.currency, locale) : usd(p.usdCents, locale)}</b> <span className="text-[14px] text-muted">{per}</span>
       {local && !p.country && <span className="block text-[12px] text-muted">{t('plans.byMobileMoney', { amount: money(charge(p.usdCents, local), local.currency, locale) })}</span>}
       {p.country && p.standardUsdCents && <span className="block text-[12px] text-muted">{t('plans.yourPrice', { country: region(p.country, locale), price: usd(p.standardUsdCents, locale) })}</span>}</p>
   );
+  const amount = (cents: number, p: PlanPrice) => (local && p.country ? money(charge(cents, local), local.currency, locale) : usd(cents, locale));
   const status = (active: boolean, text: string) => active && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold text-brand"><Icon.CheckCircle size={14} filled />{text}</p>;
   const buying = choice && plans[choice];
   // Day and week (Plus only), then months; the API gives each length's total (a year costs ten months).
@@ -96,6 +97,7 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
         <Card title="Plus" tag={t('plans.plusTag')} highlight>
           {price(plans.plus, t('plans.perMonth'))}
           {status(!!me?.plans.plus.active, me?.plans.plus.via === 'plus' ? t('plans.activeUntil', { date: until(me.plans.plus.until) }) : t('plans.included'))}
+          {plans.plus?.prices?.d1 && plans.plus.prices.d7 && <p className="mt-1 text-[13px] font-semibold text-brand">{t('plans.byDay', { day: amount(plans.plus.prices.d1, plans.plus), week: amount(plans.plus.prices.d7, plans.plus) })}</p>}
           <Perks items={[t('plans.plus1'), t('plans.plus2'), t('plans.plus3')]} />
           <Choose onClick={() => choose('plus')} label={me?.plans.plus.via === 'plus' ? t('plans.addTime') : t('plans.getPlus')} />
         </Card>

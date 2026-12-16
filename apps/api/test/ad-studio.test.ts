@@ -157,7 +157,7 @@ test('a $2 starter campaign works; measured costs protect new commitments withou
     const ch = (await shop.post('/api/channels').set('Origin', WEB).send({ handle: 'starter', name: 'Starter shop' }).expect(201)).body.channel;
     const clip = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Starter ad', isAd: true, durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8' } });
     const form = { businessName: 'Starter Shop', country: 'RW', headline: 'Local sale', destinationUrl: 'https://shop.example.com', videoId: clip.id, budgetUsdCents: 200, days: 2 };
-    await shop.post('/api/ads/campaigns').set('Origin', WEB).send({ ...form, budgetUsdCents: 199 }).expect(400);
+    await shop.post('/api/ads/campaigns').set('Origin', WEB).send({ ...form, budgetUsdCents: 68 }).expect(400);
     const old = (await shop.post('/api/ads/campaigns').set('Origin', WEB).send(form).expect(201)).body.campaign;
     expect(old).toMatchObject({ totalCents: 200, cpmCents: 100, viewsBought: 2000 });
     expect((await admin.get('/api/admin/billing/settings').expect(200)).body.adEconomics.status).toBe('UNVERIFIED_COSTS');
@@ -167,7 +167,7 @@ test('a $2 starter campaign works; measured costs protect new commitments withou
     expect(settings.prices.adCpmUsdCents).toBe(358);
     expect(settings.adEconomics).toMatchObject({ status: 'MODELLED', minimumCpmUsdCents: 358 });
     const plans = (await shop.get('/api/billing/plans').expect(200)).body;
-    expect(plans.ads).toMatchObject({ usdCentsPer1000Views: 358, minBudgetUsdCents: 200, creatorShareBps: 7000, momentsCreatorShareBps: 6000, billingUnit: 'IMPRESSION' });
+    expect(plans.ads).toMatchObject({ usdCentsPer1000Views: 358, minBudgetUsdCents: 69, creatorShareBps: 7000, momentsCreatorShareBps: 6000, billingUnit: 'IMPRESSION' });
     const fresh = (await shop.post('/api/ads/campaigns').set('Origin', WEB).send(form).expect(201)).body.campaign;
     expect(fresh).toMatchObject({ cpmCents: 358, totalCents: 200, viewsBought: 558 });
     const refused = await shop.post(`/api/ads/campaigns/${old.id}/pay`).set('Origin', WEB).send({ method: 'manual' }).expect(400);
@@ -178,4 +178,73 @@ test('a $2 starter campaign works; measured costs protect new commitments withou
     expect((await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: old.id } })).cpmRateCents).toBe(100);
     await shop.get('/api/admin/billing/settings').expect(403);
   } finally { ctx.config.billing.adEconomics = originalCosts; }
+});
+
+test('individuals buy packs (RWF 1,000 to 30,000, cheaper per view as they grow); the first is doubled; Call and WhatsApp buttons; city and topic targeting', async () => {
+  const shop = await signIn(ctx.http, ctx.mail, 'mama@example.com');
+  const shopCh = (await shop.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'mama', name: 'Mama Shop' }).expect(201)).body.channel;
+  const ad = await ctx.prisma.video.create({ data: { channelId: shopCh.id, title: 'Chapati', isAd: true, durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  const first = (await shop.agent.get('/api/ads/campaigns').expect(200)).body;
+  expect(first.launchOffer).toBe(true);
+  expect(first.packs.map((p: any) => [p.id, p.rwf, p.views])).toEqual([['p1', 1000, 1000], ['p3', 3000, 3500], ['p10', 10000, 13000], ['p30', 30000, 45000]]);
+  expect(first.packs[0].launchViews).toBe(2000);
+
+  const base = { businessName: 'Mama Shop', country: 'RW', headline: 'Hot chapati', destinationUrl: 'https://mama.example.com', videoId: ad.id, days: 7 };
+  const create = (extra: object) => shop.agent.post('/api/ads/campaigns').set('Origin', WEB).send({ ...base, ...extra });
+  await create({}).expect(400); // a pack or an amount
+  await create({ pack: 'p2' }).expect(400);
+  // The first pack has twice the views; at least the views promised are delivered.
+  const doubled = (await create({ pack: 'p1' }).expect(201)).body.campaign;
+  expect(doubled).toMatchObject({ pack: 'p1', launchOffer: true, totalCents: 69 });
+  expect(doubled.viewsBought).toBeGreaterThanOrEqual(2000);
+  expect(doubled.viewsBought).toBeLessThan(2100);
+  const three = (await create({ pack: 'p3' }).expect(201)).body.campaign;
+  expect(three).toMatchObject({ pack: 'p3', launchOffer: false, totalCents: 207 });
+  expect(three.viewsBought).toBeGreaterThanOrEqual(3500);
+  const big = (await create({ pack: 'p30' }).expect(201)).body.campaign;
+  expect(big.cpmCents).toBeLessThan(three.cpmCents); // cheaper per view
+  expect(big.viewsBought).toBeGreaterThanOrEqual(45000);
+
+  // Paying another ad first ends the launch offer: the doubled draft cannot be paid any more.
+  await ctx.prisma.advertiser.update({ where: { userId: (await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'mama@example.com' } })).id }, data: { creditBalanceCents: 1000n } });
+  await shop.agent.post(`/api/ads/campaigns/${three.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(201);
+  expect((await shop.agent.post(`/api/ads/campaigns/${doubled.id}/pay`).set('Origin', WEB).send({ method: 'credit' }).expect(400)).body.message).toContain('launch offer');
+  expect((await shop.agent.get('/api/ads/campaigns').expect(200)).body.launchOffer).toBe(false);
+  expect((await create({ pack: 'p1' }).expect(201)).body.campaign).toMatchObject({ launchOffer: false, viewsBought: 1000 });
+  // A pack is bought whole.
+  expect((await shop.agent.post(`/api/ads/campaigns/${three.id}/funds`).set('Origin', WEB).send({ method: 'credit', usdCents: 69 }).expect(400)).body.message).toContain('bought whole');
+  // Businesses: any amount from about RWF 1,000.
+  await create({ budgetUsdCents: 68 }).expect(400);
+  await create({ budgetUsdCents: 69 }).expect(201);
+
+  // Call and WhatsApp buttons need a number in international format.
+  await create({ pack: 'p1', action: 'CALL' }).expect(400);
+  await create({ pack: 'p1', action: 'WHATSAPP', phone: '0788123456' }).expect(400);
+  expect((await create({ pack: 'p1', action: 'WHATSAPP', phone: '+250788123456' }).expect(201)).body.campaign).toMatchObject({ action: 'WHATSAPP', phone: '+250788123456', destinationUrl: '' });
+
+  // Aimed at Musanze and at cooking videos: only viewers who live there, only before cooking videos.
+  // Two of the seeded topics (other tests count them, so none are added here).
+  const [cooking, music] = await ctx.prisma.category.findMany({ orderBy: { name: 'asc' }, take: 2 });
+  await create({ pack: 'p1', targetCategoryIds: ['00000000-0000-4000-8000-000000000000'] }).expect(400);
+  const aimed = (await create({ pack: 'p3', targetCities: [' Musanze '], targetCategoryIds: [cooking.id] }).expect(201)).body.campaign;
+  expect(aimed).toMatchObject({ targetCities: ['musanze'], targetCategoryIds: [cooking.id] });
+  await ctx.prisma.campaign.updateMany({ where: { id: { not: aimed.id } }, data: { status: 'PAUSED' } });
+  await ctx.prisma.campaign.update({ where: { id: aimed.id }, data: { status: 'ACTIVE', reviewedAt: new Date(), startDate: new Date(Date.now() - 1000), endDate: new Date(Date.now() + 7 * 86_400_000) } });
+  const owner = await signIn(ctx.http, ctx.mail, 'cook@example.com');
+  const ownerCh = (await owner.agent.post('/api/channels').set('Origin', WEB).send({ handle: 'cook', name: 'Cook' }).expect(201)).body.channel;
+  const video = (categoryId: string) => ctx.prisma.video.create({ data: { channelId: ownerCh.id, categoryId, title: 'Recipe', durationSeconds: 120, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date() } });
+  const recipe = await video(cooking.id); const song = await video(music.id);
+  const local = await signIn(ctx.http, ctx.mail, 'musanze@example.com');
+  const localUser = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'musanze@example.com' } });
+  await ctx.prisma.profile.upsert({ where: { userId: localUser.id }, update: { city: 'MUSANZE' }, create: { userId: localUser.id, displayName: 'Musanze viewer', city: 'MUSANZE' } });
+  const slotsFor = async (agent: any, id: string) => (await agent.get(`/api/videos/${id}/ads`).expect(200)).body.slots.filter((s: any) => s.ad?.campaignId === aimed.id);
+  expect(await slotsFor(local.agent, recipe.id)).toHaveLength(1);
+  expect(await slotsFor(local.agent, song.id)).toHaveLength(0);
+  expect(await slotsFor(request(ctx.http), recipe.id)).toHaveLength(0); // city unknown
+  expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: aimed.id, videoId: recipe.id }).expect(201)).body.impressionId).toBeNull();
+  const shown = (await local.agent.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: aimed.id, videoId: recipe.id }).expect(201)).body.impressionId;
+  // Live results: the watched view and the tap on its button.
+  await local.agent.post(`/api/ads/impressions/${shown}/events`).set('Origin', WEB).send({ type: 'VIEW', ms: 5000 }).expect(200);
+  await local.agent.post(`/api/ads/impressions/${shown}/events`).set('Origin', WEB).send({ type: 'CLICK', ms: 6000 }).expect(200);
+  expect((await shop.agent.get('/api/ads/campaigns').expect(200)).body.campaigns.find((c: any) => c.id === aimed.id)).toMatchObject({ impressions: 1, clicks: 1 });
 });

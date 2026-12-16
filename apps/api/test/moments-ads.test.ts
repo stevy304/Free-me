@@ -75,13 +75,22 @@ test('ads between Moments: served and counted on any public Moment; the day\'s M
   for (const [i, v] of viewers.entries()) {
     const id = (await v.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: [fm, lm, rm][i].id, placement: 'MOMENTS' }).expect(201)).body.impressionId;
     expect(id).toBeTruthy(); imps.push(id);
+    // Not counted until watched for 5 seconds (or to the end).
+    expect((await v.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'SKIP', ms: 4000 }).expect(200)).body.counted).toBe(false);
+    expect((await v.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'VIEW', ms: 5000 }).expect(200)).body.counted).toBe(true);
   }
+  // A viewer who skips after 3 seconds is not counted: the business does not pay for it and no creator is paid for it.
+  const skipper = (await signIn(ctx.http, ctx.mail, 'skipper@example.com')).agent;
+  const skipped = (await skipper.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: rm.id, placement: 'MOMENTS' }).expect(201)).body.impressionId;
+  expect((await skipper.post(`/api/ads/impressions/${skipped}/events`).set('Origin', WEB).send({ type: 'SKIP', ms: 3000 }).expect(200)).body.counted).toBe(false);
   expect((await viewers[0].post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: rm.id, placement: 'MOMENTS' }).expect(201)).body.impressionId).toBeNull();
   // "Between Moments" must be next to a Moment; a long video's ads go through its creator's share.
   expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id, placement: 'MOMENTS' }).expect(201)).body.impressionId).toBeNull();
   const pre = (await viewers[0].post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id }).expect(201)).body.impressionId;
   expect(pre).toBeTruthy();
-  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS' } })).toBe(3);
+  await viewers[0].post(`/api/ads/impressions/${pre}/events`).set('Origin', WEB).send({ type: 'COMPLETE', ms: 15000 }).expect(200);
+  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS', counted: true } })).toBe(3);
+  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS' } })).toBe(4);
 
   // Both legacy campaigns earn $3 for their day, but only the first delivered ads: 3 Moments, 1 long.
   // Its 300 cents splits 225 Moments / 75 long. The other campaign's creator pool remains unallocated;

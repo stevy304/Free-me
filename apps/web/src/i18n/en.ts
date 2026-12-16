@@ -392,6 +392,7 @@ export const en = {
   'plans.week': '1 week',
   'plans.year': '1 year',
   'plans.twoFree': '2 months free',
+  'plans.byDay': 'Or {day} a day, {week} a week',
   'plans.earnFree': 'Earn once your Space reaches the audience goal, no plan needed',
   'plans.yourFamily': 'Your family',
   'plans.familyHint': 'Up to {count} more people, by the email of their Getplay account. They get Plus while your plan lasts.',

@@ -18,7 +18,7 @@ test('new earning days pay 70% long-video and 60% Moments; earlier days keep the
 
 test('unknown costs remain explicitly unverified, with no invented profit', () => {
   expect(adEconomics(100)).toMatchObject({ status: 'UNVERIFIED_COSTS', effectiveCpmUsdCents: 100, minimumCpmUsdCents: null, estimatedMarginUsdCents: null });
-  expect(effective(config(), {})).toMatchObject({ adCpmUsdCents: 100, adMinBudgetUsdCents: 200 });
+  expect(effective(config(), {})).toMatchObject({ adCpmUsdCents: 100, adMinBudgetUsdCents: 69 });
 });
 
 test('price floor includes collection costs, all allocated costs and the target remainder; stored prices cannot bypass it', () => {

@@ -542,7 +542,7 @@ export class Billing {
     const counts = new Map((perView.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; before: bigint; today: bigint }>>`
       SELECT "campaignId", count(*) FILTER (WHERE "createdAt" < ${day.toISOString()}::timestamp)::bigint AS before,
         count(*) FILTER (WHERE "createdAt" >= ${day.toISOString()}::timestamp)::bigint AS today
-      FROM "AdImpression" WHERE "campaignId" IN (${Prisma.join(perView.map((c) => c.id))}) AND "createdAt" < ${end.toISOString()}::timestamp
+      FROM "AdImpression" WHERE "counted" AND "campaignId" IN (${Prisma.join(perView.map((c) => c.id))}) AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : []).map((r) => [r.campaignId, r]));
     let gross = 0n;
     const campaignGross = new Map<string, bigint>();
@@ -572,7 +572,7 @@ export class Billing {
     const paidIds = [...campaignGross.keys()];
     const placements = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; all: bigint; moments: bigint }>>`
       SELECT "campaignId", count(*)::bigint AS all, count(*) FILTER (WHERE "placement" = 'MOMENTS')::bigint AS moments FROM "AdImpression"
-      WHERE "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
+      WHERE "counted" AND "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : [];
     // A monetized rights claim pays the owner rather than the uploader.
     const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint; paid: boolean }>>`
@@ -580,7 +580,7 @@ export class Billing {
         bool_or(cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL) AS paid FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
       LEFT JOIN LATERAL (SELECT c."ownerChannelId" FROM "ContentClaim" c WHERE c."videoId" = v.id AND c."policy" = 'MONETIZE' AND c."status" = 'ACTIVE' ORDER BY c."createdAt" LIMIT 1) cl ON true
       LEFT JOIN "CreatorEligibility" e ON e."channelId" = v."channelId" AND e."isEligible"
-      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
+      WHERE i."counted" AND i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
         AND i."createdAt" >= ${day.toISOString()}::timestamp AND i."createdAt" < ${end.toISOString()}::timestamp GROUP BY 1, 2` : [];
     const placementByCampaign = new Map(placements.map((p) => [p.campaignId, p]));
     const hostsByCampaign = new Map<string, typeof deliveries>();

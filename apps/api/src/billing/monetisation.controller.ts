@@ -94,7 +94,7 @@ export class MonetisationController {
     const [ledger, payouts, impressions, reserved, paid] = await Promise.all([
       this.prisma.revenueLedger.findMany({ where: { channelId: ch.id }, orderBy: { createdAt: 'desc' }, take: 60 }),
       this.prisma.payout.findMany({ where: { channelId: ch.id }, orderBy: { requestedAt: 'desc' }, take: 30 }),
-      this.prisma.adImpression.count({ where: { video: { channelId: ch.id }, createdAt: { gte: since } } }),
+      this.prisma.adImpression.count({ where: { counted: true, video: { channelId: ch.id }, createdAt: { gte: since } } }),
       this.prisma.payout.aggregate({ where: { channelId: ch.id, status: { in: ['REQUESTED', 'UNDER_REVIEW', 'APPROVED'] } }, _sum: { amountCents: true } }),
       this.prisma.payout.aggregate({ where: { channelId: ch.id, status: 'PAID' }, _sum: { amountCents: true } }),
     ]);
@@ -121,7 +121,7 @@ export class MonetisationController {
       this.prisma.$queryRaw<Array<{ campaignId: string; campaign: string; videoId: string; video: string; impressions: bigint }>>`
         SELECT c.id AS "campaignId", c.headline AS campaign, v.id AS "videoId", v.title AS video, count(*)::bigint AS impressions
         FROM "AdImpression" i JOIN "Campaign" c ON c.id = i."campaignId" JOIN "Video" v ON v.id = i."videoId"
-        WHERE i."placement" = 'PRE_ROLL' AND v."channelId" = ${ch.id} AND i."createdAt" >= ${day.toISOString()}::timestamp
+        WHERE i."counted" AND i."placement" = 'PRE_ROLL' AND v."channelId" = ${ch.id} AND i."createdAt" >= ${day.toISOString()}::timestamp
         GROUP BY c.id, v.id ORDER BY impressions DESC, c.id, v.id LIMIT 20`,
     ]);
     return {

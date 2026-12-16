@@ -60,7 +60,7 @@ async function creator(email: string, handle: string) {
 
 test('Premium by MTN MoMo: $10 a month charged in RWF, verified badge while it lasts, paid once even if checked twice', async () => {
   const plans = (await request(ctx.http).get('/api/billing/plans').expect(200)).body;
-  expect(plans).toMatchObject({ premium: { usdCents: 1000, months: [1, 3, 6, 12] }, ads: { usdCentsPer1000Views: 100, minBudgetUsdCents: 200, maxAdsPerVideo: 2 } });
+  expect(plans).toMatchObject({ premium: { usdCents: 1000, months: [1, 3, 6, 12] }, ads: { usdCentsPer1000Views: 100, minBudgetUsdCents: 69, maxAdsPerVideo: 2 } });
   expect(plans.methods).toEqual([{ name: 'mtn_momo', currency: 'RWF', perUsd: 1450 }, { name: 'flutterwave', currency: 'USD', perUsd: 1 }]);
 
   const a = await creator('maker@example.com', 'maker');
@@ -145,7 +145,7 @@ test('ads: a business pays $3 a day, an administrator approves, monetised creato
   const camp = (await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...form, videoId: adVideo.id, targetVideoIds: [short.id] }).expect(201)).body.campaign;
   // $3 a day at $1 per 1,000 views: up to 3,000 views a day, 21,000 in all.
   expect(camp).toMatchObject({ status: 'DRAFT', days: 7, dailyRateCents: 300, totalCents: 2100, cpmCents: 100, viewsBought: 21000, viewsPerDay: 3000, spentCents: 0 });
-  expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.ads).toMatchObject({ usdCentsPer1000Views: 100, minBudgetUsdCents: 200 });
+  expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.ads).toMatchObject({ usdCentsPer1000Views: 100, minBudgetUsdCents: 69 });
 
   // Paid by MoMo (21 USD → RWF 30,450, rounded to the nearest 100: 30,500), then waits for review.
   const pay = (await biz.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000111' }).expect(201)).body.payment;
@@ -169,7 +169,7 @@ test('ads: a business pays $3 a day, an administrator approves, monetised creato
   expect((await request(ctx.http).get(`/api/videos/${long.id}/ads`).expect(200)).body.slots).toEqual([]);
   expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id }).expect(201)).body.impressionId).toBeNull();
 
-  // Impressions count once per viewer, campaign and video; a click is counted once.
+  // Views count once per viewer, campaign and video; a tap counts the view (the viewer saw the ad) and is counted once.
   const viewer = request.agent(ctx.http);
   const imp = (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: short.id }).expect(201)).body.impressionId;
   expect(imp).toBeTruthy();
@@ -237,7 +237,12 @@ test('ads priced per 1,000 views: a daily view cap, a budget that is never excee
   expect(approved.deliverUntil!.getTime() - approved.startDate.getTime()).toBe(30 * DAY);
 
   const viewer = request.agent(ctx.http);
-  const show = async (v: { id: string }) => (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: v.id }).expect(201)).body.impressionId as string | null;
+  // Shown, then watched for 5 seconds: only then the view counts (and is charged).
+  const show = async (v: { id: string }) => {
+    const id = (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: v.id }).expect(201)).body.impressionId as string | null;
+    if (!id) return null;
+    return (await viewer.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'VIEW', ms: 5000 }).expect(200)).body.counted ? id : null;
+  };
   const shown: string[] = [];
   for (const v of videos.slice(0, 3)) shown.push((await show(v))!);
   expect(shown.every(Boolean)).toBe(true);
@@ -469,13 +474,13 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   expect((await request(ctx.http).get('/api/channels/passmaker').expect(200)).body.channel.badge).toBe('verified');
 });
 
-test('ad funds start at $2; a business is checked, then pays for the Verified badge, which protects its name for a year', async () => {
+test('ad funds start at about RWF 1,000 ($0.69); a business is checked, then pays for the Verified badge, which protects its name for a year', async () => {
   const biz = await creator('bank@example.com', 'bankrw');
   const ch = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'bankrw' } });
   const adVideo = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Ad', durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', isAd: true } });
   const ad = { businessName: 'Bank RW', country: 'RW', headline: 'Open an account', destinationUrl: 'https://bank.example.com', videoId: adVideo.id };
   ctx.app.get(BillingService).invalidate();
-  expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 199 }).expect(400)).body.message).toBe('Add at least $2 of funds.');
+  expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 68 }).expect(400)).body.message).toBe('Add at least $0.69 of funds.');
   expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 700 }).expect(201)).body.campaign).toMatchObject({ totalCents: 700, viewsBought: 7000, days: 7, viewsPerDay: 1000 });
 
   // Creators see the current revenue policy before joining.
@@ -531,7 +536,7 @@ test('Add funds to a paid ad: more views at the same pace, over more days; a fin
   await admin.post(`/api/admin/billing/campaigns/${created.id}/review`).set("Origin", WEB).send({ approve: true }).expect(200);
   const before = await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: created.id } });
 
-  expect((await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 199 }).expect(400)).body.message).toBe('Add at least $2.');
+  expect((await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 68 }).expect(400)).body.message).toBe('Add at least $0.69.');
   const more = (await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 1400 }).expect(200)).body.payment;
   expect(more).toMatchObject({ purpose: 'AD_CAMPAIGN', usdCents: 1400 });
   // Nothing changes until the payment succeeds.

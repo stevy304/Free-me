@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
 import { authChanged } from '../auth/session-cache';
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Max, MaxLength, Min, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, IsUrl, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 import type { Advertiser, BusinessVerification, Campaign, Video } from '@prisma/client';
 import { isCountryCode } from '@getplay/shared';
 import { APP_CONFIG, type AppConfig } from '../config/config';
@@ -16,6 +16,7 @@ import { adNetworks } from '../settings/ad-networks';
 import { BillingService, PayDto, paymentView } from './billing.controller';
 import type { ProviderName } from './providers';
 import { adDayKey, adViewLimits, EARNINGS_CURRENCY, hasPlus, hasPremiumAccess } from './billing';
+import { AD_PACK_IDS, adPack, adPacksView, countedAfterMs, LAUNCH_PACK, packCpm } from './ad-packs';
 
 /** Ads show only on monetised channels: at most two per video (one before it, one halfway through long videos). */
 export const MAX_ADS_PER_VIDEO = 2;
@@ -25,19 +26,26 @@ export const AD_MIN_SECONDS = 5;
 export const AD_MAX_SECONDS = 90;
 export const SKIP_AFTER_SECONDS = 10;
 
-const AD_ACTIONS = ['WEBSITE', 'MESSAGE', 'NONE'] as const;
+const AD_ACTIONS = ['WEBSITE', 'MESSAGE', 'CALL', 'WHATSAPP', 'NONE'] as const;
+const PHONE_ACTIONS: readonly string[] = ['CALL', 'WHATSAPP'];
+/** A city or district as typed in profiles: compared in lower case, single spaces. */
+const cityKey = (c: string) => c.trim().toLowerCase().replace(/\s+/g, ' ');
 type AdAction = (typeof AD_ACTIONS)[number];
 
 class CampaignDto {
   @ApiProperty() @IsString() @Length(2, 100) businessName!: string;
   @ApiProperty({ description: 'ISO 3166-1 alpha-2' }) @IsString() @Length(2, 2) country!: string;
   @ApiProperty({ description: 'Short line shown with the ad' }) @IsString() @Length(3, 90) headline!: string;
-  @ApiPropertyOptional({ enum: AD_ACTIONS, description: 'The button under the ad: WEBSITE (default), MESSAGE (opens a conversation with your Space) or NONE' }) @IsOptional() @IsIn(AD_ACTIONS) action?: AdAction;
+  @ApiPropertyOptional({ enum: AD_ACTIONS, description: 'The button under the ad: WEBSITE (default), MESSAGE (opens a conversation with your Space), CALL, WHATSAPP or NONE' }) @IsOptional() @IsIn(AD_ACTIONS) action?: AdAction;
+  @ApiPropertyOptional({ description: 'The number CALL and WHATSAPP use, international format (+250788123456)' }) @ValidateIf((o: CampaignDto) => PHONE_ACTIONS.includes(o.action ?? '')) @IsString() @Matches(/^\+[1-9][0-9]{7,14}$/, { message: 'Enter the phone number in international format, like +250788123456.' }) phone?: string;
+  @ApiPropertyOptional({ enum: AD_PACK_IDS, description: 'An individual\'s pack (p1, p3, p10, p30): its price and views; budgetUsdCents is then not needed' }) @IsOptional() @IsIn(AD_PACK_IDS) pack?: string;
   @ApiPropertyOptional({ description: 'Where "Visit website" leads (https); needed with WEBSITE' }) @ValidateIf((o: CampaignDto) => (o.action ?? 'WEBSITE') === 'WEBSITE') @IsUrl({ protocols: ['https'], require_protocol: true }) destinationUrl?: string;
   @ApiProperty({ description: 'One of your own videos, public or unlisted, 5–90 seconds' }) @IsUUID() videoId!: string;
-  @ApiProperty({ description: 'Funds for this ad in US cents (at least AD_MIN_BUDGET_USD_CENTS), spent per 1,000 views' }) @IsInt() @Min(1) @Max(10_000_000) budgetUsdCents!: number;
+  @ApiPropertyOptional({ description: 'Without a pack: funds for this ad in US cents (at least AD_MIN_BUDGET_USD_CENTS), spent per 1,000 watched views' }) @ValidateIf((o: CampaignDto) => !o.pack) @IsInt() @Min(1) @Max(10_000_000) budgetUsdCents?: number;
   @ApiPropertyOptional({ minimum: 1, maximum: 90, description: 'Spread the views over this many days (default 7)' }) @IsOptional() @IsInt() @Min(1) @Max(90) days?: number;
   @ApiPropertyOptional({ description: 'Countries to show it in; empty = everywhere' }) @IsOptional() @IsArray() @ArrayMaxSize(50) @IsString({ each: true }) targetCountries?: string[];
+  @ApiPropertyOptional({ description: 'Cities or districts to show it in (viewers by the city in their profile); empty = anywhere' }) @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @Length(2, 60, { each: true }) targetCities?: string[];
+  @ApiPropertyOptional({ description: 'Topics (category ids) to show it with, before videos of those topics; empty = any' }) @IsOptional() @IsArray() @ArrayMaxSize(10) @IsUUID(undefined, { each: true }) targetCategoryIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID(undefined, { each: true }) targetVideoIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @Length(1, 50, { each: true }) targetChannelHandles?: string[];
 }
@@ -53,7 +61,7 @@ class AdPayDto {
   @ApiPropertyOptional({ description: 'Mobile money number (methods mtn_momo and airtel_money)' }) @IsOptional() @IsString() @MaxLength(24) phone?: string;
 }
 class FundsDto extends AdPayDto {
-  @ApiProperty({ description: 'Funds to add, in US cents (at least the minimum ad budget)' }) @IsInt() @Min(100) @Max(100_000_000) usdCents!: number;
+  @ApiProperty({ description: 'Funds to add, in US cents (at least the minimum ad budget)' }) @IsInt() @Min(1) @Max(100_000_000) usdCents!: number;
 }
 class ImpressionDto {
   @ApiProperty() @IsUUID() campaignId!: string;
@@ -61,7 +69,10 @@ class ImpressionDto {
   @ApiProperty() @IsUUID() videoId!: string;
   @ApiPropertyOptional({ enum: ['PRE_ROLL', 'MOMENTS'] }) @IsOptional() @IsIn(['PRE_ROLL', 'MOMENTS']) placement?: 'PRE_ROLL' | 'MOMENTS';
 }
-class AdEventDto { @ApiProperty({ enum: ['COMPLETE', 'SKIP', 'CLICK'] }) @IsIn(['COMPLETE', 'SKIP', 'CLICK']) type!: string; @ApiProperty() @IsInt() @Min(0) @Max(3_600_000) ms!: number }
+class AdEventDto { @ApiProperty({ enum: ['VIEW', 'COMPLETE', 'SKIP', 'CLICK'], description: 'VIEW: watched for 5 seconds (or to the end of a shorter ad): the view counts' }) @IsIn(['VIEW', 'COMPLETE', 'SKIP', 'CLICK']) type!: string; @ApiProperty() @IsInt() @Min(0) @Max(3_600_000) ms!: number }
+
+/** Thrown inside a transaction to undo marking a view counted when the budget is spent. */
+class NotCounted extends Error {}
 
 /** A rights holder earns from this video (an active "earn" claim, rights/claims.ts): its ads' money goes to them. */
 async function earningClaim(prisma: PrismaService, videoId: string) {
@@ -89,6 +100,8 @@ const campaignView = (c: Campaign & { advertiser: Advertiser; video?: Pick<Video
   cpmCents: c.cpmRateCents || null, viewsBought: limits?.total ?? null, viewsPerDay: limits?.perDay ?? null, spentCents: Number(c.spentAmountCents),
   deliverUntil: c.reviewedAt ? c.deliverUntil : null, targetCountries: c.targetCountries, targetVideoIds: c.targetVideoIds, targetChannelIds: c.targetChannelIds,
   startDate: c.reviewedAt ? c.startDate : null, endDate: c.reviewedAt ? c.endDate : null, reviewNote: c.reviewNote,
+  pack: c.pack, launchOffer: c.launchOffer, phone: c.phone, targetCities: c.targetCities, targetCategoryIds: c.targetCategoryIds,
+  // Watched views (5 seconds or the whole ad) and taps on its button (Visit, Message, Call or WhatsApp).
   impressions: Number(c.impressionsCount), clicks: Number(c.clicksCount), video: c.video ? { id: c.video.id, title: c.video.title, durationSeconds: c.video.durationSeconds } : null, createdAt: c.createdAt,
   };
 };
@@ -116,7 +129,8 @@ export class AdsController {
   async mine(@CurrentAuth() auth: AuthContext) {
     const adv = await this.prisma.advertiser.findUnique({ where: { userId: auth.user.id } });
     const rows = adv ? await this.prisma.campaign.findMany({ where: { advertiserId: adv.id }, orderBy: { createdAt: 'desc' }, include: { advertiser: true }, take: 100 }) : [];
-    return { business: adv ? { name: adv.businessName, country: adv.country, creditCents: Number(adv.creditBalanceCents) } : null, campaigns: (await this.withVideos(rows)).map(campaignView) };
+    const launchOffer = !rows.some((c) => c.status !== 'DRAFT' && c.status !== 'REJECTED');
+    return { business: adv ? { name: adv.businessName, country: adv.country, creditCents: Number(adv.creditBalanceCents) } : null, launchOffer, packs: adPacksView(), campaigns: (await this.withVideos(rows)).map(campaignView) };
   }
 
   @Post('ads/campaigns')
@@ -141,11 +155,21 @@ export class AdsController {
     if (videoCount !== targetVideoIds.length || channels.length !== handles.length) {
       throw new BadRequestException('Choose existing public videos and valid channel handles for ad placements.');
     }
-    const { adCpmUsdCents: cpm, adMinBudgetUsdCents: minimum } = await this.billing.settings();
-    if (body.budgetUsdCents < minimum) throw new BadRequestException(`Add at least $${(minimum / 100).toFixed(2).replace(/\.00$/, '')} of funds.`);
+    const cities = [...new Set((body.targetCities ?? []).map(cityKey).filter(Boolean))];
+    const categories = [...new Set(body.targetCategoryIds ?? [])];
+    if (categories.length && await this.prisma.category.count({ where: { id: { in: categories } } }) !== categories.length) throw new BadRequestException('Choose topics from the list.');
+    const action = body.action ?? 'WEBSITE';
+    const { adCpmUsdCents: businessCpm, adMinBudgetUsdCents: minimum } = await this.billing.settings();
+    // A pack: its price and views (the first one twice the views); otherwise any amount at the business rate.
+    const pack = adPack(body.pack);
+    const before = await this.prisma.advertiser.findUnique({ where: { userId: auth.user.id }, select: { id: true } });
+    const launchOffer = pack?.id === LAUNCH_PACK && !(before && await this.prisma.campaign.count({ where: { advertiserId: before.id, status: { notIn: ['DRAFT', 'REJECTED'] } } }));
+    const budget = pack ? pack.usdCents : body.budgetUsdCents ?? 0;
+    const cpm = pack ? packCpm(pack, launchOffer) : businessCpm;
+    if (!pack && budget < minimum) throw new BadRequestException(`Add at least $${(minimum / 100).toFixed(2).replace(/\.00$/, '')} of funds.`);
     const days = body.days ?? 7;
     // Funds are spread evenly over the days chosen (the daily view limit); dailyRateCents is that share, for display.
-    const rate = Math.ceil(body.budgetUsdCents / days);
+    const rate = Math.ceil(budget / days);
     const c = await this.prisma.$transaction(async (tx) => {
       const adv = await tx.advertiser.upsert({
         where: { userId: auth.user.id }, update: { businessName: body.businessName.trim(), country: body.country.toUpperCase() },
@@ -154,8 +178,9 @@ export class AdsController {
       if (!auth.user.roles.includes('ADVERTISER')) { await tx.user.update({ where: { id: auth.user.id }, data: { roles: { set: [...auth.user.roles, 'ADVERTISER'] } } }); authChanged(auth.user.id); }
       const now = new Date();
       return tx.campaign.create({ data: {
-        advertiserId: adv.id, name: body.headline.trim(), headline: body.headline.trim(), action: body.action ?? 'WEBSITE', destinationUrl: (body.action ?? 'WEBSITE') === 'WEBSITE' ? body.destinationUrl! : '', videoId: v.id, days, dailyRateCents: rate, cpmRateCents: cpm,
-        currency: EARNINGS_CURRENCY, budgetAmountCents: BigInt(body.budgetUsdCents), targetCountries: targets, targetVideoIds, targetChannelIds: channels.map((ch) => ch.id), startDate: now, endDate: now,
+        advertiserId: adv.id, name: body.headline.trim(), headline: body.headline.trim(), action, destinationUrl: action === 'WEBSITE' ? body.destinationUrl! : '', phone: PHONE_ACTIONS.includes(action) ? body.phone! : null, videoId: v.id, days, dailyRateCents: rate, cpmRateCents: cpm,
+        pack: pack?.id ?? null, launchOffer, targetCities: cities, targetCategoryIds: categories,
+        currency: EARNINGS_CURRENCY, budgetAmountCents: BigInt(budget), targetCountries: targets, targetVideoIds, targetChannelIds: channels.map((ch) => ch.id), startDate: now, endDate: now,
       }, include: { advertiser: true } });
     });
     return { campaign: campaignView({ ...c, video: v }) };
@@ -217,7 +242,10 @@ export class AdsController {
     const c = await this.own(auth, id);
     if (c.status !== 'DRAFT') throw new BadRequestException('This campaign is already paid.');
     const current = await this.billing.settings();
-    if (c.cpmRateCents > 0 && c.cpmRateCents < current.adCpmUsdCents) throw new BadRequestException('Prices have changed since this draft was created. Create a new campaign to confirm the current rate.');
+    if (!c.pack && c.cpmRateCents > 0 && c.cpmRateCents < current.adCpmUsdCents) throw new BadRequestException('Prices have changed since this draft was created. Create a new campaign to confirm the current rate.');
+    if (c.launchOffer && await this.prisma.campaign.count({ where: { advertiserId: c.advertiserId, id: { not: c.id }, status: { notIn: ['DRAFT', 'REJECTED'] } } })) {
+      throw new BadRequestException('The launch offer (twice the views) is for your first ad, and you have paid for one already. Create the ad again to get the pack at its usual views.');
+    }
     const usdCents = Number(c.budgetAmountCents);
     const method = body.method;
     const p = await this.billing.attempt(() => method === 'credit' ? this.billing.payWithCredit(auth.user.id, c.id, usdCents, true)
@@ -235,6 +263,7 @@ export class AdsController {
     if (c.status === 'DRAFT') throw new BadRequestException('Pay for this ad first; then you can add more funds.');
     if (c.status === 'REJECTED') throw new BadRequestException('This ad was not approved. Create a new ad instead.');
     if (!c.cpmRateCents) throw new BadRequestException('This older ad is priced per day. Create a new ad to keep advertising.');
+    if (c.pack) throw new BadRequestException('A pack is bought whole. Start a new ad with another pack to get more views.');
     const { adMinBudgetUsdCents: minimum, adCpmUsdCents: currentCpm } = await this.billing.settings();
     if (c.cpmRateCents < currentCpm) throw new BadRequestException('This campaign has an older rate. Create a new campaign at the current price to add more funds.');
     if (body.usdCents < minimum) throw new BadRequestException(`Add at least $${(minimum / 100).toFixed(minimum % 100 ? 2 : 0)}.`);
@@ -268,9 +297,15 @@ export class AdsController {
   }
 
   private async viewerCountry(auth: AuthContext | null, req: AppRequest) {
-    const profile = auth ? await this.prisma.profile.findUnique({ where: { userId: auth.user.id }, select: { country: true } }) : null;
+    return (await this.viewerPlace(auth, req)).country;
+  }
+
+  /** Where the viewer is: their profile's country (else the CDN's country header) and city. */
+  private async viewerPlace(auth: AuthContext | null, req: AppRequest) {
+    const profile = auth ? await this.prisma.profile.findUnique({ where: { userId: auth.user.id }, select: { country: true, city: true } }) : null;
     const header = req.headers['cf-ipcountry'];
-    return (profile?.country ?? (typeof header === 'string' && /^[A-Z]{2}$/.test(header) ? header : null))?.toUpperCase() ?? null;
+    const country = (profile?.country ?? (typeof header === 'string' && /^[A-Z]{2}$/.test(header) ? header : null))?.toUpperCase() ?? null;
+    return { country, city: profile?.city ? cityKey(profile.city) : null };
   }
 
   @Get('videos/:id/ads')
@@ -285,9 +320,12 @@ export class AdsController {
     // fills slots on monetised creators' videos and on copies a rights holder claimed to earn from (Content ID). Only
     // monetised hosts share ad money (BillingService.adDayShares); on the rest it stays with Getplay.
     const monetised = !!v.channel.eligibility?.isEligible || !!(await earningClaim(this.prisma, v.id));
-    const country = await this.viewerCountry(auth, req);
+    const { country, city } = await this.viewerPlace(auth, req);
     const candidates = await this.prisma.campaign.findMany({
       where: { status: 'ACTIVE', startDate: { lte: now }, videoId: { not: id }, AND: [
+        // A city-targeted ad shows only to viewers in that city; a topic-targeted one only before videos of that topic.
+        city ? { OR: [{ targetCities: { isEmpty: true } }, { targetCities: { has: city } }] } : { targetCities: { isEmpty: true } },
+        { OR: [{ targetCategoryIds: { isEmpty: true } }, ...(v.categoryId ? [{ targetCategoryIds: { has: v.categoryId } }] : [])] },
         { OR: [{ endDate: { gt: now } }, { deliverUntil: { gt: now } }] },
         // A viewer whose country is unknown (no profile country, no country header) is not kept from country-targeted ads.
         country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : {},
@@ -316,7 +354,7 @@ export class AdsController {
         // No business campaign for this slot: the ad networks may fill it, in order.
         if (!c) return tags.length ? { at: t, networks: tags, podcast: v.isPodcast } : null;
          const a = byId.get(c.videoId!)!;
-        return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
+        return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, phone: c.phone, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
       }).filter((x) => x !== null),
     };
   }
@@ -326,10 +364,11 @@ export class AdsController {
   async forMoments(@CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
     if (auth && await adFree(this.prisma, auth)) return { ad: null };
     const now = new Date();
-    const country = await this.viewerCountry(auth, req);
-    // Only campaigns not aimed at particular videos or Spaces: the Moments feed is shared by every creator (paid from a pool).
+    const { country, city } = await this.viewerPlace(auth, req);
+    // Only campaigns not aimed at particular videos, Spaces or topics: the Moments feed is shared by every creator (paid from a pool).
     const candidates = await this.prisma.campaign.findMany({
-      where: { status: 'ACTIVE', startDate: { lte: now }, targetVideoIds: { isEmpty: true }, targetChannelIds: { isEmpty: true }, AND: [
+      where: { status: 'ACTIVE', startDate: { lte: now }, targetVideoIds: { isEmpty: true }, targetChannelIds: { isEmpty: true }, targetCategoryIds: { isEmpty: true }, AND: [
+        city ? { OR: [{ targetCities: { isEmpty: true } }, { targetCities: { has: city } }] } : { targetCities: { isEmpty: true } },
         { OR: [{ endDate: { gt: now } }, { deliverUntil: { gt: now } }] },
         // A viewer whose country is unknown (no profile country, no country header) is not kept from country-targeted ads.
         country ? { OR: [{ targetCountries: { isEmpty: true } }, { targetCountries: { has: country } }] } : {},
@@ -343,7 +382,7 @@ export class AdsController {
     const c = usable[Math.floor(Math.random() * usable.length)];
     if (!c) return { ad: null };
     const a = byId.get(c.videoId!)!;
-    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
+    return { ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, phone: c.phone, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
   }
 
   @Post('ads/impressions')
@@ -365,36 +404,52 @@ export class AdsController {
       if ((c.targetVideoIds.length || c.targetChannelIds.length) &&
           (v.visibility !== 'PUBLIC' || (!c.targetVideoIds.includes(v.id) && !c.targetChannelIds.includes(v.channelId)))) return { impressionId: null };
     }
-    const country = await this.viewerCountry(auth, req);
+    const { country, city } = await this.viewerPlace(auth, req);
     if (c.targetCountries.length && country && !c.targetCountries.includes(country)) return { impressionId: null };
+    if (c.targetCities.length && (!city || !c.targetCities.includes(city))) return { impressionId: null };
+    if (c.targetCategoryIds.length && (moments || !v.categoryId || !c.targetCategoryIds.includes(v.categoryId))) return { impressionId: null };
     // Once per viewer and campaign every 30 minutes: per video before videos, across the whole feed between Moments.
     const { count } = await this.redis.hit(`ads:seen:${who}:${c.id}:${moments ? 'moments' : v.id}`, 1800);
     if (count > 1) return { impressionId: null };
-    // Pacing: a campaign priced per 1,000 views gets at most its share of views each day.
+    // Pacing: a campaign priced per 1,000 views gets at most its share of views each day (counted when watched).
     const limits = adViewLimits(c);
-    if (limits && (await this.redis.hit(adDayKey(c.id, now), 2 * 86_400)).count > limits.perDay) return { impressionId: null };
-    const imp = await this.prisma.$transaction(async (tx) => {
-      // Counted and charged in one step that never goes over the budget (another server may count at the same time).
-      const charged = await tx.$executeRaw`
-        UPDATE "Campaign" SET "impressionsCount" = "impressionsCount" + 1, "spentAmountCents" = (("impressionsCount" + 1) * "cpmRateCents") / 1000, "updatedAt" = now()
-        WHERE "id" = ${c.id} AND ("cpmRateCents" = 0 OR ("impressionsCount" + 1) * "cpmRateCents" <= "budgetAmountCents" * 1000)`;
-      if (!charged) return null;
-      return tx.adImpression.create({ data: { campaignId: c.id, videoId: v.id, placement: moments ? 'MOMENTS' : 'PRE_ROLL', viewerCountry: country, watchedDurationMs: 0, currency: c.currency, costChargedCents: 0, creatorShareCents: 0, platformShareCents: 0, reinvestShareCents: 0 } });
-    });
-    return { impressionId: imp?.id ?? null };
+    if (limits && (await this.redis.peek([adDayKey(c.id, now)]))[0] >= limits.perDay) return { impressionId: null };
+    // Recorded now, counted and charged only once watched (POST ads/impressions/:id/events with VIEW or COMPLETE).
+    const imp = await this.prisma.adImpression.create({ data: { campaignId: c.id, videoId: v.id, placement: moments ? 'MOMENTS' : 'PRE_ROLL', viewerCountry: country, watchedDurationMs: 0, currency: c.currency, costChargedCents: 0, creatorShareCents: 0, platformShareCents: 0, reinvestShareCents: 0 } });
+    return { impressionId: imp.id };
   }
 
   @Post('ads/impressions/:id/events')
   @HttpCode(200)
-  @ApiOperation({ summary: 'How an ad ended: watched to the end, skipped, or the viewer visited the business' })
+  @ApiOperation({ summary: 'How an ad went: watched 5 seconds (VIEW: the view counts and is charged), watched to the end, skipped, or the viewer tapped its button' })
   async event(@Param('id', ParseUUIDPipe) id: string, @Body() body: AdEventDto) {
-    const imp = await this.prisma.adImpression.findUnique({ where: { id }, include: { events: { select: { eventType: true } } } });
+    const imp = await this.prisma.adImpression.findUnique({ where: { id }, include: { events: { select: { eventType: true } }, campaign: { select: { id: true, cpmRateCents: true, budgetAmountCents: true, days: true, videoId: true } } } });
     if (!imp || Date.now() - imp.createdAt.getTime() > 3600_000 || imp.events.some((e) => e.eventType === body.type)) return { ok: true };
+    // The view counts once the ad played 5 seconds (or to the end of a shorter ad). A tap counts it too: the viewer saw it.
+    const ad = imp.campaign.videoId ? await this.prisma.video.findUnique({ where: { id: imp.campaign.videoId }, select: { durationSeconds: true } }) : null;
+    const watched = body.type === 'COMPLETE' || body.type === 'CLICK' || body.ms >= countedAfterMs(ad?.durationSeconds ?? 5);
+    const counted = imp.counted || (watched && await this.count(imp.id, imp.campaign));
     await this.prisma.$transaction([
       this.prisma.adEvent.create({ data: { impressionId: id, eventType: body.type, timestampMs: body.ms } }),
       this.prisma.adImpression.update({ where: { id }, data: { watchedDurationMs: Math.max(imp.watchedDurationMs, body.type === 'CLICK' ? imp.watchedDurationMs : body.ms), completed: imp.completed || body.type === 'COMPLETE' } }),
-      ...(body.type === 'CLICK' ? [this.prisma.campaign.update({ where: { id: imp.campaignId }, data: { clicksCount: { increment: 1 } } })] : []),
+      // Taps are results only on views that counted.
+      ...(body.type === 'CLICK' && counted ? [this.prisma.campaign.update({ where: { id: imp.campaignId }, data: { clicksCount: { increment: 1 } } })] : []),
     ]);
-    return { ok: true };
+    return { ok: true, counted };
+  }
+
+  /** Counts and charges a watched view, never over the budget (another server may count at the same time). */
+  private async count(impressionId: string, c: Pick<Campaign, 'id' | 'cpmRateCents' | 'budgetAmountCents' | 'days'>) {
+    return this.prisma.$transaction(async (tx) => {
+      // Only once per view, even when two events arrive together.
+      const marked = await tx.adImpression.updateMany({ where: { id: impressionId, counted: false }, data: { counted: true } });
+      if (!marked.count) return false;
+      const charged = await tx.$executeRaw`
+        UPDATE "Campaign" SET "impressionsCount" = "impressionsCount" + 1, "spentAmountCents" = (("impressionsCount" + 1) * "cpmRateCents") / 1000, "updatedAt" = now()
+        WHERE "id" = ${c.id} AND ("cpmRateCents" = 0 OR ("impressionsCount" + 1) * "cpmRateCents" <= "budgetAmountCents" * 1000)`;
+      if (!charged) throw new NotCounted();
+      if (adViewLimits(c)) await this.redis.hit(adDayKey(c.id, new Date()), 2 * 86_400);
+      return true;
+    }).catch((e) => { if (e instanceof NotCounted) return false; throw e; });
   }
 }

@@ -640,6 +640,16 @@ model Campaign {
   destinationUrl    String // Advertiser landing page
   /// The button under the ad: WEBSITE ("Visit website", to destinationUrl), MESSAGE ("Send message", to the advertiser's Space) or NONE
   action            String         @default("WEBSITE")
+  /// The number the CALL and WHATSAPP buttons use (international format, e.g. +250788123456)
+  phone             String?
+  /// An individual's prepaid pack (p1, p3, p10, p30): views at the pack's price; null for a budget at the business rate
+  pack              String?
+  /// The first pack of an advertiser, with twice the views
+  launchOffer       Boolean        @default(false)
+  /// Cities or districts to show it in (lower case; viewers by their profile's city); empty = anywhere in the countries
+  targetCities      String[]       @default([])
+  /// Topics (video categories) to show it with; empty = any
+  targetCategoryIds String[]       @default([])
   headline          String
   startDate         DateTime
   endDate           DateTime
@@ -677,6 +687,8 @@ model AdImpression {
   viewerCountry      String? // ISO 3166-1 alpha-2
   watchedDurationMs  Int
   completed          Boolean     @default(false)
+  /// Watched for 5 seconds (or to the end of a shorter ad): only these are charged, paid to creators and reported
+  counted            Boolean     @default(false)
   currency           String // ISO 4217
   costChargedCents   Int
   /// Where it played: before or halfway through a video (its creator's ad share), or between Moments (the Moments pool)

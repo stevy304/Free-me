@@ -365,6 +365,7 @@ export const rw: Partial<Record<Key, string>> = {
   'plans.week': 'Icyumweru 1',
   'plans.year': 'Umwaka 1',
   'plans.twoFree': 'Amezi 2 y’ubuntu',
+  'plans.byDay': 'Cyangwa {day} ku munsi, {week} ku cyumweru',
   'plans.earnFree': 'Injiza amafaranga Space yawe igeze ku ntego y’abayireba, nta gahunda ukeneye',
   'plans.yourFamily': 'Umuryango wawe',
   'plans.familyHint': 'Abandi bantu bagera kuri {count}, ukoresheje imeyili ya konti yabo ya Getplay. Babona Plus igihe cyose ibyo wishyuye bikiri byiza.',

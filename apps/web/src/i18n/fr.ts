@@ -380,6 +380,7 @@ export const fr: Partial<Record<Key, string>> = {
   'plans.week': '1 semaine',
   'plans.year': '1 an',
   'plans.twoFree': '2 mois offerts',
+  'plans.byDay': 'Ou {day} par jour, {week} par semaine',
   'plans.earnFree': 'Gagnez dès que votre Space atteint l’objectif d’audience, sans abonnement',
   'plans.yourFamily': 'Votre famille',
   'plans.familyHint': 'Jusqu’à {count} personnes de plus, par l’e-mail de leur compte Getplay. Elles ont Plus tant que votre offre dure.',

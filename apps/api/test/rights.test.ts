@@ -120,7 +120,7 @@ test('a verified rights holder lets copies through and earns from them; others c
   const adv = await ctx.prisma.advertiser.create({ data: { userId: u.id, businessName: 'Shop', country: 'RW', businessType: 'business', currency: 'USD' } });
   const camp = await ctx.prisma.campaign.create({ data: { advertiserId: adv.id, name: 'c', headline: 'h', destinationUrl: 'https://shop.example.com', currency: 'USD', days: 7, dailyRateCents: 300, cpmRateCents: 0,
     budgetAmountCents: 2100n, status: 'ACTIVE', reviewedAt: start, startDate: start, endDate: new Date(start.getTime() + 7 * DAY), targetCountries: [], targetVideoIds: [], targetChannelIds: [] } });
-  await ctx.prisma.adImpression.create({ data: { campaignId: camp.id, videoId: v.id, watchedDurationMs: 0, currency: 'USD', costChargedCents: 0, creatorShareCents: 0, platformShareCents: 0, reinvestShareCents: 0, createdAt: new Date(today.getTime() - DAY / 2) } });
+  await ctx.prisma.adImpression.create({ data: { campaignId: camp.id, videoId: v.id, watchedDurationMs: 5000, counted: true, currency: 'USD', costChargedCents: 0, creatorShareCents: 0, platformShareCents: 0, reinvestShareCents: 0, createdAt: new Date(today.getTime() - DAY / 2) } });
   await new Billing(ctx.prisma as never, ctx.config).settleAds();
   const labelChannel = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'label' } });
   const fanChannel = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'fan.uploader' } });
