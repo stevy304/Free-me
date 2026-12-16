@@ -9,6 +9,7 @@ import { PrismaService } from '../database/prisma.service';
 import { callGpu } from '../media/gpu-burst';
 import { aiModerator } from '../safety/ai';
 import { SECRETS, SECRET_NAMES, saveSecrets, secret, secretStatus, type SecretName } from '../settings/secrets';
+import { connectMobileMoney, MOBILE_MONEY_SECRETS, mobileMoneyState } from '../billing/mobile-money';
 
 class SecretsDto { @IsObject() values!: Record<string, string> }
 
@@ -21,7 +22,7 @@ export class SecretsController {
 
   @Get()
   @ApiOperation({ summary: 'Which keys are set and where from (never their values)' })
-  async list() { return { secrets: await secretStatus(this.prisma, this.config) }; }
+  async list() { return { secrets: await secretStatus(this.prisma, this.config), mobileMoney: await mobileMoneyState(this.prisma) }; }
 
   @Put()
   @ApiOperation({ summary: 'Save keys (only the ones given; an empty value removes a saved one). The values are never returned.' })
@@ -37,7 +38,17 @@ export class SecretsController {
     const changed = await saveSecrets(this.prisma, this.config, values, auth.user.id);
     // Which keys changed, never their values.
     if (changed.length) await this.audit.record({ userId: auth.user.id, action: 'SECRETS_SAVED', entityType: 'AppSetting', entityId: 'secrets', req, details: { keys: changed } });
-    return { saved: changed, secrets: await secretStatus(this.prisma, this.config) };
+    // MTN or Airtel keys changed: find out which environment takes them and switch the method on (or off).
+    const mobileMoney = changed.some((n) => (MOBILE_MONEY_SECRETS as readonly string[]).includes(n))
+      ? await connectMobileMoney(this.prisma, this.config, auth.user.id) : await mobileMoneyState(this.prisma);
+    return { saved: changed, secrets: await secretStatus(this.prisma, this.config), mobileMoney };
+  }
+
+  @Post('check-mobile-money')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Asks MTN and Airtel again whether the saved keys work, live or sandbox, and switches each on or off' })
+  async checkMobileMoney(@CurrentAuth() auth: AuthContext) {
+    return { mobileMoney: await connectMobileMoney(this.prisma, this.config, auth.user.id), secrets: await secretStatus(this.prisma, this.config) };
   }
 
   @Post('test-ai')
