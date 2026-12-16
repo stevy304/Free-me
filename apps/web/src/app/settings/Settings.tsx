@@ -18,7 +18,7 @@ import { ImageField } from '@/components/ImageField';
 function Section({ id, title, intro, children }: { id: string; title: string; intro?: string; children: ReactNode }) {
   return (
     <section id={id} className="scroll-mt-20 border-b border-line py-8 last:border-0">
-      <h2 className="text-[20px] font-semibold">{title}</h2>
+      <h2 className="font-display text-[21px] font-extrabold">{title}</h2>
       {intro && <p className="mt-1 text-[14px] text-muted">{intro}</p>}
       <div className="mt-6">{children}</div>
     </section>
@@ -94,14 +94,20 @@ export function Settings({ viewer, sessions: initial }: { viewer: Viewer; sessio
         ))}
       </nav>
       <div className="min-w-0 flex-1">
-        <h1 className="text-[28px] font-semibold tracking-tight">Settings</h1>
+        <h1 className="font-display text-[30px] font-extrabold">Settings</h1>
+        {/* Phones: the section menu as a row of chips under the title. */}
+        <nav aria-label="Settings sections" className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:hidden">
+          {[['account', 'Account'], ['profile', 'Profile'], ...(c ? [['channel', 'Space']] : []), ['this-device', 'This device'], ['devices', 'Devices']].map(([id, t]) => (
+            <a key={id} href={`#${id}`} className="shrink-0 rounded-full bg-surface px-3.5 py-1.5 text-[13px] font-medium ring-1 ring-line active:bg-line">{t}</a>
+          ))}
+        </nav>
 
         <Section id="account" title="Account" intro="You sign in with Google or a one-time code sent to this address.">
-          <dl className="grid gap-4 text-[15px] sm:grid-cols-[160px_1fr]">
-            <dt className="text-muted">Email</dt><dd className="break-all">{viewer.user.email}</dd>
-            <dt className="text-muted">Account type</dt><dd>{viewer.user.roles.filter((r) => r !== 'VIEWER').map((r) => r.charAt(0) + r.slice(1).toLowerCase()).join(', ') || 'Viewer'}</dd>
-            <dt className="text-muted">Member since</dt><dd>{fullDate(viewer.user.createdAt, locale)}</dd>
-            <dt className="text-muted">Channel</dt><dd>{c ? <Link href={`/@${c.handle}`} className="text-brand">@{c.handle}</Link> : <Link href="/channel/create" className="text-brand">Create a channel</Link>}</dd>
+          <dl className="divide-y divide-line overflow-hidden rounded-2xl bg-surface text-[15px] ring-1 ring-line [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-4 [&>div]:px-4 [&>div]:py-3 [&_dd]:min-w-0 [&_dd]:text-right [&_dd]:font-medium">
+            <div><dt className="text-muted">Email</dt><dd className="truncate">{viewer.user.email}</dd></div>
+            <div><dt className="text-muted">Account type</dt><dd>{viewer.user.roles.filter((r) => r !== 'VIEWER').map((r) => r.charAt(0) + r.slice(1).toLowerCase()).join(', ') || 'Viewer'}</dd></div>
+            <div><dt className="text-muted">Member since</dt><dd>{fullDate(viewer.user.createdAt, locale)}</dd></div>
+            <div><dt className="text-muted">Space</dt><dd>{c ? <Link href={`/@${c.handle}`} className="text-brand">@{c.handle}</Link> : <Link href="/channel/create" className="text-brand">Create a Space</Link>}</dd></div>
           </dl>
         </Section>
 
