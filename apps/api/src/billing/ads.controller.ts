@@ -12,6 +12,7 @@ import { RateLimitService } from '../common/rate-limit.service';
 import { clientIp, type AppRequest, type AuthContext } from '../common/request';
 import { LINKED_VIDEO } from '../catalog/serialize';
 import { MediaUrls } from '../videos/media-urls';
+import { adNetworks } from '../settings/ad-networks';
 import { BillingService, PayDto, paymentView } from './billing.controller';
 import type { ProviderName } from './providers';
 import { adDayKey, adViewLimits, EARNINGS_CURRENCY, hasPlus, hasPremiumAccess } from './billing';
@@ -302,14 +303,18 @@ export class AdsController {
     const open = candidates.filter((c, i) => { const l = adViewLimits(c); return running(c, now) && (!l || today[i] < l.perDay); });
     const usable = open.filter((c) => c.videoId && byId.has(c.videoId)).sort(() => Math.random() - 0.5);
     const at = [0, ...(v.durationSeconds >= MID_ROLL_MIN_SECONDS ? [Math.floor(v.durationSeconds / 2)] : [])].slice(0, MAX_ADS_PER_VIDEO);
-    const google = !v.madeForKids && monetised ? this.config.googleAds.vastTagUrl : null;
+    // Ad networks only on monetised hosts' videos, never on videos made for children; in the admin's order. The player
+    // picks video networks while watching and audio networks for podcasts and "Sound only".
+    const tags = !v.madeForKids && monetised
+      ? (await adNetworks(this.prisma, this.config)).networks.filter((n) => n.enabled).map((n) => ({ id: n.id, format: n.format, url: n.url }))
+      : [];
     return {
       // A banner (AdSense) may show beside the video: same rules as the video ads, so Plus members and children's videos never get one.
       banner: !v.madeForKids && monetised,
       slots: at.map((t, i) => {
         const c = usable[i];
-        // No business campaign for this slot: Google may fill it (never on videos made for children).
-        if (!c) return google ? { at: t, google: { tagUrl: google } } : null;
+        // No business campaign for this slot: the ad networks may fill it, in order.
+        if (!c) return tags.length ? { at: t, networks: tags, podcast: v.isPodcast } : null;
          const a = byId.get(c.videoId!)!;
         return { at: t, ad: { campaignId: c.id, headline: c.headline, businessName: c.advertiser.businessName, advertiser: advertiserCard(c.advertiser, a.channel), action: c.action, destinationUrl: c.destinationUrl || null, playbackUrl: this.urls.playback(a), thumbnailUrl: this.urls.publicThumb(a), durationSeconds: a.durationSeconds, skipAfterSeconds: SKIP_AFTER_SECONDS } };
       }).filter((x) => x !== null),

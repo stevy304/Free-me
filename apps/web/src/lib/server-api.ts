@@ -83,3 +83,20 @@ export async function siteOrigin(): Promise<string> {
   const proto = h.get('x-forwarded-proto') ?? (host.startsWith('localhost') || host.startsWith('127.') ? 'http' : 'https');
   return `${proto}://${host}`;
 }
+
+export interface AdWebConfig { adsenseClient: string | null; adsenseSlotWatch: string | null; adsTxt: string[]; appAdsTxt: string[] }
+let adCfg: { at: number; value: AdWebConfig } | null = null;
+/**
+ * ads.txt, app-ads.txt and the AdSense banner as set in Administration → Ad networks (no cookies: the same for everyone), kept 60 s per
+ * process. The environment's ADSENSE_CLIENT, ADSENSE_SLOT_WATCH and ADS_TXT apply when the API cannot be reached.
+ */
+export async function adWebConfig(): Promise<AdWebConfig> {
+  if (adCfg && Date.now() - adCfg.at < 60_000) return adCfg.value;
+  try {
+    const r = await fetch(`${API}/api/ads/web-config`, { cache: 'no-store', signal: AbortSignal.timeout(2000) });
+    if (r.ok) { adCfg = { at: Date.now(), value: await r.json() as AdWebConfig }; return adCfg.value; }
+  } catch { /* fall back below */ }
+  if (adCfg) return adCfg.value;
+  const env = process.env;
+  return { adsenseClient: env.ADSENSE_CLIENT?.trim() || null, adsenseSlotWatch: env.ADSENSE_SLOT_WATCH?.trim() || null, adsTxt: (env.ADS_TXT ?? '').split('|').map((l) => l.trim()).filter(Boolean), appAdsTxt: (env.APP_ADS_TXT ?? '').split('|').map((l) => l.trim()).filter(Boolean) };
+}

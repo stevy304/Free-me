@@ -26,6 +26,8 @@ test('a main page opened before opens again at once from the kept copy, even off
   // Settings are never kept: a form must show what was just saved.
   await context.setOffline(false);
   await page.goto('/settings');
-  expect(await page.evaluate(async () => !!(await caches.match(new URL('/settings', location.origin).href)))).toBe(false);
+  // Signed out, Settings sends you to sign in: ask once that navigation has settled.
+  await page.waitForLoadState('networkidle');
+  await expect.poll(() => page.evaluate(async () => !!(await caches.match(new URL('/settings', location.origin).href)))).toBe(false);
   await context.close();
 });

@@ -36,6 +36,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import com.google.android.gms.ads.MobileAds;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -132,6 +133,9 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " FreeMeApp/" + BuildConfig.VERSION_NAME);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
+        // Google's ad tags in the page (video and audio ads from Ad Manager) learn they run in this app: more and
+        // better-paid ads. Never in the way of the app if Google Play services are missing or old.
+        try { MobileAds.registerWebView(web); } catch (Throwable ignored) { }
 
         web.setWebViewClient(new WebViewClient() {
             @Override

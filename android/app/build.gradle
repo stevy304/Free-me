@@ -61,5 +61,8 @@ android {
 }
 
 dependencies {
-    // None: the app uses Android's own WebView.
+    // Google Mobile Ads, only for the "WebView API for Ads": it tells Google's ad tags in the page (IMA video and audio
+    // ads from Ad Manager) that they run inside this app, so they count as app inventory, which pays more. The app
+    // shows no native ads of its own. 23.x still supports minSdk 21.
+    implementation 'com.google.android.gms:play-services-ads:23.6.0'
 }
