@@ -124,6 +124,8 @@ To give an account ad credit (US dollars of Getplay's own money it spends on its
 
 To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Getplay" --handle freeme` (the person must have signed in once).
 
+To open an official partner Space such as **@agasobanuyekacu** (no upload limits: no monthly number, no file-size, storage or daily cap; every quality at once and sharper encoding; Live Studio with 1080p and audio podcast live): `npm run make-partner -- owner@example.com` (defaults to the Space "Agasobanuye Kacu", @agasobanuyekacu; change with `--space` and `--handle`). The handle is kept so nobody else can take it. Administrators can also switch the *Partner* role on or off in Administration → Users.
+
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `PREMIUM_PRICE_USD_CENTS` | | `1000` ($10) | Premium, per month |

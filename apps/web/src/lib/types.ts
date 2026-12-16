@@ -1,5 +1,5 @@
 /** Shapes the API returns (see apps/api). */
-export type Role = 'VIEWER' | 'CREATOR' | 'ADVERTISER' | 'MODERATOR' | 'ADMIN';
+export type Role = 'VIEWER' | 'CREATOR' | 'ADVERTISER' | 'MODERATOR' | 'ADMIN' | 'PARTNER';
 
 export interface ChannelInfo {
   id: string; handle: string; name: string; description: string | null; avatarUrl: string | null; /** The Space shows its owner's profile picture (it has none of its own). */ avatarFromProfile?: boolean; bannerUrl: string | null;

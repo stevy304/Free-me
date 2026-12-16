@@ -9,6 +9,8 @@ export interface Inputs {
   screen: HTMLVideoElement | null;
   media: HTMLVideoElement | HTMLImageElement | null;
   guests: HTMLVideoElement[];
+  /** Podcast: the show's sound, as bar heights from 0 to 1 (low to high frequencies). */
+  levels?: number[];
 }
 /** Whether a graphic is on, and since when (performance.now() ms): its in or out animation runs from that moment. */
 export interface Vis { on: boolean; at: number }
@@ -119,6 +121,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, scene: SceneDef, g: Gra
       if (feeds.length) tiles(ctx, feeds, 32, 40, W - 64, H - 130, 12); else source(ctx, 'camera', inputs, 0, 0, W, H);
       break;
     }
+    case 'podcast': podcast(ctx, scene, g, inputs, now); break;
     case 'card': {
       ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
       ctx.fillStyle = g.brand.accent; ctx.fillRect(W / 2 - 60, 250, 120, 6);
@@ -295,13 +298,72 @@ function ticker(ctx: CanvasRenderingContext2D, g: Graphics, now: number) {
   }
 }
 
+/**
+ * An audio show: the cover (an image added in Sources, or the logo) large and blurred behind, sharp in a rounded
+ * square, the show's name and episode, and live sound bars that move with the voices. With the camera chosen as the
+ * main source, a small camera circle sits on the cover (a "video podcast").
+ */
+function podcast(ctx: CanvasRenderingContext2D, scene: SceneDef, g: Graphics, inputs: Inputs, now: number) {
+  const cover: Drawable | null = (inputs.media instanceof HTMLImageElement ? inputs.media : null) ?? image(g.logo.src);
+  if (cover) { ctx.save(); ctx.filter = 'blur(40px) brightness(0.45)'; place(ctx, cover, -60, -60, W + 120, H + 120, 'cover', ''); ctx.restore(); }
+  else {
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, g.brand.primary); bg.addColorStop(1, '#050d0c');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(0, 0, W, H);
+  // Cover art.
+  const size = 380, cx = 96, cy = (H - size) / 2 - 20;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12;
+  ctx.fillStyle = g.brand.primary; roundRect(ctx, cx, cy, size, size, 28); ctx.fill(); ctx.restore();
+  if (cover) place(ctx, cover, cx, cy, size, size, 'cover', '', 28);
+  else {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 14; ctx.lineCap = 'round';
+    const mx = cx + size / 2, my = cy + size / 2 - 20;
+    roundRect(ctx, mx - 40, my - 90, 80, 140, 40); ctx.stroke();
+    ctx.beginPath(); ctx.arc(mx, my + 10, 80, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(mx, my + 90); ctx.lineTo(mx, my + 130); ctx.stroke(); ctx.restore();
+  }
+  // Video podcast: the host's camera in a circle on the cover's corner.
+  if (scene.main === 'camera' && inputs.camera && inputs.camera.videoWidth) {
+    const r = 92, px = cx + size - r + 24, py = cy + size - r + 24;
+    ctx.save(); ctx.beginPath(); ctx.arc(px, py, r + 6, 0, Math.PI * 2); ctx.fillStyle = g.brand.accent; ctx.fill();
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.clip();
+    place(ctx, inputs.camera, px - r, py - r, r * 2, r * 2, 'cover', ''); ctx.restore();
+  }
+  // Words.
+  const tx = cx + size + 72, tw = W - tx - 72;
+  ctx.fillStyle = g.brand.accent; ctx.font = '800 22px system-ui, sans-serif';
+  const pulse = 0.6 + 0.4 * Math.abs(Math.sin(now / 500));
+  ctx.save(); ctx.globalAlpha = pulse; ctx.beginPath(); ctx.arc(tx + 9, cy + 32, 9, 0, Math.PI * 2); ctx.fillStyle = '#ff3b30'; ctx.fill(); ctx.restore();
+  ctx.fillText('LIVE PODCAST', tx + 28, cy + 40);
+  ctx.fillStyle = '#ffffff'; ctx.font = '800 56px system-ui, sans-serif';
+  const words = (scene.card.title || 'Getplay Podcast').split(/\s+/);
+  const lines: string[] = []; let line = '';
+  for (const w of words) { const next = line ? `${line} ${w}` : w; if (ctx.measureText(next).width > tw && line) { lines.push(line); line = w; } else line = next; }
+  if (line) lines.push(line);
+  lines.slice(0, 2).forEach((l, i) => ctx.fillText(l, tx, cy + 112 + i * 64, tw));
+  if (scene.card.subtitle) { ctx.fillStyle = 'rgba(255,255,255,0.78)'; ctx.font = '500 28px system-ui, sans-serif'; ctx.fillText(scene.card.subtitle, tx, cy + 112 + Math.min(2, lines.length) * 64 + 8, tw); }
+  // Sound bars, mirrored around a centre line.
+  const bars = 40, gap = 6, bw = (tw - gap * (bars - 1)) / bars, base = cy + size - 70;
+  const lv = inputs.levels ?? [];
+  for (let i = 0; i < bars; i++) {
+    const v = lv.length ? lv[Math.floor(i / bars * lv.length)] ?? 0 : 0;
+    const idle = 0.04 + 0.03 * Math.sin(now / 300 + i * 0.6);
+    const h = Math.max(6, (Math.max(v, idle)) * 150);
+    const grad = ctx.createLinearGradient(0, base - h / 2, 0, base + h / 2);
+    grad.addColorStop(0, g.brand.accent); grad.addColorStop(1, '#ffffff');
+    ctx.fillStyle = grad; roundRect(ctx, tx + i * (bw + gap), base - h / 2, bw, h, bw / 2); ctx.fill();
+  }
+}
+
 /** Draws the outgoing frame over the new one, `p` going 0 → 1 during the transition. */
 export function drawTransition(ctx: CanvasRenderingContext2D, old: HTMLCanvasElement, kind: Transition, p: number) {
   const q = ease(p);
   ctx.save();
-  if (kind === 'fade') { ctx.globalAlpha = 1 - p; ctx.drawImage(old, 0, 0); }
-  else if (kind === 'slide') ctx.drawImage(old, -q * W, 0);
-  else if (kind === 'wipe') { ctx.beginPath(); ctx.rect(q * W, 0, W - q * W, H); ctx.clip(); ctx.drawImage(old, 0, 0); }
+  if (kind === 'fade') { ctx.globalAlpha = 1 - p; ctx.drawImage(old, 0, 0, W, H); }
+  else if (kind === 'slide') ctx.drawImage(old, -q * W, 0, W, H);
+  else if (kind === 'wipe') { ctx.beginPath(); ctx.rect(q * W, 0, W - q * W, H); ctx.clip(); ctx.drawImage(old, 0, 0, W, H); }
   ctx.restore();
   if (kind === 'wipe' && q > 0 && q < 1) { ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fillRect(q * W - 3, 0, 6, H); }
 }

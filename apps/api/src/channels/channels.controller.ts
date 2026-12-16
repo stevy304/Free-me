@@ -15,7 +15,7 @@ import { publicChannel } from '../users/serialize';
 import { PUBLIC_VIDEO, videoCard } from '../catalog/serialize';
 import { CreateChannelDto, UpdateChannelDto } from './channels.dto';
 import { MediaUrls } from '../videos/media-urls';
-import { hasPremiumAccess } from '../billing/billing';
+import { hasPremiumAccess, isPartner } from '../billing/billing';
 
 @ApiTags('channels')
 @Controller('channels')
@@ -36,7 +36,7 @@ export class ChannelsController {
   @ApiOperation({ summary: 'Create my channel (one per account); makes the account a creator when approval is off, otherwise uploading needs an invitation or approval' })
   async create(@CurrentAuth() auth: AuthContext, @Body() body: CreateChannelDto, @Req() req: AppRequest) {
     await this.limits.consume(`channel:create:${auth.user.id}`, 10, 3600);
-    const problem = handleProblem(body.handle);
+    const problem = handleProblem(body.handle, { partner: isPartner(auth.user) });
     if (problem) throw new BadRequestException(problem);
     if (body.country && !isCountryCode(body.country)) throw new BadRequestException('Choose a country from the list.');
     if (body.defaultLanguage && !isLanguageCode(body.defaultLanguage)) throw new BadRequestException('Choose a language from the list.');

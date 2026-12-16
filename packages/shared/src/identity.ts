@@ -13,18 +13,25 @@ export const RESERVED_HANDLES = new Set([
   'advertise', 'ads', 'payments', 'payouts', 'security', 'staff', 'team',
 ]);
 
+/**
+ * Official partner Spaces: kept for the partner's own account (the PARTNER role, given by an administrator), so
+ * nobody else can open a Space under the name first.
+ */
+export const PARTNER_HANDLES = new Set(['agasobanuyekacu']);
+
 /** Lower-cases and trims a handle the way it is stored; "@Name" and "name" are the same handle. */
 export function normalizeHandle(input: string): string {
   return input.trim().replace(/^@+/, '').toLowerCase();
 }
 
 /** Why a handle cannot be used, or null when it can. */
-export function handleProblem(input: string): string | null {
+export function handleProblem(input: string, opts: { partner?: boolean } = {}): string | null {
   const h = normalizeHandle(input);
   if (h.length < HANDLE_MIN || h.length > HANDLE_MAX) return `A handle has ${HANDLE_MIN} to ${HANDLE_MAX} characters.`;
   if (!HANDLE_PATTERN.test(h)) return 'Use letters, numbers, dots, underscores or hyphens, starting and ending with a letter or number.';
   if (/[._-]{2}/.test(h)) return 'Do not put two dots, underscores or hyphens next to each other.';
   if (RESERVED_HANDLES.has(h)) return 'This handle is reserved.';
+  if (PARTNER_HANDLES.has(h) && !opts.partner) return 'This handle is kept for a Getplay partner.';
   return null;
 }
 
@@ -38,8 +45,11 @@ export const OTP_LENGTH = 6;
 export const OTP_TTL_MINUTES = 10;
 export const OTP_MAX_ATTEMPTS = 5;
 
-/** Roles. Everyone is a VIEWER; CREATOR comes with a channel, ADVERTISER with an advertiser account. */
-export const ROLES = ['VIEWER', 'CREATOR', 'ADVERTISER', 'MODERATOR', 'ADMIN'] as const;
+/**
+ * Roles. Everyone is a VIEWER; CREATOR comes with a channel, ADVERTISER with an advertiser account. PARTNER: an
+ * official partner Space (no upload, size or storage limits, every quality at once, Live Studio).
+ */
+export const ROLES = ['VIEWER', 'CREATOR', 'ADVERTISER', 'MODERATOR', 'ADMIN', 'PARTNER'] as const;
 export type RoleName = (typeof ROLES)[number];
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;

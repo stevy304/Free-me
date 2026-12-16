@@ -11,6 +11,7 @@ export interface LiveStreamSettings {
   id: string; title: string; description: string | null; visibility: 'PUBLIC' | 'UNLISTED'; scheduledFor: string | null;
   chat: { mode: 'everyone' | 'followers' | 'off'; slowModeSeconds: number }; captionsEnabled: boolean;
   saveReplay?: boolean; replayVisibility?: 'PUBLIC' | 'UNLISTED' | 'PRIVATE'; latencyMode?: 'normal' | 'low';
+  format?: 'video' | 'podcast'; quality?: number;
 }
 
 const SLOW = [0, 5, 10, 30, 60, 120];
@@ -29,6 +30,7 @@ export function LiveSettings({ stream, live, onSaved, narrow = false, tools = tr
     description: stream.description ?? '', visibility: stream.visibility, scheduledFor: toLocalInput(stream.scheduledFor),
     chatMode: stream.chat.mode, slowModeSeconds: stream.chat.slowModeSeconds, captionsEnabled: stream.captionsEnabled,
     saveReplay: stream.saveReplay ?? true, replayVisibility: stream.replayVisibility ?? 'PRIVATE', latencyMode: stream.latencyMode ?? 'normal',
+    format: stream.format ?? 'video', quality: stream.quality ?? 720,
   }));
   // Full-width fields span both columns; in the narrow (one-column) layout a span would add a second column.
   const span = narrow ? '' : 'sm:col-span-2';
@@ -40,8 +42,8 @@ export function LiveSettings({ stream, live, onSaved, narrow = false, tools = tr
   const save = async () => {
     setBusy(true); setError(null); setNote(null);
     try {
-      const { scheduledFor, visibility, ...editable } = f;
-      await api('/hub/live', { method: 'PATCH', body: { ...editable, ...(!live ? { visibility, ...(scheduledFor !== toLocalInput(stream.scheduledFor) ? { scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : null } : {}) } : {}) } });
+      const { scheduledFor, visibility, format, quality, ...editable } = f;
+      await api('/hub/live', { method: 'PATCH', body: { ...editable, ...(!live ? { visibility, format, quality, ...(scheduledFor !== toLocalInput(stream.scheduledFor) ? { scheduledFor: scheduledFor ? new Date(scheduledFor).toISOString() : null } : {}) } : {}) } });
       setNote(live ? 'Saved. Viewers see the change now.' : 'Saved.'); onSaved();
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
   };
@@ -52,6 +54,27 @@ export function LiveSettings({ stream, live, onSaved, narrow = false, tools = tr
     <section aria-labelledby="live-settings" className="rounded-3xl border border-line bg-elevated p-4 sm:p-5">
       <h2 id="live-settings" className="flex items-center gap-2 font-display text-[18px] font-bold"><Icon.Settings size={20} />Stream settings</h2>
       <div className={`mt-3 grid gap-3 ${narrow ? '' : 'sm:grid-cols-2'}`}>
+        <fieldset className={`block ${span}`} disabled={live}>
+          <legend className={label}>What you are streaming</legend>
+          <div className="mt-1 grid grid-cols-2 gap-2">
+            {([['video', 'Video show', 'Camera, screen, guests and graphics', Icon.Camera], ['podcast', 'Audio podcast', 'Cover picture and live sound waves; listeners can save data with Listen only', Icon.Mic]] as const).map(([id, name, hint, Glyph]) => (
+              <button key={id} type="button" aria-pressed={f.format === id} onClick={() => set('format', id)}
+                className={`rounded-2xl border p-3 text-left disabled:opacity-60 ${f.format === id ? 'border-brand bg-brand-soft' : 'border-line hover:bg-surface'}`}>
+                <span className="flex items-center gap-2 text-[14px] font-semibold"><Glyph size={18} />{name}</span>
+                <span className="mt-0.5 block text-[12px] text-muted">{hint}</span>
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        {f.format === 'video' && (
+          <label className={`block ${span}`}><span className={label}>Top quality</span>
+            <select className={select} value={f.quality} onChange={(e) => set('quality', Number(e.target.value))} disabled={live}>
+              <option value={1080}>1080p Full HD: viewers also get 720p and 360p</option>
+              <option value={720}>720p HD: lighter for your upload connection</option>
+            </select>
+            <span className="mt-1 block text-[12px] text-muted">{live ? 'Change it before you go live.' : 'For 1080p, send at least 6 Mbps (check your upload speed).'}</span>
+          </label>
+        )}
         <label className={`block ${span}`}><span className={label}>Description</span>
           <textarea className={`mt-1 min-h-[84px] ${inputClass} py-2`} value={f.description} maxLength={2000} onChange={(e) => set('description', e.target.value)} placeholder="What this stream is about, links, who is on" />
         </label>

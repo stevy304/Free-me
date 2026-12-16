@@ -22,7 +22,7 @@ import { AdminAdNetworks } from './AdminAdNetworks';
 
 interface UserRow { id: string; email: string; roles: Role[]; status: string; createdAt: string; lastLoginAt: string | null; displayName: string | null; channelHandle: string | null }
 interface AuditRow { id: string; action: string; entityType: string; entityId: string | null; ipAddress: string | null; createdAt: string; actorEmail: string | null; detailsJson: string | null }
-const EDITABLE: Role[] = ['MODERATOR', 'ADVERTISER', 'ADMIN'];
+const EDITABLE: Role[] = ['MODERATOR', 'ADVERTISER', 'ADMIN', 'PARTNER'];
 
 /** Accounts (roles, suspension) and the audit log. Every change is checked and recorded by the API. */
 export function AdminConsole({ selfId }: { selfId: string }) {

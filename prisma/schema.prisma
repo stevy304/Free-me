@@ -16,6 +16,8 @@ enum Role {
   ADVERTISER
   ADMIN
   MODERATOR
+  /// An official partner Space (e.g. @agasobanuyekacu): no upload, size or storage limits; every quality at once; Live Studio.
+  PARTNER
 }
 
 enum UserStatus {
@@ -1192,6 +1194,10 @@ model LiveStream {
   replayVisibility     Visibility @default(PRIVATE)
   /// "normal" (about 10-15 s behind, steadiest on weak connections) or "low" (about 4-6 s, for talking with chat)
   latencyMode          String     @default("normal")
+  /// "video", or "podcast": an audio show (cover art and a sound visualizer on screen, and an audio-only stream for listeners)
+  format               String     @default("video")
+  /// Top quality of a browser broadcast: 720 or 1080 (Premium and partner Spaces)
+  quality              Int        @default(720)
   /// Encoder rehearsal is private until the creator explicitly publishes it.
   finalizedAt          DateTime?
   encoderConnectedAt   DateTime?

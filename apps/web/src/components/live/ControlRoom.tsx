@@ -9,7 +9,7 @@ import { api } from '@/lib/client-api';
 import { getSocket } from '@/lib/realtime';
 import { guestPeer, type GuestSignal } from './guest-peer';
 import { drawFrame, drawTransition, H, newTiming, syncTiming, W, type Inputs, type Timing, type Transition } from './studio/compose';
-import { ANIMS, cloneGraphics, cloneScene, LAYOUTS, loadShow, LOOPS, readImage, saveShow, SOURCES, type Anim, type Corner, type Graphics, type Layout, type Loop, type LowerStyle, type SceneDef, type SourceId } from './studio/model';
+import { ANIMS, cloneGraphics, cloneScene, LAYOUTS, loadShow, LOOPS, podcastScene, readImage, saveShow, SOURCES, type Anim, type Corner, type Graphics, type Layout, type Loop, type LowerStyle, type SceneDef, type SourceId } from './studio/model';
 
 type Guest = { id: string; stream: MediaStream | null; onAir: boolean };
 type Cue = { id: number; name: string; sceneId: string; graphics: Graphics };
@@ -22,6 +22,8 @@ const TRANSITIONS: Transition[] = ['cut', 'fade', 'slide', 'wipe'];
 /** Whether a scene shows a source (so its sound is heard while that scene is on air). */
 function uses(s: SceneDef, id: SourceId) {
   if (s.layout === 'card') return false;
+  // A podcast is heard with its co-hosts (guests) and, if picked as its picture, the camera or the media file.
+  if (s.layout === 'podcast') return id === 'guests' || s.main === id;
   if (s.layout === 'grid') return id === 'camera' || id === 'guests';
   return s.main === id || (s.layout !== 'solo' && s.second === id);
 }
@@ -37,6 +39,7 @@ function LayoutIcon({ layout }: { layout: Layout }) {
       {layout === 'pip' && <><rect x="2" y="2" width="28" height="14" rx="1.5" className={box} opacity=".45" /><rect x="19" y="9" width="10" height="6" rx="1" className={box} /></>}
       {layout === 'side' && <><rect x="2" y="3" width="13" height="12" rx="1.5" className={box} /><rect x="17" y="3" width="13" height="12" rx="1.5" className={box} /></>}
       {layout === 'grid' && <><rect x="3" y="2" width="12" height="6.5" rx="1" className={box} /><rect x="17" y="2" width="12" height="6.5" rx="1" className={box} /><rect x="3" y="9.5" width="12" height="6.5" rx="1" className={box} /><rect x="17" y="9.5" width="12" height="6.5" rx="1" className={box} /></>}
+ {layout === 'podcast' && <><rect x="3" y="3" width="11" height="11" rx="2" className={box} />{[0, 1, 2, 3, 4].map((i) => <rect key={i} x={17 + i * 2.6} y={9 - [2, 4, 3, 5, 2][i]} width="1.6" height={[2, 4, 3, 5, 2][i] * 2} rx=".8" className={box} />)}</>}
       {layout === 'card' && <><rect x="9" y="6" width="14" height="2.5" rx="1" className={box} /><rect x="12" y="10" width="8" height="1.6" rx=".8" className={box} /></>}
     </svg>
   );
@@ -47,16 +50,19 @@ function LayoutIcon({ layout }: { layout: Layout }) {
  * layouts, graphics (logo, animated lower third, ticker, clock), transitions, an audio mixer, guests over WebRTC,
  * a rundown, and recording the program to this computer. `basic` is the free co-stream: one program, up to 2 guests.
  */
-export function ControlRoom({ streamId, basic, host, capture, active, sources, chat, health, externalPreview, external = false, cameraOn = false, microphoneOn = false, deviceBusy = false, onCameraToggle, onMicrophoneToggle }: {
-  streamId: string; basic: boolean; host: MediaStream | null;
+export function ControlRoom({ streamId, basic, host, capture, active, sources, chat, health, externalPreview, external = false, cameraOn = false, microphoneOn = false, deviceBusy = false, onCameraToggle, onMicrophoneToggle, quality = 720, format = 'video' }: {
+  streamId: string; basic: boolean; quality?: number; format?: 'video' | 'podcast'; host: MediaStream | null;
   capture: RefObject<(() => Promise<{ stream: MediaStream; stop: () => void }>) | null>; active: boolean; sources?: ReactNode; chat?: ReactNode; health?: ReactNode; externalPreview?: ReactNode; external?: boolean; cameraOn?: boolean; microphoneOn?: boolean; deviceBusy?: boolean; onCameraToggle?: () => void; onMicrophoneToggle?: () => void;
 }) {
   const [guests, setGuests] = useState<Guest[]>([]);
   const [invite, setInvite] = useState('');
   const [status, setStatus] = useState('');
-  const [show] = useState(loadShow);
+  // A show saved before podcasts existed gets the Podcast scene; a podcast starts on it.
+  const [show] = useState(() => { const saved = loadShow(); return saved.scenes.some((x) => x.layout === 'podcast') ? saved : { ...saved, scenes: [...saved.scenes, podcastScene()] }; });
   const [scenes, setScenes] = useState<SceneDef[]>(show.scenes);
-  const initialScene = show.scenes.find((s) => s.layout === 'solo' && s.main === 'camera') ?? show.scenes[0];
+  const initialScene = (format === 'podcast' ? show.scenes.find((s) => s.layout === 'podcast') : null) ?? show.scenes.find((s) => s.layout === 'solo' && s.main === 'camera') ?? show.scenes[0];
+  /** 1080p shows are composed at 1920×1080 (the drawing is scaled), others at 1280×720. */
+  const outScale = !basic && format === 'video' && quality >= 1080 ? 1.5 : 1;
   const [previewId, setPreviewId] = useState(initialScene.id);
   const [program, setProgram] = useState<SceneDef>(() => cloneScene(initialScene));
   const [programGuests, setProgramGuests] = useState<string[]>([]);
@@ -180,6 +186,8 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
     let destination: MediaStreamAudioDestinationNode | undefined;
     let lastMeter = 0;
     let lastThumbnail = 0;
+    const spectrum = new Array<number>(48).fill(0);
+    const bins = new Uint8Array(128);
 
     const stop = () => { captured?.getTracks().forEach((track) => track.stop()); captured = undefined; };
     const readyAudio = async () => {
@@ -282,12 +290,23 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
         }
       }
       if (sample) { lastMeter = meterAt; setLevels(nextLevels); }
+      // Podcast sound bars: the loudest heard source in each frequency band, falling back slowly like a VU meter.
+      if (audio && showing.layout === 'podcast') {
+        for (let i = 0; i < spectrum.length; i++) spectrum[i] *= 0.82;
+        for (const input of inputs.values()) {
+          if (input.gain.gain.value <= 0) continue;
+          input.meter.getByteFrequencyData(bins);
+          for (let i = 0; i < spectrum.length; i++) spectrum[i] = Math.max(spectrum[i], (bins[1 + Math.floor(i * 40 / spectrum.length)] ?? 0) / 255);
+        }
+      }
 
       const inputsFor = (ids: string[]): Inputs => ({
         camera: elements.get('host') ?? null, screen: elements.get('screen') ?? null,
-        media: mediaEl.current, guests: ids.flatMap((id) => elements.get(id) ?? []),
+        media: mediaEl.current, guests: ids.flatMap((id) => elements.get(id) ?? []), levels: spectrum,
       });
       const t = performance.now();
+      // The program is drawn in 1280×720 units and scaled to the canvas (1920×1080 for a 1080p show).
+      ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
       const programGraphics = s.basic ? { ...s.onAir, logo: { ...s.onAir.logo, show: false }, lower: { ...s.onAir.lower, show: false }, ticker: { ...s.onAir.ticker, show: false }, clock: { show: false } } : s.onAir;
       drawFrame(ctx, showing, programGraphics, inputsFor(programOn), s.basic ? noGraphics : programTiming.current, t);
       const tr = trans.current;
@@ -487,11 +506,16 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
       <label className="block text-[12px] font-semibold">Scene name<input className={field} value={scene.name} maxLength={40} onChange={(e) => updateScene({ name: e.target.value })} /></label>
       <div>
         <p className="text-[12px] font-semibold">Layout</p>
-        <div className="mt-1 grid grid-cols-5 gap-1" role="radiogroup" aria-label="Layout">
+        <div className="mt-1 grid grid-cols-6 gap-1" role="radiogroup" aria-label="Layout">
           {LAYOUTS.map((l) => <button key={l.id} type="button" role="radio" aria-checked={scene.layout === l.id} title={l.label} aria-label={l.label} onClick={() => updateScene({ layout: l.id })} className={`${styles.layoutBtn} ${scene.layout === l.id ? styles.layoutOn : ''}`}><LayoutIcon layout={l.id} /></button>)}
         </div>
       </div>
-      {scene.layout !== 'card' && scene.layout !== 'grid' && <label className="block text-[12px] font-semibold">{scene.layout === 'solo' ? 'Source' : 'Main source'}
+      {scene.layout === 'podcast' && <label className="block text-[12px] font-semibold">Picture
+        <select className={field} value={scene.main === 'camera' ? 'camera' : 'media'} onChange={(e) => updateScene({ main: e.target.value as SourceId })}>
+          <option value="media">Cover art: the image added in Sources (or your logo)</option>
+          <option value="camera">Cover art with my camera in a circle (video podcast)</option>
+        </select></label>}
+      {scene.layout !== 'card' && scene.layout !== 'grid' && scene.layout !== 'podcast' && <label className="block text-[12px] font-semibold">{scene.layout === 'solo' ? 'Source' : 'Main source'}
         <select className={field} value={scene.main} onChange={(e) => updateScene({ main: e.target.value as SourceId })}>{SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
       {(scene.layout === 'pip' || scene.layout === 'side') && <label className="block text-[12px] font-semibold">{scene.layout === 'pip' ? 'Corner picture' : 'Second source'}
         <select className={field} value={scene.second} onChange={(e) => updateScene({ second: e.target.value as SourceId })}>{SOURCES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>}
@@ -499,6 +523,10 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
         <label className="block text-[12px] font-semibold">Corner<select className={field} value={scene.pipCorner} onChange={(e) => updateScene({ pipCorner: e.target.value as Corner })}>{CORNERS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></label>
         <label className="block text-[12px] font-semibold">Size<input type="range" className="mt-2 w-full accent-[#21d9cb]" min={0.18} max={0.4} step={0.01} value={scene.pipSize} onChange={(e) => updateScene({ pipSize: Number(e.target.value) })} /></label>
       </div>}
+      {scene.layout === 'podcast' && <>
+        <label className="block text-[12px] font-semibold">Show name<input className={field} value={scene.card.title} maxLength={60} onChange={(e) => updateScene({ card: { ...scene.card, title: e.target.value } })} /></label>
+        <label className="block text-[12px] font-semibold">Episode or topic<input className={field} value={scene.card.subtitle} maxLength={90} onChange={(e) => updateScene({ card: { ...scene.card, subtitle: e.target.value } })} /></label>
+      </>}
       {scene.layout === 'card' && <>
         <label className="block text-[12px] font-semibold">Card title<input className={field} value={scene.card.title} maxLength={60} onChange={(e) => updateScene({ card: { ...scene.card, title: e.target.value } })} /></label>
         <label className="block text-[12px] font-semibold">Card subtitle<input className={field} value={scene.card.subtitle} maxLength={90} onChange={(e) => updateScene({ card: { ...scene.card, subtitle: e.target.value } })} /></label>
@@ -627,9 +655,9 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
         <header className={desk.cardHead}><h2>{external ? 'ENCODER PREVIEW' : active ? 'PROGRAM · ON AIR' : 'PROGRAM PREVIEW'}</h2><small>{external ? 'Owner monitor' : active ? program.name : 'Only you can see this'}</small></header>
         <div className={desk.picture}>
           <div className={desk.draft} hidden={!showDraft || external}><span>Next: {scene.name}</span><canvas aria-label="Scene preview" ref={preview} width={W} height={H} /></div>
-          <canvas aria-label="Broadcast output" ref={output} width={W} height={H} style={{ visibility: external ? 'hidden' : 'visible' }} />
+          <canvas aria-label="Broadcast output" ref={output} width={W * outScale} height={H * outScale} style={{ visibility: external ? 'hidden' : 'visible' }} />
           {external && <div className={desk.external}>{externalPreview}</div>}
-          {!external && !host && !screen && !media && program.layout !== 'card' && <div className={desk.placeholder}><Icon.Camera size={42} /><h3>Set up your camera</h3><p>Connect a webcam, USB capture card, or virtual camera using the Camera button below.</p></div>}
+          {!external && !host && !screen && !media && program.layout !== 'card' && program.layout !== 'podcast' && <div className={desk.placeholder}><Icon.Camera size={42} /><h3>Set up your camera</h3><p>Connect a webcam, USB capture card, or virtual camera using the Camera button below.</p></div>}
         </div>
         <div className={desk.toolbar}>
           {external ? <span className="text-xs text-[#a0bac3]">Control camera, sound and graphics in your external encoder.</span> : <>
@@ -638,7 +666,7 @@ export function ControlRoom({ streamId, basic, host, capture, active, sources, c
             <button type="button" aria-pressed={!!screen} onClick={() => screen ? (screen.getTracks().forEach((t) => t.stop()), setScreen(null)) : void shareScreen()}><Icon.ScreenShare size={17} />{screen ? 'Stop sharing' : 'Screen share'}</button>
             <button type="button" onClick={() => setPanel('Sources')}><Icon.Settings size={16} />Devices</button>
           </>}
-          <small>{external ? 'Muted monitor' : '720p · 30 fps output'}</small>
+          <small>{external ? 'Muted monitor' : format === 'podcast' ? 'Audio podcast · 192 kbps sound' : `${outScale > 1 ? '1080p' : '720p'} · 30 fps output`}</small>
         </div>
       </section>
       <div className={desk.middle}>

@@ -74,7 +74,8 @@ export function StudioLive({ basic = false }: { basic?: boolean }) {
       if (title.trim() && title.trim() !== st.stream.title) await api('/hub/live', { method: 'PATCH', body: { title: title.trim() } });
       const sock = await getSocket();
       const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-      const rec = new MediaRecorder(output.stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128_000 });
+      const rec = new MediaRecorder(output.stream, { ...(mimeType ? { mimeType } : {}), // A 1080p show sends 6 Mbps; a podcast's picture hardly moves, so its bits go to the sound.
+        videoBitsPerSecond: st.stream.format === 'podcast' ? 1_000_000 : (st.stream.quality ?? 720) >= 1080 ? 6_000_000 : 2_500_000, audioBitsPerSecond: st.stream.format === 'podcast' ? 192_000 : 128_000 });
       const r = await sock.timeout(15_000).emitWithAck('live:start', streamId);
       if (!r.ok) throw new Error(r.error ?? 'The stream could not start.');
       const pending: Blob[] = [];
@@ -285,7 +286,7 @@ export function StudioLive({ basic = false }: { basic?: boolean }) {
           <Link href="/live" aria-label="Browse live streams" title="Browse live"><Icon.Person size={23} /></Link>
           <button type="button" aria-label="Broadcast settings" title="Settings" onClick={() => openSettings()}><Icon.Settings size={23} /></button>
         </nav>
-        <ControlRoom streamId={st.stream.id} basic={basic} host={media} capture={capture} active={state === 'live'} sources={devicePanel}
+        <ControlRoom key={`${st.stream.format ?? 'video'}-${st.stream.quality ?? 720}`} streamId={st.stream.id} basic={basic} host={media} capture={capture} active={state === 'live'} sources={devicePanel} format={st.stream.format} quality={st.stream.quality}
           cameraOn={devices.cameraOn} microphoneOn={devices.microphoneOn} deviceBusy={devices.busy} onCameraToggle={devices.toggleCamera} onMicrophoneToggle={devices.toggleMicrophone}
           external={external} externalPreview={st.privatePreviewUrl ? <LiveVideo src={st.privatePreviewUrl} muted className="h-full w-full" /> : null}
           health={external ? <StreamHealth health={st.ingest} /> : browserHealth}

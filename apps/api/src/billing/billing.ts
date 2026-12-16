@@ -32,8 +32,12 @@ export function msisdn(raw: string, currency: string): string | null {
 }
 
 export const isPremium = (u: Pick<User, 'premiumUntil'>, now = new Date()) => !!u.premiumUntil && u.premiumUntil > now;
-/** Premium features (Live Studio, monetisation): members, and administrators, who can use everything. */
-export const hasPremiumAccess = (u: Pick<User, 'premiumUntil' | 'roles'>, now = new Date()) => isPremium(u, now) || u.roles.includes('ADMIN');
+/** Largest single upload for a partner Space: the most one stored object can hold (S3: 5 TiB). */
+export const PARTNER_MAX_UPLOAD_BYTES = 5 * 1024 ** 4;
+/** An official partner Space (the PARTNER role): no upload, size or storage limits, every quality at once. */
+export const isPartner = (u: Pick<User, 'roles'>) => u.roles.includes('PARTNER');
+/** Premium features (Live Studio, monetisation): members, partners, and administrators, who can use everything. */
+export const hasPremiumAccess = (u: Pick<User, 'premiumUntil' | 'roles'>, now = new Date()) => isPremium(u, now) || u.roles.includes('ADMIN') || isPartner(u);
 /**
  * Ad views a campaign priced per 1,000 views can get: in total (its budget) and per UTC day (spread evenly over the
  * days bought, so one campaign cannot take every slot). Null for older campaigns priced per day (no limit).

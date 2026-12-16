@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { hasPremiumAccess, recentUploads, uploadAccess, uploadsLastYear } from '../billing/billing';
+import { hasPremiumAccess, isPartner, PARTNER_MAX_UPLOAD_BYTES, recentUploads, uploadAccess, uploadsLastYear } from '../billing/billing';
 import { gb, spaceStorageBytes, storageQuota } from './storage-quota';
 import { effective, loadStored } from '../billing/settings';
 
@@ -73,13 +73,18 @@ export class UploadsController {
     const ext = extname(body.fileName).toLowerCase();
     const type = VIDEO_TYPES[ext];
     if (!type) throw new BadRequestException(`This file type is not supported. Upload ${Object.keys(VIDEO_TYPES).map((e) => e.slice(1).toUpperCase()).join(', ')}.`);
-    if (body.sizeBytes > this.config.media.maxUploadBytes) throw new BadRequestException(`Videos can be up to ${Math.floor(this.config.media.maxUploadBytes / 1024 ** 3)} GB.`);
+    // Partner Spaces upload any size the storage accepts (S3 objects go up to 5 TB).
+    const partner = isPartner(auth.user);
+    const maxBytes = partner ? PARTNER_MAX_UPLOAD_BYTES : this.config.media.maxUploadBytes;
+    if (body.sizeBytes > maxBytes) throw new BadRequestException(`Videos can be up to ${Math.floor(maxBytes / 1024 ** 3)} GB.`);
     const open = await this.prisma.video.count({ where: { channelId: channel.id, status: 'UPLOADING' } });
     if (open >= 20) throw new ConflictException('Finish or cancel your unfinished uploads first.');
     const title = body.fileName.slice(0, body.fileName.length - ext.length).replace(/[_]+/g, ' ').trim().slice(0, 100) || 'Untitled video';
-    const partSize = this.config.media.driver === 's3' && body.sizeBytes >= 4 * 1024 ** 3
+    const partSize = Math.max(this.config.media.driver === 's3' && body.sizeBytes >= 4 * 1024 ** 3
       ? Math.max(this.config.media.partBytes, 64 * 1024 ** 2)
-      : this.config.media.partBytes;
+      : this.config.media.partBytes,
+    // Multipart uploads have at most 10,000 parts: very large (partner) files use bigger parts.
+    Math.ceil(body.sizeBytes / 9_000 / 1024 ** 2) * 1024 ** 2);
     // Every channel can try Getplay with a few free uploads; after that, uploading needs the Creator pass (or Premium).
     if (!free) {
       // The prices in force: the environment, overridden by what administrators saved (as BillingService reads them).
@@ -102,9 +107,10 @@ export class UploadsController {
       }
     }
     // Daily limits count only uploads that can actually start (not refused ones).
-    await this.limits.consume(`upload:start:${auth.user.id}`, 100, 24 * 3600, 'You reached the daily upload limit. Try again tomorrow.');
+    // Partner Spaces have no daily caps.
+    if (!partner) await this.limits.consume(`upload:start:${auth.user.id}`, 100, 24 * 3600, 'You reached the daily upload limit. Try again tomorrow.');
     // New accounts start small: fewer uploads a day during their first week (abuse usually comes from fresh accounts).
-    if (auth.user.createdAt.getTime() > Date.now() - 7 * 24 * 3600_000) {
+    if (!partner && auth.user.createdAt.getTime() > Date.now() - 7 * 24 * 3600_000) {
       const n = this.config.safety.newAccountDailyUploads;
       await this.limits.consume(`upload:new:${auth.user.id}`, n, 24 * 3600, `New accounts can upload up to ${n} videos a day during their first week.`);
     }

@@ -1,6 +1,7 @@
 /* Getplay service worker: lets the app be installed, opens it instantly (like a chat app: the last copy of a page at
    once, then the fresh one), shows a friendly page offline, keeps the app's own files (scripts, styles, fonts, icons)
-   and shows push notifications. Videos and the API are never cached here. */
+   and shows push notifications. Videos and the API are not cached here, except the videos a paid member saved for
+   offline (kept by the page in OFFLINE_MEDIA, src/lib/offline.ts): those are answered from there. */
 const VERSION = 'fm-v3';
 const OFFLINE = '/offline';
 const STATIC = `${VERSION}-static`;
@@ -10,13 +11,33 @@ const PAGES = `${VERSION}-pages`;
 const INSTANT = /^\/(|moments|following|explore|trail|you|collections|hub|messages|premium)$/;
 /* A cached page older than this is not shown (it would look out of date): the network answers instead. */
 const MAX_AGE_MS = 7 * 86400 * 1000;
+/* Saved videos and the offline library page: kept across versions (never deleted on activate). */
+const OFFLINE_MEDIA = 'gp-offline-v1';
+const MEDIA = /\.(m3u8|m4s|mp4|ts|aac|m4a)$/;
+
+/** A saved video's playlist: the network when there is one (every quality), the saved copy otherwise. A segment: the saved copy first. */
+async function offlineMedia(req, playlist) {
+  const c = await caches.open(OFFLINE_MEDIA);
+  if (!playlist) { const hit = await c.match(req.url, { ignoreSearch: true }); if (hit) return hit; }
+  try {
+    const res = await fetch(req);
+    if (res.ok || !playlist) return res;
+    throw new Error(String(res.status));
+  } catch (e) {
+    const hit = await c.match(req.url, { ignoreSearch: true });
+    if (hit) return hit;
+    throw e;
+  }
+}
+/** The offline page: the copy kept with the saved videos (newest), else the one from install. */
+const offlinePage = async () => (await (await caches.open(OFFLINE_MEDIA)).match(new URL(OFFLINE, self.location.origin).href)) || caches.match(OFFLINE);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(STATIC).then((c) => c.addAll([OFFLINE, '/free-me.svg', '/icons/icon-192.png'])).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => !k.startsWith(VERSION) && k !== OFFLINE_MEDIA).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 /** Fetches a page and keeps a copy (with when it was fetched) for next time. */
@@ -41,6 +62,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (req.method !== 'GET') return;
+  // Video files: only a saved video is ever answered from the cache; the rest goes straight through.
+  if (MEDIA.test(url.pathname) && !req.headers.has('range')) {
+    event.respondWith(offlineMedia(req, url.pathname.endsWith('.m3u8')));
+    return;
+  }
   if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return; // API, media and other sites: straight to the network
   if (req.mode === 'navigate') {
     // The main pages: the kept copy at once, refreshed in the background (the app then updates what is on screen).
@@ -52,18 +78,18 @@ self.addEventListener('fetch', (event) => {
           event.waitUntil(fresh.catch(() => undefined));
           return hit;
         }
-        return fresh.catch(async () => (await c.match(req.url)) || caches.match(OFFLINE));
+        return fresh.catch(async () => (await c.match(req.url)) || offlinePage());
       }));
       return;
     }
     // Other pages: fresh from the network; the offline page when there is none.
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE)));
+    event.respondWith(fetch(req).catch(() => (url.pathname === OFFLINE ? offlinePage() : caches.match(OFFLINE).then(async (page) => (await offlinePage()) || page))));
     return;
   }
   // Build files never change under the same name: cache first.
   if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/') || url.pathname === '/free-me.svg') {
     event.respondWith(caches.open(STATIC).then(async (c) => {
-      const hit = await c.match(req);
+      const hit = (await c.match(req)) || (await caches.match(req));
       if (hit) return hit;
       const res = await fetch(req);
       if (res.ok) c.put(req, res.clone());

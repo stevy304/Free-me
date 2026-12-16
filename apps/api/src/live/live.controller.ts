@@ -19,6 +19,7 @@ import { encoderPlaylist } from './encoder-playlist';
 import { ingestHealth, type IngestSample } from './ingest-health';
 import { privateLivePrefix } from './sync';
 import { encoderCallback } from './encoder';
+import { AUDIO_PLAYLIST, LIVE_FORMATS, LIVE_QUALITIES, type LiveFormat } from './browser-hls';
 
 /** Live settings: every field optional; only those sent change. */
 class LiveSettingsDto {
@@ -31,6 +32,8 @@ class LiveSettingsDto {
   @ApiPropertyOptional() @ValidateIf((_, value) => value !== undefined) @IsBoolean() captionsEnabled?: boolean;
   @ApiPropertyOptional() @ValidateIf((_, value) => value !== undefined) @IsBoolean() saveReplay?: boolean;
   @ApiPropertyOptional({ enum: ['PUBLIC', 'UNLISTED', 'PRIVATE'] }) @ValidateIf((_, value) => value !== undefined) @IsIn(['PUBLIC', 'UNLISTED', 'PRIVATE']) replayVisibility?: 'PUBLIC' | 'UNLISTED' | 'PRIVATE';
+  @ApiPropertyOptional({ enum: LIVE_FORMATS, description: 'video, or podcast: an audio show (cover picture and sound visualizer, plus an audio-only stream for listeners)' }) @ValidateIf((_, value) => value !== undefined) @IsIn(LIVE_FORMATS) format?: LiveFormat;
+  @ApiPropertyOptional({ enum: LIVE_QUALITIES, description: 'Top quality of a browser broadcast' }) @ValidateIf((_, value) => value !== undefined) @IsInt() @IsIn([...LIVE_QUALITIES]) quality?: number;
   @ApiPropertyOptional({ enum: ['normal', 'low'], description: 'normal: about 10-15 s behind, steadiest; low: about 4-6 s, for talking with chat' }) @ValidateIf((_, value) => value !== undefined) @IsIn(['normal', 'low']) latencyMode?: 'normal' | 'low';
 }
 @ApiTags('live')
@@ -38,15 +41,18 @@ class LiveSettingsDto {
 export class LiveController {
   constructor(private readonly prisma: PrismaService, private readonly live: LiveService, @Inject(APP_CONFIG) private readonly config: AppConfig, @Inject(STORAGE) private readonly storage: Storage) {}
 
-  private playback(s: LiveStream) { return s.status === 'LIVE' ? `${this.config.media.publicBaseUrl}/live/${s.id}/${LIVE_PLAYLIST}` : null; }
+  private playback(s: LiveStream, playlist = LIVE_PLAYLIST) { return s.status === 'LIVE' ? `${this.config.media.publicBaseUrl}/live/${s.id}/${playlist}` : null; }
   private async view(s: LiveStream & { channel: Channel }) {
     return {
       id: s.id, title: s.title, status: s.status === 'PREVIEW' ? 'IDLE' : s.status, source: s.status === 'PREVIEW' ? null : s.source, startedAt: s.startedAt, endedAt: s.endedAt, playbackUrl: this.playback(s), viewers: s.status === 'LIVE' ? await this.live.viewers(s.id) : 0,
       peakViewers: s.peakViewers, replayVideoId: s.replayVideoId,
+      // A podcast from the browser studio also has its sound alone, for listeners on weak or costly data.
+      format: s.format === 'podcast' ? 'podcast' : 'video', quality: s.quality,
+      audioUrl: s.format === 'podcast' && s.source === 'browser' ? this.playback(s, AUDIO_PLAYLIST) : null,
       description: s.description, visibility: s.visibility, scheduledFor: s.scheduledFor,
       chat: { mode: s.chatMode, slowModeSeconds: s.slowModeSeconds }, captionsEnabled: s.captionsEnabled, latencyMode: s.latencyMode,
       poll: s.status === 'LIVE' ? await this.live.poll(s.id) : null,
-      channel: { handle: s.channel.handle, name: s.channel.name, avatarUrl: s.channel.avatarUrl, isVerified: s.channel.isVerified },
+      channel: { handle: s.channel.handle, name: s.channel.name, avatarUrl: s.channel.avatarUrl, isVerified: s.channel.isVerified, followerCount: s.channel.subscriberCount },
     };
   }
   private attempt<T>(fn: () => Promise<T>) { return fn().catch((e) => { if (e instanceof LiveError) throw new BadRequestException(e.message); throw e; }); }
@@ -75,11 +81,13 @@ export class LiveController {
 
   @Get('live/:id')
   @ApiOperation({ summary: 'One live stream (and the recent chat)' })
-  async one(@Param('id', ParseUUIDPipe) id: string) {
+  async one(@Param('id', ParseUUIDPipe) id: string, @CurrentAuth() auth: AuthContext | null) {
     const s = await this.prisma.liveStream.findUnique({ where: { id }, include: { channel: true } });
     if (!s) throw new NotFoundException('This live stream does not exist.');
     const replay = s.replayVideoId ? await this.prisma.video.findFirst({ where: { id: s.replayVideoId, status: 'READY', visibility: { in: ['PUBLIC', 'UNLISTED'] }, takenDownAt: null }, select: { id: true } }) : null;
-    return { stream: { ...(await this.view(s)), replayVideoId: replay?.id ?? null }, chat: s.status === 'LIVE' ? await this.live.recentChat(id) : [] };
+    const following = auth ? !!(await this.prisma.subscription.findUnique({ where: { userId_channelId: { userId: auth.user.id, channelId: s.channelId } }, select: { id: true } })) : false;
+    return { stream: { ...(await this.view(s)), replayVideoId: replay?.id ?? null }, chat: s.status === 'LIVE' ? await this.live.recentChat(id) : [],
+      viewer: { following, isOwner: auth?.user.id === s.channel.userId } };
   }
 
   @Get('hub/live')
@@ -152,6 +160,12 @@ export class LiveController {
     if (body.slowModeSeconds !== undefined) data.slowModeSeconds = body.slowModeSeconds;
     if (body.captionsEnabled !== undefined) data.captionsEnabled = body.captionsEnabled;
     if (body.latencyMode) data.latencyMode = body.latencyMode;
+    // What the show is and its top quality are set before going live (the encoder is started with them).
+    if (body.format !== undefined || body.quality !== undefined) {
+      if (s.status === 'LIVE' || s.status === 'PREVIEW') throw new BadRequestException('Change the format and quality before you go live.');
+      if (body.format) data.format = body.format;
+      if (body.quality) data.quality = body.quality;
+    }
     if (body.saveReplay !== undefined) data.saveReplay = body.saveReplay;
     if (body.replayVisibility) data.replayVisibility = body.replayVisibility;
     if (Object.keys(data).length) {

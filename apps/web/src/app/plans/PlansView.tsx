@@ -98,14 +98,14 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
           {price(plans.plus, t('plans.perMonth'))}
           {status(!!me?.plans.plus.active, me?.plans.plus.via === 'plus' ? t('plans.activeUntil', { date: until(me.plans.plus.until) }) : t('plans.included'))}
           {plans.plus?.prices?.d1 && plans.plus.prices.d7 && <p className="mt-1 text-[13px] font-semibold text-brand">{t('plans.byDay', { day: amount(plans.plus.prices.d1, plans.plus), week: amount(plans.plus.prices.d7, plans.plus) })}</p>}
-          <Perks items={[t('plans.plus1'), t('plans.plus2'), t('plans.plus3')]} />
+          <Perks items={[t('plans.plus1'), t('plans.plus2'), t('plans.offline'), t('plans.plus3')]} />
           <Choose onClick={() => choose('plus')} label={me?.plans.plus.via === 'plus' ? t('plans.addTime') : t('plans.getPlus')} />
         </Card>
 
         <Card title="Family & TV" tag={t('plans.familyTag')}>
           {plans.family && price(plans.family, t('plans.perMonth'))}
           {status(!!me?.plans.family.active, t('plans.activeUntil', { date: until(me?.plans.family.until ?? null) }))}
-          <Perks items={[t('plans.family1', { seats: plans.family?.seats ?? 4 }), t('plans.family2'), t('plans.family3')]} />
+          <Perks items={[t('plans.family1', { seats: plans.family?.seats ?? 4 }), t('plans.family2'), t('plans.offline'), t('plans.family3')]} />
           <Choose onClick={() => choose('family')} label={me?.plans.family.active ? t('plans.addTime') : t('plans.getFamily')} />
         </Card>
       </div>
@@ -127,7 +127,7 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
         <Card title="Pro" tag={t('plans.proTag')} badge highlight>
           {price(plans.premium, t('plans.perMonth'))}
           {status(!!me?.premium.active, t('plans.active'))}
-          <Perks items={[t('plans.pro1'), t('plans.pro2'), t('plans.pro3'), t('plans.pro4'), t('plans.pro5'), t('plans.pro6')]} />
+          <Perks items={[t('plans.pro1'), t('plans.pro2'), t('plans.pro3'), t('plans.pro4'), t('plans.pro5'), t('plans.pro6'), t('plans.offline')]} />
           <Link href="/premium" className="mt-4 flex h-11 items-center justify-center rounded-2xl bg-brand text-[14px] font-bold text-on-brand hover:bg-brand-strong">{t('plans.getPro')}</Link>
         </Card>
       </div>

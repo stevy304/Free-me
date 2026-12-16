@@ -6,5 +6,7 @@ export interface LiveInfo {
   chat?: { mode: 'everyone' | 'followers' | 'off'; slowModeSeconds: number };
   latencyMode?: 'normal' | 'low';
   poll?: Poll | null;
-  channel: { handle: string; name: string; avatarUrl: string | null; isVerified: boolean };
+  /** "podcast": an audio show; `audioUrl` is its sound alone (Listen only). */
+  format?: 'video' | 'podcast'; quality?: number; audioUrl?: string | null;
+  channel: { handle: string; name: string; avatarUrl: string | null; isVerified: boolean; followerCount?: number };
 }

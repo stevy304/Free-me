@@ -7,7 +7,7 @@ import { sourceKey } from '../media/keys';
 import type { Storage } from '../media/storage';
 import { publish, room } from '../realtime/publish';
 import { publicEncoderPlaylist } from './encoder-playlist';
-import { browserLiveMaster, browserRenditions } from './browser-hls';
+import { AUDIO_PLAYLIST, browserLadder, browserLiveMaster, type LiveFormat } from './browser-hls';
 
 /** Where a live stream's HLS lives in storage (served by the CDN like any public media). */
 export const livePrefix = (id: string) => `pub/live/${id}/`;
@@ -29,10 +29,17 @@ export class LiveSync {
   private publicPlaylist = '';
   get prefix() { return this.source === 'rtmp' ? privateLivePrefix(this.streamId) : livePrefix(this.streamId); }
   setPublicFrom(sequence: number | null) { this.publicFrom = sequence; }
-  constructor(private readonly storage: Storage, readonly streamId: string, readonly dir: string, private readonly source: 'browser' | 'rtmp' = 'rtmp') {}
+  private readonly ladder;
+  private readonly extra: string[];
+  constructor(private readonly storage: Storage, readonly streamId: string, readonly dir: string, private readonly source: 'browser' | 'rtmp' = 'rtmp',
+    private readonly show: { format?: LiveFormat; quality?: number } = {}) {
+    this.ladder = browserLadder(show.format, show.quality);
+    // A podcast's audio-only stream is published beside the master playlist (not inside it), for "Listen only".
+    this.extra = show.format === 'podcast' ? [AUDIO_PLAYLIST] : [];
+  }
 
   get replayPlaylist() {
-    return this.source === 'browser' ? browserRenditions.at(-1)!.playlist : LIVE_PLAYLIST;
+    return this.source === 'browser' ? this.ladder.at(-1)!.playlist : LIVE_PLAYLIST;
   }
 
   tick() {
@@ -42,9 +49,9 @@ export class LiveSync {
 
   private async sync() {
     if (this.source === 'rtmp') { await this.syncPlaylist(LIVE_PLAYLIST); await this.publishEncoder(); return; }
-    for (const { playlist } of browserRenditions) await this.syncPlaylist(playlist);
-    if (!this.masterPublished && browserRenditions.every(({ playlist }) => this.playlists.has(playlist))) {
-      await this.putPlaylist(LIVE_PLAYLIST, browserLiveMaster());
+    for (const playlist of [...this.ladder.map((r) => r.playlist), ...this.extra]) await this.syncPlaylist(playlist);
+    if (!this.masterPublished && this.ladder.every(({ playlist }) => this.playlists.has(playlist))) {
+      await this.putPlaylist(LIVE_PLAYLIST, browserLiveMaster(this.ladder, this.show.format === 'podcast' ? 15 : 30));
       this.masterPublished = true;
     }
   }
