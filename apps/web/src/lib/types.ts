@@ -21,7 +21,7 @@ export interface PayMethod { name: 'mtn_momo' | 'airtel_money' | 'flutterwave' |
 export interface PlanPrice { usdCents: number; months: number[]; standardUsdCents?: number; country?: string | null }
 export interface Plans { premium: PlanPrice; plus?: PlanPrice; family?: PlanPrice & { seats: number }; creatorPass?: PlanPrice & { freeVideos: number; videosPerYear?: number }; uploadMaxBytes?: number; ads: { usdCentsPer1000Views?: number; minBudgetUsdCents?: number; maxAdsPerVideo: number; billingUnit?: 'IMPRESSION'; creatorShareBps?: number; momentsCreatorShareBps?: number }; payoutMinimumUsdCents: number; methods: PayMethod[] }
 export interface Payment {
-  id: string; purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string | null; supportClearedAt?: string | null; method: PayMethod['name'] | 'credit'; status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; amount: string; currency: string; usdCents: number;
+  id: string; purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'SPACE_MEMBERSHIP' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string | null; supportClearedAt?: string | null; method: PayMethod['name'] | 'credit'; status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; amount: string; currency: string; usdCents: number;
   months: number | null; campaignId: string | null; checkoutUrl: string | null; failureReason: string | null; createdAt: string; paidAt: string | null;
   /** Manual payments: the code to write in the transfer, and the transaction id the payer gave. */
   reference?: string | null; payerReference?: string | null;
@@ -34,6 +34,15 @@ export interface VideoCardData {
   channel: { handle: string; name: string; avatarUrl: string | null; isVerified: boolean; badge?: 'verified' | 'premium' | null };
   /** Moments feed only: what is shown over the Moment. */
   moment?: MomentDetails | null;
+  /** A paid Space's members-only video (shown locked to everyone else). */
+  membersOnly?: boolean;
+}
+/** How a Space earns (MONETISATION.md): free (community pool, ads, Sparks) or paid (monthly membership). */
+export interface SpaceEarning { mode: 'FREE' | 'PAID'; priceUsdCents: number | null }
+export interface SpaceMembershipInfo {
+  mode: 'FREE' | 'PAID'; priceUsdCents: number | null; open: boolean; membersOnlyVideos: number; months: number[]; feeBps: number;
+  member: { until: string } | null;
+  owner?: { members: number | null; payoutReviewed: boolean; creatorCentsPerMonth: number | null };
 }
 export type MomentSound = { kind: 'original' } | { kind: 'named'; title: string } | { kind: 'licensed'; title: string; owner: string };
 export interface MomentDetails {

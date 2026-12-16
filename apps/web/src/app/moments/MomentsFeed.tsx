@@ -26,7 +26,7 @@ function Moment({ v, muted, setMuted, active, jump }: { v: VideoCardData; muted:
   useEffect(() => {
     // Opened from a card (a Space's Moments, search…): that source; swiped to in the feed: Moments.
     const from = sourceFor(v.id);
-    const tracker = new PlaybackCounts(v.id, from.source === 'direct' || from.source === 'external' ? { source: 'moments' } : from); counts.current = tracker;
+    const tracker = new PlaybackCounts(v.id, from.source === 'direct' || from.source === 'external' ? { source: 'moments' } : from, true); counts.current = tracker;
     const leave = () => { void tracker.flush(); };
     window.addEventListener('pagehide', leave);
     document.addEventListener('visibilitychange', leave);

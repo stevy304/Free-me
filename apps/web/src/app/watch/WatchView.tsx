@@ -22,12 +22,15 @@ import { useRealtime } from '@/lib/realtime';
 import { useLocalUpload } from '@/components/hub/UploadsContext';
 import { LocalPreview } from '@/components/hub/LocalPreview';
 import { mediaOrigin, warmUp } from '@/lib/warmup';
+import { JoinSpace } from '@/components/billing/JoinSpace';
 
 export interface WatchVideo extends VideoCardData {
   description: string | null; status: string; visibility: string; likeCount: number; commentCount: number; commentsOpen: boolean; playbackUrl: string | null; processingStage: string | null;
   /** Set when this viewer gets qualities up to this height only (higher ones come with Premium). */
   qualityLimit?: number | null;
   takenDownAt: string | null; storyboardUrl?: string | null; captions?: CaptionTrack[]; category: { name: string; slug: string } | null; channel: VideoCardData['channel'] & { followerCount: number };
+  /** Members-only (a paid Space) and this viewer is not a member: the picture and a Join button instead of the player. */
+  locked?: boolean; membership?: { priceUsdCents: number | null } | null;
 }
 export interface WatchViewer { signedIn: boolean; isOwner: boolean; following: boolean; saved: boolean; reaction: 'like' | 'dislike' | 'none'; resumeAt: number }
 
@@ -184,7 +187,18 @@ export function WatchView({ v, more, viewer: initialViewer }: { v: WatchVideo; m
   // An early connection to the CDN (DNS, TLS) before the player asks for the first segment.
   const cdn = mediaOrigin(v.playbackUrl);
   const waiting = <div className="grid aspect-video w-full place-items-center rounded-2xl bg-[#14110f] text-center text-[15px] text-[#b0a397]"><div><Icon.Spinner className="mx-auto mb-3 animate-spin" />{v.takenDownAt ? t('watch.removed') : v.processingStage ?? t('watch.processing')}</div></div>;
-  const player = !v.playbackUrl && local
+  const lockedPanel = (
+    <div className="relative grid aspect-video w-full place-items-center overflow-hidden rounded-2xl bg-[#14110f] text-center">
+      {v.thumbnailUrl && <img src={v.thumbnailUrl} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-40 blur-md" />}
+      <div className="relative px-6">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[rgb(20_17_15/0.7)] text-accent ring-1 ring-white/15"><Icon.Lock size={26} strokeWidth={2} /></span>
+        <p className="mt-3 font-display text-[18px] font-bold text-white sm:text-[22px]">For members of {v.channel.name}</p>
+        <p className="mx-auto mt-1 max-w-sm text-[13px] text-[#d8cdc0] sm:text-[14px]">Join the Space to watch this and every members-only video. Your payment goes to the creator.</p>
+        <div className="mt-4 flex justify-center"><JoinSpace handle={v.channel.handle} name={v.channel.name} compact onJoined={() => router.refresh()} /></div>
+      </div>
+    </div>
+  );
+  const player = v.locked ? lockedPanel : !v.playbackUrl && local
     ? <div><LocalPreview file={local} className="aspect-video w-full rounded-2xl bg-black object-contain" fallback={waiting} /><p role="status" className="mt-2 flex items-center gap-2 text-[13px] text-[#b0a397]"><Icon.Spinner size={14} className="animate-spin" />{t('watch.fromDevice')}</p></div>
     : v.playbackUrl
     ? <VideoPlayer key={v.id} src={v.playbackUrl} poster={v.thumbnailUrl} posterSmall={v.thumbnailSmallUrl} videoId={v.id} durationHint={v.durationSeconds} theater={theater} onTheater={toggleTheater} startAt={initialViewer.resumeAt} storyboard={v.storyboardUrl} captions={v.captions ?? []} markers={moments} withAds onProgress={progress} onEnded={ended} onPlayingChange={(p) => { setPlaying(p); if (p) setCountdown(null); }} />

@@ -6,7 +6,7 @@ import { currentTheme, setTheme } from './theme';
 import { setupPwa } from '@/lib/pwa';
 import type { Viewer } from '@/lib/types';
 import { ShellProvider } from './ShellContext';
-import type { Lang } from '@/i18n';
+import type { Lang, TextOverrides } from '@/i18n';
 import { MiniDock } from '@/components/player/MiniDock';
 import { Header } from './Header';
 import { MobileDock } from './MobileDock';
@@ -14,7 +14,7 @@ import { UploadsProvider } from '../hub/UploadsContext';
 import { UploadDialog } from '../hub/UploadDialog';
 import { startReach } from '@/lib/reach';
 
-export function AppShell({ viewer, locale, lang, children }: { viewer: Viewer | null; locale: string; lang: Lang; children: ReactNode }) {
+export function AppShell({ viewer, locale, lang, texts, children }: { viewer: Viewer | null; locale: string; lang: Lang; texts?: TextOverrides; children: ReactNode }) {
   // Keeps the theme right if React ever re-renders <html>, and follows the device when it switches light/dark.
   useEffect(() => {
     setTheme(currentTheme());
@@ -48,7 +48,7 @@ export function AppShell({ viewer, locale, lang, children }: { viewer: Viewer | 
     return () => window.removeEventListener('error', onError, true);
   }, []);
   return (
-    <ShellProvider viewer={viewer} locale={locale} lang={lang}>
+    <ShellProvider viewer={viewer} locale={locale} lang={lang} texts={texts}>
       <UploadsProvider>
         <Header />
         <main className="min-h-[calc(100dvh-4rem-1px)] pb-28 md:pb-10">{children}</main>

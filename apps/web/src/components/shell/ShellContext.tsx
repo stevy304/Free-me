@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { translator, type Lang, type T } from '@/i18n';
+import { setTextOverrides, translator, type Lang, type T, type TextOverrides } from '@/i18n';
 import type { Viewer } from '@/lib/types';
 
 interface Shell {
@@ -14,8 +14,9 @@ interface Shell {
 }
 const Ctx = createContext<Shell | null>(null);
 
-export function ShellProvider({ viewer, locale, lang, children }: { viewer: Viewer | null; locale: string; lang: Lang; children: ReactNode }) {
-  const value = useMemo(() => ({ viewer, locale, lang, t: translator(lang) }), [viewer, locale, lang]);
+export function ShellProvider({ viewer, locale, lang, texts, children }: { viewer: Viewer | null; locale: string; lang: Lang; texts?: TextOverrides; children: ReactNode }) {
+  // Administrators' words, as the server rendered with them (so the page does not change once it is interactive).
+  const value = useMemo(() => { setTextOverrides(texts); return { viewer, locale, lang, t: translator(lang) }; }, [viewer, locale, lang, texts]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

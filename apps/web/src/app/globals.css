@@ -94,6 +94,8 @@
 html, body { background: var(--bg); color: var(--text); }
 .dark .zigzag { background: linear-gradient(90deg, #c6ff3d, #ff3d81); height: 3px; border-radius: 3px; }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.03em; }
+/* No heading ends with one lonely word on its own line. */
+h1, h2, h3 { text-wrap: balance; }
 .dark h1, .dark h2, .dark h3, .dark .font-display { font-weight: 700; }
 body { -webkit-font-smoothing: antialiased; }
 ::selection { background: color-mix(in srgb, var(--brand) 30%, transparent); }

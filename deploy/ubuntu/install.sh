@@ -13,7 +13,8 @@
 #   sudo ROLE=media PRIVATE_IP=10.0.1.30 ./install.sh      # after copying /etc/freeme/freeme.env from the main server
 #
 # Common options: PRIVATE_SUBNET (10.0.1.0/24), ADMIN_SSH_FROM (address allowed to SSH; default: anywhere),
-# FREEME_REPO, FREEME_REF (git ref to install, default main), APP_NODES ("10.0.1.10 10.0.1.11").
+# FREEME_REPO, FREEME_REF (git ref to install, default main), APP_NODES ("10.0.1.10 10.0.1.11"),
+# PGBOUNCER=1 (connection pooling on the database server, for several app servers; see GROWTH.md).
 # Safe to run again: it updates packages, code and configuration in place.
 set -euo pipefail
 
@@ -117,6 +118,8 @@ CONF
   sudo -u postgres psql -qc "ALTER ROLE freeme PASSWORD '${DB_PASSWORD}';"
   sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='freeme'" | grep -q 1 || sudo -u postgres createdb -O freeme freeme
 
+  [ "${PGBOUNCER:-0}" = 1 ] && pgbouncer_setup
+
   log "Redis"
   sed -i -E "s/^#? ?bind .*/bind 127.0.0.1 ${PRIVATE_IP}/; s/^#? ?requirepass .*/requirepass ${REDIS_PASSWORD}/; s/^#? ?appendonly .*/appendonly yes/; s/^#? ?maxmemory-policy .*/maxmemory-policy noeviction/" /etc/redis/redis.conf
   grep -q '^requirepass' /etc/redis/redis.conf || echo "requirepass ${REDIS_PASSWORD}" >> /etc/redis/redis.conf
@@ -129,6 +132,35 @@ CONF
   [ -f /etc/freeme/backup.env ] || install -m 600 /dev/null /etc/freeme/backup.env
   echo "15 2 * * * root set -a; . /etc/freeme/backup.env; set +a; /usr/local/bin/freeme-backup >> /var/log/freeme-backup.log 2>&1" > /etc/cron.d/freeme-backup
   echo "Fill /etc/freeme/backup.env (DATABASE_URL, BACKUP_S3_URI, AWS_* , AWS_ENDPOINT_URL); see BACKUP-AND-RECOVERY.md."
+}
+
+# PgBouncer (PGBOUNCER=1): thousands of API connections share a few dozen PostgreSQL ones (transaction pooling).
+# Turn it on when you pass a few hundred connections: several app servers, or API_PROCESSES above 4. The app connects
+# to port 6432 with ?pgbouncer=true; migrations and backups keep the direct port 5432 (DATABASE_DIRECT_URL).
+pgbouncer_setup() {
+  log "PgBouncer"
+  apt-get install -yq pgbouncer
+  cat > /etc/pgbouncer/pgbouncer.ini <<CONF
+[databases]
+freeme = host=127.0.0.1 port=5432 dbname=freeme
+
+[pgbouncer]
+listen_addr = 127.0.0.1,${PRIVATE_IP}
+listen_port = 6432
+auth_type = scram-sha-256
+auth_file = /etc/pgbouncer/userlist.txt
+pool_mode = transaction
+max_client_conn = ${PGBOUNCER_MAX_CLIENTS:-4000}
+default_pool_size = ${PGBOUNCER_POOL:-40}
+reserve_pool_size = 10
+max_prepared_statements = 200
+server_idle_timeout = 60
+ignore_startup_parameters = extra_float_digits,options
+CONF
+  install -o postgres -g postgres -m 640 /dev/null /etc/pgbouncer/userlist.txt
+  printf '"freeme" "%s"\n' "${DB_PASSWORD}" > /etc/pgbouncer/userlist.txt
+  systemctl enable --now pgbouncer && systemctl restart pgbouncer
+  for ip in $APP_NODES ${MEDIA_NODE:-10.0.1.30}; do ufw allow from "$ip" to any port 6432 proto tcp; done
 }
 
 app() {
@@ -212,7 +244,12 @@ mainenv() {
   DB_PASSWORD=${DB_PASSWORD:-${cur:-$(openssl rand -hex 24)}}
   cur=$(sed -n 's|^REDIS_URL=redis://:\([^@]*\)@.*|\1|p' "$ENV_FILE"); [ "$cur" = CHANGE_ME ] && cur=
   REDIS_PASSWORD=${REDIS_PASSWORD:-${cur:-$(openssl rand -hex 24)}}
-  setenv DATABASE_URL "postgresql://freeme:${DB_PASSWORD}@${PRIVATE_IP}:5432/freeme"
+  if [ "${PGBOUNCER:-0}" = 1 ]; then
+    setenv DATABASE_URL "postgresql://freeme:${DB_PASSWORD}@${PRIVATE_IP}:6432/freeme?pgbouncer=true"
+    setenv DATABASE_DIRECT_URL "postgresql://freeme:${DB_PASSWORD}@${PRIVATE_IP}:5432/freeme"
+  else
+    setenv DATABASE_URL "postgresql://freeme:${DB_PASSWORD}@${PRIVATE_IP}:5432/freeme"
+  fi
   setenv REDIS_URL "redis://:${REDIS_PASSWORD}@${PRIVATE_IP}:6379"
   setenv APP_URL "https://${FREEME_DOMAIN}"
   grep -q '^SESSION_SECRET=.\{32,\}' "$ENV_FILE" || setenv SESSION_SECRET "$(openssl rand -hex 32)"
@@ -221,9 +258,9 @@ mainenv() {
 # Database schema (and the first data, once), before the API starts on new code.
 migrate() {
   log "Database schema"
-  sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && npx prisma migrate deploy'
+  sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && DATABASE_URL=${DATABASE_DIRECT_URL:-$DATABASE_URL} npx prisma migrate deploy'
   if [ ! -f /var/lib/freeme/.seeded ]; then
-    sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && npm run db:seed' && touch /var/lib/freeme/.seeded
+    sudo -u freeme bash -c 'cd /opt/freeme/app && set -a && . /etc/freeme/freeme.env && set +a && DATABASE_URL=${DATABASE_DIRECT_URL:-$DATABASE_URL} npm run db:seed' && touch /var/lib/freeme/.seeded
   fi
 }
 

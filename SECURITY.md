@@ -52,6 +52,7 @@ Views decide ad money, the Moments pool and who can join monetisation, so they a
   - not used before (each ticket counts once).
 
   The seconds a player reports are capped at twice the real time since its ticket.
+- **Moments** count like TikTok: a view as soon as playback starts (still with a genuine, unused ticket), and every replay (loop) counts again, at most `VIEW_MOMENT_LOOPS_PER_DAY` (20) per viewer and Moment a day. Opening it again sooner than one loop later is not a new view.
 - **Watch time:** each report after the view is checked against the real time since the last one, and is capped at
   the video's length per viewer every 6 hours.
 - **Invalid traffic** is recorded per video and day as "not valid" and never counted. Creators see the total in

@@ -20,7 +20,7 @@ interface Thread { id: string; other: Person; blocked: { byMe: boolean; byThem: 
  * once (realtime); a message the safety check refuses is not sent and the reason is shown.
  */
 export function Inbox({ initialId, to }: { initialId: string | null; to: string | null }) {
-  const { locale } = useShell();
+  const { locale, t } = useShell();
   const router = useRouter();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [active, setActive] = useState<string | null>(initialId);
@@ -81,12 +81,12 @@ export function Inbox({ initialId, to }: { initialId: string | null; to: string 
       {/* Conversations */}
       <aside className={`min-h-0 w-full flex-col rounded-none border-line bg-elevated sm:rounded-2xl sm:border lg:flex lg:w-[340px] lg:shrink-0 ${active ? 'hidden' : 'flex'}`}>
         <div className="px-5 pb-2 pt-5">
-          <h1 className="flex items-center gap-2 text-[22px] font-extrabold uppercase tracking-wide text-brand">Messages<span className="grid h-6 w-6 place-items-center rounded-md bg-brand text-on-brand"><Icon.Message size={15} /></span></h1>
+          <h1 className="flex items-center gap-2 font-display text-[26px] font-extrabold tracking-tight"><Icon.Message size={24} className="text-brand" />{t('messages.title')}</h1>
           <div className="imigongo mt-3" aria-hidden />
         </div>
         <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 pb-3">
           {!rows && <div className="grid place-items-center py-10"><Icon.Spinner className="animate-spin text-muted" /></div>}
-          {rows && rows.length === 0 && <p className="px-4 py-10 text-center text-[14px] text-muted">No messages yet. Open a Moment or a Space and press <b>Message</b> to start a conversation.</p>}
+          {rows && rows.length === 0 && <p className="px-4 py-10 text-center text-[14px] text-muted">{t('messages.empty')}</p>}
           {rows?.map((r) => (
             <button key={r.id} type="button" onClick={() => open(r.id)} className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left ${r.id === active ? 'bg-brand-soft' : 'hover:bg-surface'}`}>
               <Avatar name={r.other.name} src={r.other.avatarUrl} size={46} />

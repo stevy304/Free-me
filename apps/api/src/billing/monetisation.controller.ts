@@ -138,6 +138,7 @@ export class MonetisationController {
   @ApiOperation({ summary: 'Join the monetisation programme (Premium members with no recent removals)' })
   async join(@CurrentAuth() auth: AuthContext, @Req() req: AppRequest) {
     const ch = await this.channel(auth);
+    if (ch.earningMode === 'PAID') throw new ForbiddenException('Your Space is paid (members pay you directly). Switch it to free in Creator Hub → Money to share the community pool and ads instead.');
     const u = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.user.id } });
     if (!hasPremiumAccess(u)) throw new ForbiddenException('Monetisation is part of Premium. Upgrade to start earning from ads on your videos.');
     const strikes = await this.prisma.video.count({ where: { channelId: ch.id, takenDownAt: { gt: new Date(Date.now() - 90 * 86_400_000) } } });

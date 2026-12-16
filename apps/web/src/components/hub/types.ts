@@ -1,6 +1,6 @@
 export interface HubVideo {
   id: string; title: string; description: string | null; visibility: 'PUBLIC' | 'UNLISTED' | 'PRIVATE'; status: 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED' | 'FLAGGED' | 'SUSPENDED';
-  madeForKids: boolean; isShort: boolean; isPodcast?: boolean; isAd?: boolean; language: string | null; category: { slug: string; name: string } | null; tags: string[];
+  madeForKids: boolean; isShort: boolean; membersOnly?: boolean; isPodcast?: boolean; isAd?: boolean; language: string | null; category: { slug: string; name: string } | null; tags: string[];
   /** Moments: the sound used (null: original sound), and the series it is an episode of. */
   soundTitle?: string | null; seriesId?: string | null; episodeNumber?: number | null;
   durationSeconds: number; width: number | null; height: number | null; processingProgress: number; processingStage: string | null; processingError: string | null;

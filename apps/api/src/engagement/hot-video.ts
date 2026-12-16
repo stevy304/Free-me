@@ -1,4 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { isMember } from '../billing/billing';
 import type { PrismaService } from '../database/prisma.service';
 import type { AuthContext } from '../common/request';
 
@@ -13,7 +14,7 @@ import type { AuthContext } from '../common/request';
  */
 export interface HotVideo {
   id: string; status: string; visibility: string; takenDownAt: Date | null; reviewHoldAt: Date | null; safetyCheckedAt: Date | null;
-  hlsMasterKey: string | null; durationSeconds: number; ownerId: string;
+  hlsMasterKey: string | null; durationSeconds: number; ownerId: string; isShort: boolean; membersOnly: boolean; channelId: string;
 }
 const TTL_MS = 10_000;
 const MAX = 50_000;
@@ -22,8 +23,8 @@ const cache = new Map<string, { at: number; value: Promise<HotVideo | null> }>()
 export function hotVideo(prisma: Pick<PrismaService, 'video'>, id: string, now = Date.now()): Promise<HotVideo | null> {
   const hit = cache.get(id);
   if (hit && now - hit.at < TTL_MS) return hit.value;
-  const value = prisma.video.findUnique({ where: { id }, select: { id: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, hlsMasterKey: true, durationSeconds: true, channel: { select: { userId: true } } } })
-    .then((v) => (v ? { id: v.id, status: v.status, visibility: v.visibility, takenDownAt: v.takenDownAt, reviewHoldAt: v.reviewHoldAt, safetyCheckedAt: v.safetyCheckedAt, hlsMasterKey: v.hlsMasterKey, durationSeconds: v.durationSeconds, ownerId: v.channel.userId } : null));
+  const value = prisma.video.findUnique({ where: { id }, select: { id: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, hlsMasterKey: true, durationSeconds: true, isShort: true, membersOnly: true, channelId: true, channel: { select: { userId: true } } } })
+    .then((v) => (v ? { id: v.id, status: v.status, visibility: v.visibility, takenDownAt: v.takenDownAt, reviewHoldAt: v.reviewHoldAt, safetyCheckedAt: v.safetyCheckedAt, hlsMasterKey: v.hlsMasterKey, durationSeconds: v.durationSeconds, ownerId: v.channel.userId, isShort: v.isShort, membersOnly: v.membersOnly, channelId: v.channelId } : null));
   // A failed query is not remembered: the next request asks again.
   value.catch(() => { if (cache.get(id)?.value === value) cache.delete(id); });
   cache.delete(id);
@@ -52,5 +53,9 @@ export async function hotViewable(prisma: Pick<PrismaService, 'video'>, id: stri
   const v = await hotVideo(prisma, id);
   if (!v || v.status !== 'READY' || !v.hlsMasterKey) throw unavailable();
   if ((v.visibility === 'PRIVATE' || v.reviewHoldAt || !v.safetyCheckedAt) && v.ownerId !== auth?.user.id) throw unavailable();
+  if (v.membersOnly && v.ownerId !== auth?.user.id && !(await isMember(prisma as never, auth?.user.id, v.channelId))) throw membersOnly();
   return v;
 }
+
+/** A members-only video for someone who is not a member of its Space. */
+export const membersOnly = () => new ForbiddenException('This video is for members of the Space. Join to watch it.');

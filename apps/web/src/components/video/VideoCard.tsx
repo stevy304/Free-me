@@ -29,6 +29,7 @@ export function Thumbnail({ v, className = '', progress, title = false, rounded 
         : <div className="grid h-full w-full place-items-center text-faint"><Icon.Videos size={36} strokeWidth={1.2} /></div>}
       {v.preview && <HoverPreview preview={v.preview} />}
       {v.durationSeconds > 0 && <span className="facet-sm absolute left-2.5 top-2.5 bg-[rgb(20_17_15/0.82)] px-2 py-0.5 text-[12px] font-semibold text-[#f4ede3] backdrop-blur">{duration(v.durationSeconds)}</span>}
+      {v.membersOnly && <span className="facet-sm absolute right-2.5 top-2.5 inline-flex items-center gap-1 bg-[rgb(20_17_15/0.82)] px-2 py-0.5 text-[12px] font-semibold text-[#f4ede3] backdrop-blur"><Icon.Lock size={12} strokeWidth={2.4} className="text-accent" />Members</span>}
       {progress !== undefined && progress > 0 && <ProgressRing progress={progress} />}
       {title && (
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgb(20_17_15/0.85)] via-[rgb(20_17_15/0.45)] to-transparent px-4 pb-3.5 pt-12">

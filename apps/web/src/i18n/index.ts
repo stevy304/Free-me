@@ -38,11 +38,24 @@ export function pickLang(cookie: string | undefined, account: string | null | un
 
 export type T = (key: Key, vars?: Record<string, string | number>) => string;
 
-/** `t('home.left', { time: '3:20' })` in one language, with English for anything not yet translated. */
+/** Words administrators changed (Administration → Words), per language: they win over the built-in dictionaries. */
+export type TextOverrides = Partial<Record<Lang, Record<string, string>>>;
+let OVERRIDES: TextOverrides = {};
+/** Replaces the administrators' words (from GET /api/texts): on the server per process, in the browser per page load. */
+export function setTextOverrides(texts: TextOverrides | null | undefined) { OVERRIDES = texts ?? {}; }
+export function textOverrides(): TextOverrides { return OVERRIDES; }
+
+/** The built-in wording of a key in a language (English when not translated), ignoring administrators' changes. */
+export function builtIn(lang: Lang, key: Key): string { return DICTS[lang][key] ?? en[key]; }
+
+/**
+ * `t('home.left', { time: '3:20' })` in one language: an administrator's wording first, then the built-in one, with
+ * English (changed or built-in) for anything not yet translated.
+ */
 export function translator(lang: Lang): T {
   const dict = DICTS[lang];
   return (key, vars) => {
-    let s: string = dict[key] ?? en[key];
+    let s: string = OVERRIDES[lang]?.[key] ?? dict[key] ?? OVERRIDES.en?.[key] ?? en[key];
     if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, String(v));
     return s;
   };

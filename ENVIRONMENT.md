@@ -17,6 +17,9 @@ Values for local development are in [.env.example](.env.example). In production 
 | `REC_TUNE_MIN_SAMPLES` | | `50000` | Labelled cards needed before the first weights are learned (at least 1000) |
 | `REC_TEST_DAYS` | | `7` | Shortest time new weights are tested on half the viewers before they can become live |
 | `DATABASE_URL` | yes | | PostgreSQL connection string (private address of server 3) |
+| `DATABASE_DIRECT_URL` | with PgBouncer | | The direct PostgreSQL address (port 5432) for migrations and seeding when `DATABASE_URL` goes through PgBouncer (port 6432, `?pgbouncer=true`). The installer writes both with `PGBOUNCER=1` |
+| `DATABASE_READ_URL` | | | A read replica for public browsing (feeds, search, Space pages, Up next). Checked every 10 s; when it is down or too far behind, reads go back to the primary on their own. `/api/health` shows `replica` (GROWTH.md) |
+| `DATABASE_READ_MAX_LAG_SECONDS` | | `30` | How far behind the replica may be before reads go back to the primary |
 | `REDIS_URL` | production | | Redis: shared rate limits, the video job queue and view counting. Without it (development only) limits are per process and the API processes uploads itself |
 | `APP_URL` | production | `http://localhost:3000` | Public origin of the web app, e.g. `https://freeme.example`. Must be https in production |
 | `EXTRA_ORIGINS` | | | Other web origins allowed to send changes (comma-separated) |
@@ -68,6 +71,8 @@ Values for local development are in [.env.example](.env.example). In production 
 | `HD_MIN_VIEWS` | | `100` | Popularity-based encoding: 1080p and above are made only once a video has this many views (checked every minute by the worker). Premium creators' uploads get them at once. `0` makes every quality straight away |
 | `FREE_MAX_QUALITY` | | `720` | Highest quality free viewers get (`144`, `240`, `360`, `480`, `720`, `1080`, `1440` or `2160`); Premium members and the video's owner get every quality. `0` = no limit. Applies to videos processed after it is set. It saves delivery cost, it is not protection: the higher-quality files of public videos are still on the CDN |
 | `SOURCE_RETENTION_DAYS` | | `0` (keep) | Delete a ready video's original upload after this many days, keeping its renditions. Originals are often the largest file, so this can cut storage a lot. A video that has not reached `HD_MIN_VIEWS` by then keeps up to 720p for good, and the original cannot be used again (for example for new formats later). Try `90` once you are sure |
+| `STORAGE_QUOTA_GB` | | `50` | Storage each Space may keep (renditions plus originals still kept; ads do not count). An upload that would go over is refused before it starts; Creator Hub shows the meter. `0` = no limit |
+| `STORAGE_QUOTA_PREMIUM_GB` | | `500` | The same for Spaces whose owner has Premium |
 | `AV1_MIN_VIEWS` | | `500` | AV1 renditions for popular videos: once a ready video has this many views, the worker (every 5 minutes, most watched first) adds an AV1 version of every quality beside the H.264 ones. AV1 needs roughly a third fewer bytes for the same picture, for every later viewer whose device plays it well; other devices keep H.264. Several times slower to encode than H.264, so it is kept for videos that are watched. Needs an ffmpeg with `libsvtav1` (Ubuntu's has it); without it nothing is queued. `0` turns AV1 off |
 | `AV1_PRESET` | | `8` | SVT-AV1 speed, `0` (slowest, smallest files) to `13` (fastest). Lower it when encoding capacity is spare: each step down saves a little more delivery for a lot more encoding time |
 | `AV1_CRF` | | `32` | AV1 quality, `10`–`55` (lower is better and bigger). 360p and below use 2 less. Each rendition also has a bitrate ceiling of 65% of its H.264 one |
@@ -88,7 +93,7 @@ Values for local development are in [.env.example](.env.example). In production 
 | `SAFETY_SCAN_URL` | | off | Optional outside matching service for uploads (e.g. a PDQ/TMK service such as Meta's Hasher-Matcher-Actioner behind a small adapter, or a vendor). Receives `POST { videoId, sha256, md5, durationSeconds, frames: [base64 JPEG] }`, answers `{ match: boolean, label? }` |
 | `SAFETY_ENGINE` | | `none` (`http` when `SAFETY_SCAN_URL` is set) | What looks at pictures (and text) beyond the built-in rules: `openai`, `http` or `none`. See TRUST_AND_SAFETY.md |
 | `SAFETY_OPENAI_KEY` | with `SAFETY_ENGINE=openai` | | OpenAI API key for its moderation model (free to use). Frames and text are sent to OpenAI |
-| `SAFETY_UNSCANNED_REVIEW` | | `new` | Without a picture engine, which uploads a person checks before they are shown: `new` (Spaces under a week old or with fewer than 3 published videos), `all`, or `none` |
+| `SAFETY_UNSCANNED_REVIEW` | | `none` | Without a picture engine, which uploads a person checks before they are shown: `none` (uploads are published at once; the text rules and blocked files still apply), `new` (Spaces under a week old or with fewer than 3 published videos), or `all` |
 | `SAFETY_SCAN_TOKEN` | | | Sent as `Authorization: Bearer …` to the scanner |
 | `SAFETY_SCAN_TIMEOUT_MS` | | `60000` | How long to wait for the scanner |
 | `SAFETY_SCAN_FAIL_CLOSED` | | `false` | `true`: hold uploads when the scanner cannot be reached, instead of letting them through |
@@ -140,6 +145,8 @@ To make someone an administrator (everything, including every Premium feature su
 | `PAYOUT_MINIMUM_USD_CENTS` | | `1000` ($10) | Smallest withdrawal a creator can ask for |
 | `VIEW_MAX_PER_NETWORK_PER_VIDEO` | | `100` | Signed-out views of one video from one network address in a day that can count; more are recorded as not valid. Kept generous because many people share an address through their mobile operator |
 | `VIEW_MAX_PER_ACCOUNT_PER_DAY` | | `300` | Views by one signed-in account in a day that can count; more are recorded as not valid |
+| `VIEW_MOMENT_LOOPS_PER_DAY` | | `20` | Replays of one Moment by one viewer that count as views in a day (every loop counts, as on TikTok) |
+| `MEMBERSHIP_FEE_BPS` | | `0` | Paid Spaces: Getplay's part of each membership in basis points (0 = all to the creator; at most 5000) |
 | `VIEWS_ALLOW_AUTOMATED` | | `false` | `true` lets headless browsers' views count (browser tests only; ignored in production) |
 | `VIEW_CHECKS` | | `full` | `off` takes the player's word without play tickets (API tests only; ignored in production) |
 | `MONETISE_MIN_WATCH_HOURS` | | `4000` (YouTube's) | Watch hours a Space needs in the last 12 months to join monetisation. Watch time is counted by the player's heartbeats, checked against real time |

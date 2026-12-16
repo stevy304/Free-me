@@ -156,7 +156,7 @@ export class Billing {
   }
 
   /** Creates a payment and asks the provider to collect it. */
-  async start(user: User, p: { purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string; requestKey?: string; method: ProviderName; usdCents: number; months?: number; campaignId?: string; phone?: string; description: string; returnPath: string }): Promise<Payment> {
+  async start(user: User, p: { purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'SPACE_MEMBERSHIP' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string; creatorCents?: number; requestKey?: string; method: ProviderName; usdCents: number; months?: number; campaignId?: string; phone?: string; description: string; returnPath: string }): Promise<Payment> {
     const provider = (await this.providers())[p.method];
     if (!provider) throw new BillingError(p.method === 'airtel_money' ? 'Airtel Money payments are not set up on this server yet.' : p.method === 'mtn_momo' ? 'MTN MoMo payments are not set up on this server yet.' : p.method === 'flutterwave' ? 'Card payments are not set up on this server yet.' : 'This way of paying is not available.');
     let phone: string | undefined;
@@ -171,12 +171,12 @@ export class Billing {
       return existing;
     }
     const paymentId = randomUUID();
-    const preparedRef = p.purpose === 'CREATOR_SUPPORT' && p.method !== 'manual'
+    const preparedRef = (p.purpose === 'CREATOR_SUPPORT' || p.purpose === 'SPACE_MEMBERSHIP') && p.method !== 'manual'
       ? p.method === 'flutterwave' ? `fm-${paymentId}` : randomUUID()
       : `pending-${randomUUID()}`;
     let payment: Payment;
     try { payment = await this.prisma.payment.create({
-      data: { id: paymentId, userId: user.id, purpose: p.purpose, provider: p.method, providerRef: preparedRef, amountMinor, currency: provider.currency, usdCents: p.usdCents, months: p.months ?? null, campaignId: p.campaignId ?? null, phone: phone ?? null, supportChannelId: p.supportChannelId, requestKey: p.requestKey },
+      data: { id: paymentId, userId: user.id, purpose: p.purpose, provider: p.method, providerRef: preparedRef, amountMinor, currency: provider.currency, usdCents: p.usdCents, months: p.months ?? null, campaignId: p.campaignId ?? null, phone: phone ?? null, supportChannelId: p.supportChannelId, creatorCents: p.creatorCents ?? null, requestKey: p.requestKey },
     }); } catch (e) {
       // A competing request may have created this payment while we checked.
       if (p.requestKey && (e as { code?: string }).code === 'P2002') return this.start(user, p);
@@ -186,7 +186,7 @@ export class Billing {
       const r = await provider.start({ paymentId: payment.id, providerRef: preparedRef.startsWith('pending-') ? undefined : preparedRef, amountMinor, currency: provider.currency, description: p.description, email: user.email, phone, returnUrl: `${this.config.appUrl}${p.returnPath}${p.returnPath.includes('?') ? '&' : '?'}payment=${payment.id}` });
       return this.prisma.payment.update({ where: { id: payment.id }, data: { providerRef: r.providerRef, checkoutUrl: r.checkoutUrl } });
     } catch (e) {
-      if (p.purpose === 'CREATOR_SUPPORT' && p.method !== 'manual') {
+      if ((p.purpose === 'CREATOR_SUPPORT' || p.purpose === 'SPACE_MEMBERSHIP') && p.method !== 'manual') {
         this.log.warn(`Support payment ${payment.id}: collection response uncertain; checking saved reference`);
         return this.prisma.payment.update({ where: { id: payment.id }, data: { failureReason: 'Confirmation is delayed. We are checking the saved payment reference. Do not send another payment.' } });
       }
@@ -243,6 +243,20 @@ export class Billing {
       await tx.revenueLedger.create({ data: { channelId: p.supportChannelId, sourceType: 'AUDIENCE_SUPPORT_PENDING', referenceId: p.id,
         currency: EARNINGS_CURRENCY, grossAmountCents: amount, creatorShareCents: amount, platformShareCents: 0n, reinvestShareCents: 0n,
         splitBps: '10000/0/0', balanceAfterCents: bal.confirmedBalanceCents, description: 'Audience support received; awaiting settlement review' } });
+    } else if (p.purpose === 'SPACE_MEMBERSHIP' && p.supportChannelId) {
+      // A paid Space's membership: the creator's part goes straight to their balance (pending until the settlement is
+      // checked, like audience support), and the payer is a member for the months paid.
+      const creator = BigInt(p.creatorCents ?? p.usdCents);
+      const platform = BigInt(p.usdCents) - creator;
+      const bal = await tx.creatorBalance.upsert({ where: { channelId: p.supportChannelId },
+        create: { channelId: p.supportChannelId, currency: EARNINGS_CURRENCY, pendingBalanceCents: creator, lifetimeEarningsCents: creator },
+        update: { pendingBalanceCents: { increment: creator }, lifetimeEarningsCents: { increment: creator } } });
+      if (bal.currency !== EARNINGS_CURRENCY) throw new BillingError('Creator balance currency needs review.');
+      const bps = p.usdCents ? Math.round(Number(creator) * 10_000 / p.usdCents) : 10_000;
+      await tx.revenueLedger.create({ data: { channelId: p.supportChannelId, sourceType: 'MEMBERSHIP_PENDING', referenceId: p.id,
+        currency: EARNINGS_CURRENCY, grossAmountCents: BigInt(p.usdCents), creatorShareCents: creator, platformShareCents: platform, reinvestShareCents: 0n,
+        splitBps: `${bps}/${10_000 - bps}/0`, balanceAfterCents: bal.confirmedBalanceCents, description: `Space membership (${p.months ?? 1} month(s)); awaiting settlement review` } });
+      await extendMembership(tx, p.userId, p.supportChannelId, p.months ?? 1);
     } else if (p.purpose === 'CREATOR_PASS') {
       await this.extendCreatorPass(tx, p.userId, p.months ?? 12);
     } else if (p.purpose === 'VERIFICATION') {
@@ -398,7 +412,8 @@ export class Billing {
         const amount = digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw;
         const item = payment.purpose === 'PREMIUM' ? `Premium (${payment.months ?? 1} month(s))` : payment.purpose === 'CREATOR_PASS' ? `Creator pass (${Math.round((payment.months ?? 12) / 12)} year(s))`
           : payment.purpose === 'PLUS' ? `Plus (${payment.months ?? 1} month(s))` : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
-            : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support' : 'Ad funds';
+            : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support'
+              : payment.purpose === 'SPACE_MEMBERSHIP' ? `Space membership (${payment.months ?? 1} month(s))` : 'Ad funds';
         await mail.send(noticeMail(payment.user.email, 'Your Getplay payment receipt', [
           item, `Amount paid: ${payment.currency} ${amount}`, `Payment date (UTC): ${payment.paidAt!.toISOString().slice(0, 10)}`,
           `Receipt reference: ${payment.id}`,
@@ -671,4 +686,20 @@ export class Billing {
       }
     });
   }
+}
+
+/** Adds months to a viewer's membership of a paid Space: from its end when it still runs, else from now. */
+export async function extendMembership(tx: Prisma.TransactionClient, userId: string, channelId: string, months: number) {
+  const now = new Date();
+  const current = await tx.spaceMembership.findUnique({ where: { userId_channelId: { userId, channelId } } });
+  const from = current && current.until > now ? current.until : now;
+  const until = new Date(from); until.setUTCMonth(until.getUTCMonth() + months);
+  await tx.spaceMembership.upsert({ where: { userId_channelId: { userId, channelId } }, create: { userId, channelId, until }, update: { until } });
+}
+
+/** Whether this viewer may watch the members-only videos of a Space (its owner always may). */
+export async function isMember(prisma: { spaceMembership: { findUnique: Prisma.TransactionClient['spaceMembership']['findUnique'] } }, userId: string | null | undefined, channelId: string): Promise<boolean> {
+  if (!userId) return false;
+  const m = await prisma.spaceMembership.findUnique({ where: { userId_channelId: { userId, channelId } }, select: { until: true } });
+  return !!m && m.until > new Date();
 }

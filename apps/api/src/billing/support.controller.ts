@@ -58,7 +58,7 @@ export class SupportController {
   @Get('admin/billing/support')
   @RequireAuth('ADMIN')
   async queue() {
-    const payments = await this.prisma.payment.findMany({ where: { purpose: 'CREATOR_SUPPORT', status: 'SUCCEEDED', supportClearedAt: null },
+    const payments = await this.prisma.payment.findMany({ where: { purpose: { in: ['CREATOR_SUPPORT', 'SPACE_MEMBERSHIP'] }, status: 'SUCCEEDED', supportClearedAt: null },
       orderBy: { paidAt: 'asc' }, take: 100, include: { supportChannel: { select: { handle: true, name: true } } } });
     return { payments: payments.map((p) => ({ ...paymentView(p), providerReference: p.providerRef, channel: p.supportChannel })) };
   }
@@ -67,18 +67,21 @@ export class SupportController {
   @RequireAuth('ADMIN')
   async clear(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string) {
     const p = await this.prisma.payment.findUnique({ where: { id } });
-    if (!p || p.purpose !== 'CREATOR_SUPPORT' || p.status !== 'SUCCEEDED' || !p.supportChannelId) throw new NotFoundException('Received support payment not found.');
+    if (!p || (p.purpose !== 'CREATOR_SUPPORT' && p.purpose !== 'SPACE_MEMBERSHIP') || p.status !== 'SUCCEEDED' || !p.supportChannelId) throw new NotFoundException('Received support payment not found.');
+    // Memberships: the creator's part (the price less the platform fee recorded when it was paid).
+    const creatorCents = p.purpose === 'SPACE_MEMBERSHIP' ? (p.creatorCents ?? p.usdCents) : p.usdCents;
+    const what = p.purpose === 'SPACE_MEMBERSHIP' ? 'Membership' : 'Audience support';
     await this.prisma.$transaction(async (tx) => {
       const once = await tx.payment.updateMany({ where: { id, supportClearedAt: null }, data: { supportClearedAt: new Date() } });
       if (!once.count) return;
-      const amount = BigInt(p.usdCents);
+      const amount = BigInt(creatorCents);
       const moved = await tx.creatorBalance.updateMany({ where: { channelId: p.supportChannelId!, currency: 'USD', pendingBalanceCents: { gte: amount } },
         data: { pendingBalanceCents: { decrement: amount }, confirmedBalanceCents: { increment: amount } } });
       if (!moved.count) throw new BadRequestException('Pending balance does not match. Review this payment before clearance.');
       const bal = await tx.creatorBalance.findUniqueOrThrow({ where: { channelId: p.supportChannelId! } });
-      await tx.revenueLedger.create({ data: { channelId: p.supportChannelId!, sourceType: 'AUDIENCE_SUPPORT_CLEARED', referenceId: id,
+      await tx.revenueLedger.create({ data: { channelId: p.supportChannelId!, sourceType: p.purpose === 'SPACE_MEMBERSHIP' ? 'MEMBERSHIP_CLEARED' : 'AUDIENCE_SUPPORT_CLEARED', referenceId: id,
         currency: 'USD', grossAmountCents: 0n, creatorShareCents: 0n, platformShareCents: 0n, reinvestShareCents: 0n,
-        splitBps: '10000/0/0', balanceAfterCents: bal.confirmedBalanceCents, description: `Audience support cleared: USD ${(p.usdCents / 100).toFixed(2)}` } });
+        splitBps: '10000/0/0', balanceAfterCents: bal.confirmedBalanceCents, description: `${what} cleared: USD ${(creatorCents / 100).toFixed(2)}` } });
     });
     await this.audit.record({ userId: auth.user.id, action: 'AUDIENCE_SUPPORT_CLEARED', entityType: 'Payment', entityId: id });
     return { payment: paymentView(await this.prisma.payment.findUniqueOrThrow({ where: { id } })) };

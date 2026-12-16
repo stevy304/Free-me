@@ -27,10 +27,20 @@ Code: `apps/api/src/safety/ai.ts`. Turned on by saving an **Anthropic API key** 
 The key is checked, stored encrypted (AES-256-GCM), and never shown again, not even to administrators. The form
 closes as soon as it is saved. Only the names of changed keys go into the audit log.
 
+**Published at once, checked just after.** While a video uploads and is processed, the quick local checks run
+(blocked files, the words of its title and description, other apps' marks in the file, Content ID). As soon as it
+plays it is published, and the creator sees it published. Claude then looks at it straight away (a few seconds). If
+it breaks the Community Guidelines it is hidden from everyone but its creator, who sees **"Not published"** and the
+reason in Creator Hub and can ask for another look once. Followers are told about a new video only after Claude has
+looked. If Claude cannot be reached, the video stays published.
+
+To keep the cost down, Claude sees only a few small frames (2 to 4 for a short video, 6 for a long one, at most 512
+px), and Haiku decides alone unless it would reject a video while unsure.
+
 | Step | Model | When | Cost (about) |
 | --- | --- | --- | --- |
-| First look | Claude Haiku 5.5, low effort | Every video (frames plus title, description and tags), comment, edited title and transcript | $0.0005 a video; less for words |
-| Careful look | Claude Opus 5.5, high effort | When Haiku is unsure (confidence under 0.75), chooses "limit", or declines to answer | A few cents |
+| First look | Claude Haiku 5.5, low effort | Every video (frames plus title, description and tags), comment, edited title and transcript | Well under $0.001 a video; less for words |
+| Careful look | Claude Opus 5.5, medium effort | Only before rejecting a video Haiku is unsure about (confidence under 0.75), or when Haiku declines to answer | A few cents |
 | Appeal | Claude Opus 5.5, high effort | Once per video, when its creator asks (Creator Hub → "Ask for another look") | A few cents |
 
 - **What it reads:** the Community Guidelines and Rwanda's law on genocide ideology and divisionism, in the system
@@ -66,7 +76,7 @@ closes as soon as it is saved. Only the names of changed keys go into the audit 
 | The uploaded file's fingerprint (SHA-256, MD5) | Before anything else | Held (priority 100). Matches videos moderators removed and imported lists |
 | Title, description, tags, and pictures with the AI moderator | While it is transcoded | AI: published, limited or rejected with a reason. Without it: held before it is ever shown |
 | Pictures (frames across the video) | While it is transcoded, when an engine is configured | Held before it is ever shown |
-| No picture engine configured | While it is transcoded | First videos of new Spaces (under a week old or under 3 published videos) wait for a person (`SAFETY_UNSCANNED_REVIEW`) |
+| No picture engine configured | While it is transcoded | Published at once (the text rules and blocked files still apply). With `SAFETY_UNSCANNED_REVIEW=new`, the first videos of new Spaces (under a week old or under 3 published videos) wait for a person |
 | Videos copied from other apps, platforms or TV | While it is transcoded | Not published, and the creator is told at once on the upload screen. Decided by the marks in the file, or by the AI moderator when it sees another service's logo |
 | Copies of protected works (Content ID, RIGHTS.md) | While it is transcoded | The picture and sound are fingerprinted and matched against every published video and registered work. A copy is blocked (or, for verified rights holders who chose it, published with its ad money going to them). The uploader can dispute; the owner decides |
 | Edits to title, description, tags | Before they are saved | The video is hidden at the same moment, and a moderator is asked |

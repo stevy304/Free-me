@@ -13,6 +13,7 @@ import { mediaPrefix } from '../media/keys';
 import { STORAGE } from '../media/queue';
 import type { Storage } from '../media/storage';
 import { ViewCounter, pendingViews } from '../media/views';
+import { isMember } from '../billing/billing';
 import { publish, room } from '../realtime/publish';
 import { ReachCounter, SOURCES, REASONS, MAX_POSITION, attribution } from '../media/sources';
 import { invalidReason, isAutomated, playTicket, readTicket, spendTicket, ticketHolder } from '../media/view-quality';
@@ -20,7 +21,7 @@ import { APP_CONFIG, type AppConfig } from '../config/config';
 import type Redis from 'ioredis';
 import { MediaUrls } from './media-urls';
 import { hasPlus } from '../billing/billing';
-import { hotViewable } from '../engagement/hot-video';
+import { hotViewable, membersOnly } from '../engagement/hot-video';
 
 /** Who is watching, for counting: the account, or a hash of address and browser for visitors. */
 const viewerKey = (auth: AuthContext | null, req: AppRequest) => auth ? `u:${auth.user.id}` : `a:${createHash('sha256').update(`${clientIp(req) ?? 'unknown'}|${userAgent(req) ?? ''}`).digest('hex').slice(0, 32)}`;
@@ -61,6 +62,7 @@ export class PlaybackController {
     const v = await this.prisma.video.findUnique({ where: { id }, include: { channel: { select: { userId: true } } } });
     if (!v || v.status !== 'READY' || !v.hlsMasterKey) throw new NotFoundException('This video is not available.');
     if ((v.visibility === 'PRIVATE' || v.reviewHoldAt || !v.safetyCheckedAt) && v.channel.userId !== auth?.user.id) throw new NotFoundException('This video is not available.');
+    if (v.membersOnly && v.channel.userId !== auth?.user.id && !(await isMember(this.prisma, auth?.user.id, v.channelId))) throw membersOnly();
     return v;
   }
 
@@ -97,6 +99,15 @@ export class PlaybackController {
     res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
     res.setHeader('Cache-Control', 'private, no-store');
     res.send(body);
+  }
+
+  @Get(':id/poster')
+  @ApiOperation({ summary: 'The picture of a members-only video (its media is private), for its card on the Space page' })
+  async poster(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response) {
+    const v = await this.prisma.video.findUnique({ where: { id }, select: { id: true, membersOnly: true, status: true, visibility: true, takenDownAt: true, reviewHoldAt: true, safetyCheckedAt: true, mediaLocation: true, thumbnailKey: true, thumbnailSmallKey: true } });
+    if (!v?.membersOnly || v.status !== 'READY' || v.visibility === 'PRIVATE' || v.takenDownAt || v.reviewHoldAt || !v.safetyCheckedAt || !v.thumbnailKey) throw new NotFoundException();
+    res.setHeader('Cache-Control', 'private, max-age=1800');
+    res.redirect(302, await this.urls.file(v, v.thumbnailSmallKey ?? v.thumbnailKey));
   }
 
   @Get(':id/captions/:file')
@@ -140,10 +151,10 @@ export class PlaybackController {
   async play(@Param('id', ParseUUIDPipe) id: string, @CurrentAuth() auth: AuthContext | null, @Req() req: AppRequest) {
     // Generous per address: many people in Rwanda share one address through their mobile operator.
     await this.limits.consume(`play:${clientIp(req) ?? 'unknown'}`, 3000, 3600);
-    await hotViewable(this.prisma, id, auth);
+    const v = await hotViewable(this.prisma, id, auth);
     // `viewed`: this viewer's view was already counted (6 hours): a player coming back (resuming, rewatching the end)
     // reports watch time from the first second instead of waiting 30 seconds for a view that will not count again.
-    return { ticket: playTicket(this.config.sessionSecret, id, ticketHolder(auth?.user.id ?? null, userAgent(req) ?? null)), viewed: await this.views.hasView(id, viewerKey(auth, req)) };
+    return { ticket: playTicket(this.config.sessionSecret, id, ticketHolder(auth?.user.id ?? null, userAgent(req) ?? null)), viewed: !v.isShort && await this.views.hasView(id, viewerKey(auth, req)) };
   }
 
   @Post(':id/views')
@@ -154,7 +165,9 @@ export class PlaybackController {
     await this.limits.consume(`views:${ip}`, 600, 3600);
     const v = await hotViewable(this.prisma, id, auth);
     if (v.ownerId === auth?.user.id) return { counted: false };
-    const minimum = Math.min(30, v.durationSeconds * 0.5);
+    // Moments count like TikTok: a view as soon as playback starts, and every replay (loop) is a new view, at most
+    // `momentLoopsPerDay` per viewer and Moment a day. Long videos: after 30 s (or half of a shorter video), once per 6 hours.
+    const minimum = v.isShort ? 0 : Math.min(30, v.durationSeconds * 0.5);
     if (body.watchedSeconds + 0.5 < minimum) throw new BadRequestException('Not watched long enough to count.');
     let watched = Math.min(body.watchedSeconds, v.durationSeconds + 5);
     let invalid: string | null = null;
@@ -171,7 +184,10 @@ export class PlaybackController {
     const viewer = viewerKey(auth, req);
     // Watch time of Plus, Family and Premium members shares their subscription money with creators.
     const plus = !!auth && await hasPlus(this.prisma, auth.user);
-    const counted = await this.views.record(id, viewer, watched, plus, invalid);
+    if (v.isShort && !invalid && !(await this.loopAllowed(id, viewer))) return { counted: false, reason: 'duplicate' };
+    // A Moment's next view: one loop later (a replay cannot finish sooner), so replays count and refreshes do not.
+    const dedupe = v.isShort ? Math.max(2, Math.floor(v.durationSeconds * 0.8)) : undefined;
+    const counted = await this.views.record(id, viewer, watched, plus, invalid, dedupe);
     // Players that do not send a source (older apps) are left out: Creator Hub shows those views as "other".
     if (counted && body.source) await this.reach.view(id, viewer, attribution(body), watched);
     if (invalid) return { counted: false, reason: 'invalid' };
@@ -180,6 +196,19 @@ export class PlaybackController {
     const viewCount = await this.liveViews(id);
     if (viewCount !== null) publish(room.video(id), 'views', { viewCount });
     return { counted, ...(viewCount !== null ? { viewCount } : {}) };
+  }
+
+  /** Replays of one Moment by one viewer that count a day (a bound, so a Moment left looping all night does not count thousands). */
+  private readonly localLoops = new Map<string, number>();
+  private async loopAllowed(id: string, viewer: string): Promise<boolean> {
+    const key = `fm:loops:${id}:${viewer}:${new Date().toISOString().slice(0, 10)}`;
+    if (!this.redis) {
+      if (this.localLoops.size > 50_000) this.localLoops.clear();
+      const n = (this.localLoops.get(key) ?? 0) + 1; this.localLoops.set(key, n);
+      return n <= this.config.views.momentLoopsPerDay;
+    }
+    const r = await this.redis.multi().incr(key).expire(key, 2 * 86_400).exec();
+    return Number(r?.[0]?.[1] ?? 0) <= this.config.views.momentLoopsPerDay;
   }
 
   /** The stored count plus views counted since the last write (media/views.ts). */

@@ -69,22 +69,22 @@ export class NextController {
     const base = { ...PUBLIC_VIDEO, isShort: false, id: { not: id } };
     const include = { channel: true, tags: { select: { tagId: true } } } as const;
     if (!current) {
-      const latest = await this.prisma.video.findMany({ where: base, orderBy: { publishedAt: 'desc' }, take, include });
+      const latest = await this.prisma.read.video.findMany({ where: base, orderBy: { publishedAt: 'desc' }, take, include });
       return { videos: latest.map((v) => videoCard(v, this.urls)) };
     }
     const [tagIds, coWatch] = await Promise.all([
-      this.prisma.videoTag.findMany({ where: { videoId: id }, select: { tagId: true } }).then((rows) => rows.map((t) => t.tagId)),
+      this.prisma.read.videoTag.findMany({ where: { videoId: id }, select: { tagId: true } }).then((rows) => rows.map((t) => t.tagId)),
       // Prepared by the worker for popular videos, else computed once and kept (recommend/related.ts).
       related(this.prisma, this.redis.client, id),
     ]);
     // A few small, indexed queries instead of scoring the whole catalogue.
     const pools = await Promise.all([
-      this.prisma.video.findMany({ where: { ...base, channelId: current.channelId }, orderBy: { publishedAt: 'desc' }, take: 10, include }),
-      tagIds.length ? this.prisma.video.findMany({ where: { ...base, tags: { some: { tagId: { in: tagIds } } } }, orderBy: { viewCount: 'desc' }, take: 40, include }) : [],
-      current.categoryId ? this.prisma.video.findMany({ where: { ...base, categoryId: current.categoryId }, orderBy: { viewCount: 'desc' }, take: 30, include }) : [],
-      this.prisma.video.findMany({ where: { ...base, publishedAt: { gte: new Date(Date.now() - 30 * DAY) } }, orderBy: { viewCount: 'desc' }, take: 20, include }),
-      this.prisma.video.findMany({ where: base, orderBy: { publishedAt: 'desc' }, take: 20, include }),
-      coWatch.size ? this.prisma.video.findMany({ where: { ...base, id: { in: [...coWatch.keys()] } }, include }) : [],
+      this.prisma.read.video.findMany({ where: { ...base, channelId: current.channelId }, orderBy: { publishedAt: 'desc' }, take: 10, include }),
+      tagIds.length ? this.prisma.read.video.findMany({ where: { ...base, tags: { some: { tagId: { in: tagIds } } } }, orderBy: { viewCount: 'desc' }, take: 40, include }) : [],
+      current.categoryId ? this.prisma.read.video.findMany({ where: { ...base, categoryId: current.categoryId }, orderBy: { viewCount: 'desc' }, take: 30, include }) : [],
+      this.prisma.read.video.findMany({ where: { ...base, publishedAt: { gte: new Date(Date.now() - 30 * DAY) } }, orderBy: { viewCount: 'desc' }, take: 20, include }),
+      this.prisma.read.video.findMany({ where: base, orderBy: { publishedAt: 'desc' }, take: 20, include }),
+      coWatch.size ? this.prisma.read.video.findMany({ where: { ...base, id: { in: [...coWatch.keys()] } }, include }) : [],
     ]);
     const byId = new Map<string, Candidate>();
     for (const v of pools.flat()) byId.set(v.id, v);

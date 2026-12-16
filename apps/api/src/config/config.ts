@@ -148,7 +148,9 @@ export interface AppConfig {
    * Which views count (media/view-quality.ts). checks 'full': a play ticket and real watching time are required, and
    * invalid traffic is recorded instead of counted; 'off' (tests only): the player's word is taken.
    */
-  views: { checks: 'full' | 'off'; maxPerNetworkPerVideo: number; maxPerAccountPerDay: number; allowAutomated: boolean };
+  /** Paid Spaces: Getplay's part of each membership, in basis points (MEMBERSHIP_FEE_BPS; 0 = all to the creator). */
+  membershipFeeBps: number;
+  views: { checks: 'full' | 'off'; maxPerNetworkPerVideo: number; maxPerAccountPerDay: number; allowAutomated: boolean; momentLoopsPerDay: number };
   /** Who runs the service, shown on the legal pages and in notices (see ENVIRONMENT.md). */
   legal: LegalConfig;
   billing: BillingConfig;
@@ -204,6 +206,12 @@ export interface MediaConfig {
    * did not reach HD_MIN_VIEWS by then keeps its qualities up to 720p for good. Originals are often the largest file.
    */
   sourceRetentionDays: number;
+  /**
+   * Storage a Space may keep (renditions plus originals still kept), in bytes; 0 = no limit. Premium Spaces get
+   * `storageQuotaPremiumBytes`. Ads do not count. Uploads that would go over are refused before they start.
+   */
+  storageQuotaBytes: number;
+  storageQuotaPremiumBytes: number;
   /**
    * AV1 renditions for popular videos (see media/av1.ts): about a third fewer bytes than H.264 for the same picture,
    * for viewers whose device decodes AV1. Made once a video has `minViews` views; minViews 0 turns AV1 off.
@@ -312,6 +320,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     preset: env.TRANSCODE_PRESET?.trim() || 'veryfast', presetHigh: env.TRANSCODE_PRESET_HIGH?.trim() || 'superfast',
     copyTopRung: env.COPY_TOP_RUNG !== 'false',
     hdMinViews, freeMaxShort, sourceRetentionDays: count('SOURCE_RETENTION_DAYS', 0),
+    storageQuotaBytes: count('STORAGE_QUOTA_GB', 50) * 1e9, storageQuotaPremiumBytes: count('STORAGE_QUOTA_PREMIUM_GB', 500) * 1e9,
     av1: { minViews: count('AV1_MIN_VIEWS', 500), preset: av1Preset, crf: av1Crf },
     perTitle: env.PER_TITLE_ENCODING !== 'false',
     chunked: env.CHUNKED_ENCODING !== 'false', chunkMinSeconds: Math.max(10, Number(env.CHUNK_MIN_SECONDS) || 120),
@@ -414,10 +423,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     mail: { transport, from, smtp }, adminEmails, trustProxy: Number(env.TRUST_PROXY ?? (prod ? 1 : 0)), feedCacheSeconds: nodeEnv === 'test' && !env.FEED_CACHE_SECONDS ? 0 : count('FEED_CACHE_SECONDS', 60), metricsToken, workerMetricsPort, workerMetricsHost: env.WORKER_METRICS_HOST?.trim() || '127.0.0.1',
     docsEnabled: env.API_DOCS === 'true' || (!prod && env.API_DOCS !== 'false'),
     media, legal, billing, live,
+    membershipFeeBps: Math.min(5000, count('MEMBERSHIP_FEE_BPS', 0)),
     // YouTube's Partner Programme: 1,000 followers and 4,000 public watch hours in 12 months, or 10 million Moments views in 90 days.
     views: {
       checks: env.VIEW_CHECKS === 'off' && nodeEnv !== 'production' ? 'off' : 'full',
-      maxPerNetworkPerVideo: Math.max(1, count('VIEW_MAX_PER_NETWORK_PER_VIDEO', 100)), maxPerAccountPerDay: Math.max(1, count('VIEW_MAX_PER_ACCOUNT_PER_DAY', 300)),
+      maxPerNetworkPerVideo: Math.max(1, count('VIEW_MAX_PER_NETWORK_PER_VIDEO', 100)), maxPerAccountPerDay: Math.max(1, count('VIEW_MAX_PER_ACCOUNT_PER_DAY', 300)), momentLoopsPerDay: Math.max(1, count('VIEW_MOMENT_LOOPS_PER_DAY', 20)),
       allowAutomated: env.VIEWS_ALLOW_AUTOMATED === 'true' && nodeEnv !== 'production',
     },
     monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 4000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 1000), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 10_000_000) },
@@ -431,7 +441,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       reportHoldThreshold: count('REPORT_HOLD_THRESHOLD', 5),
       engine: (['openai', 'http'].includes(env.SAFETY_ENGINE?.trim() ?? '') ? env.SAFETY_ENGINE!.trim() : env.SAFETY_SCAN_URL?.trim() ? 'http' : 'none') as SafetyConfig['engine'],
       openaiKey: env.SAFETY_OPENAI_KEY?.trim() || null, anthropicUrl: env.SAFETY_ANTHROPIC_URL?.trim() || null, aiCommentsPerDay: Math.max(0, Number(env.SAFETY_AI_COMMENTS_PER_DAY) || 0), openaiUrl: env.SAFETY_OPENAI_URL?.trim() || null,
-      unscannedReview: (['new', 'all', 'none'].includes(env.SAFETY_UNSCANNED_REVIEW?.trim() ?? '') ? env.SAFETY_UNSCANNED_REVIEW!.trim() : nodeEnv === 'test' ? 'none' : 'new') as SafetyConfig['unscannedReview'],
+      unscannedReview: (['new', 'all', 'none'].includes(env.SAFETY_UNSCANNED_REVIEW?.trim() ?? '') ? env.SAFETY_UNSCANNED_REVIEW!.trim() : 'none') as SafetyConfig['unscannedReview'],
     },
   };
 }

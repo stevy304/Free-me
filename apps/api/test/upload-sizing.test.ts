@@ -11,7 +11,7 @@ test('large S3 uploads keep the negotiated part size when the server configurati
     NODE_ENV: 'test', DATABASE_URL: 'postgresql://test:test@localhost/upload_sizing',
     SESSION_SECRET: 'test-session-secret-0123456789-abcdefghijklmnop',
   });
-  config.media = { ...config.media, driver: 's3', maxUploadBytes: sizeBytes, partBytes: 16 * MiB };
+  config.media = { ...config.media, driver: 's3', maxUploadBytes: sizeBytes, partBytes: 16 * MiB, storageQuotaBytes: 0 }; // no storage limit: this test is about part sizes
   const video = { id: 'video', updatedAt: new Date(), uploadId: 'multipart', sourceFileS3Key: 'source' };
   const create = jest.fn(async ({ data }) => Object.assign(video, data));
   const prisma = {

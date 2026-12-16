@@ -2,7 +2,8 @@
 
 The cheapest way to run Getplay for real: one **main server** for everything people click, one **media server** for
 video work, and videos in **Cloudflare R2** (no bandwidth fees). When it outgrows this, move to the four-server layout
-in [DEPLOYMENT.md](DEPLOYMENT.md): the same installer, the same settings file.
+in [DEPLOYMENT.md](DEPLOYMENT.md): the same installer, the same settings file. [GROWTH.md](GROWTH.md) says when each
+step is worth paying for, up to 5 million users.
 
 | Server | Runs | Install |
 | --- | --- | --- |

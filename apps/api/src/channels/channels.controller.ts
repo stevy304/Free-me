@@ -1,4 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Patch, Post, Query, Req } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { tasteChanged } from '../recommend/profile';
 import { RedisService } from '../database/redis.service';
 import { authChanged } from '../auth/session-cache';
@@ -89,16 +90,33 @@ export class ChannelsController {
   }
 
   @Get(':handle')
-  @ApiOperation({ summary: 'A channel and its latest public videos' })
-  async get(@Param('handle') raw: string, @CurrentAuth() auth: AuthContext | null) {
+  @ApiOperation({ summary: 'A Space, how many videos, Moments and members-only videos it has, and one page of them (tab, sort, cursor)' })
+  async get(@Param('handle') raw: string, @CurrentAuth() auth: AuthContext | null, @Query('tab') tabQ?: string, @Query('sort') sortQ?: string, @Query('cursor') cursor?: string) {
     const channel = await this.prisma.channel.findUnique({ where: { handle: normalizeHandle(raw) } });
-    if (!channel) throw new NotFoundException('This channel does not exist.');
-    const [videos, videoCount, following] = await Promise.all([
-      this.prisma.video.findMany({ where: { channelId: channel.id, ...PUBLIC_VIDEO }, orderBy: { publishedAt: 'desc' }, take: 30, include: { channel: true } }),
-      this.prisma.video.count({ where: { channelId: channel.id, ...PUBLIC_VIDEO } }),
+    if (!channel) throw new NotFoundException('This Space does not exist.');
+    // Members-only videos (paid Spaces) keep their media private, so they are listed here only, with a locked picture.
+    const membersWhere: Prisma.VideoWhereInput = { channelId: channel.id, membersOnly: true, status: 'READY', visibility: 'PUBLIC', publishedAt: { not: null }, takenDownAt: null, reviewHoldAt: null, safetyCheckedAt: { not: null } };
+    const where = { all: { channelId: channel.id, ...PUBLIC_VIDEO }, videos: { channelId: channel.id, ...PUBLIC_VIDEO, isShort: false }, moments: { channelId: channel.id, ...PUBLIC_VIDEO, isShort: true }, members: membersWhere } as const;
+    const tab = (['all', 'videos', 'moments', 'members'] as const).find((t) => t === tabQ) ?? 'all';
+    const sort = sortQ === 'popular' ? 'popular' : sortQ === 'oldest' ? 'oldest' : 'latest';
+    const offset = cursor && /^o:\d{1,5}$/.test(cursor) ? Number(cursor.slice(2)) : 0;
+    const take = tabQ ? 24 : 30;
+    const [rows, videoCount, longCount, momentCount, membersCount, following] = await Promise.all([
+      this.prisma.read.video.findMany({ where: where[tab], orderBy: sort === 'popular' ? [{ viewCount: 'desc' }, { publishedAt: 'desc' }] : { publishedAt: sort === 'oldest' ? 'asc' : 'desc' }, skip: offset, take: take + 1, include: { channel: true } }),
+      this.prisma.read.video.count({ where: where.all }),
+      this.prisma.read.video.count({ where: where.videos }),
+      this.prisma.read.video.count({ where: where.moments }),
+      this.prisma.read.video.count({ where: membersWhere }),
       auth ? this.prisma.subscription.findUnique({ where: { userId_channelId: { userId: auth.user.id, channelId: channel.id } }, select: { id: true } }) : null,
     ]);
-    return { channel: publicChannel(channel), videoCount, videos: videos.map((v) => videoCard(v, this.urls)), viewer: { following: !!following, isOwner: auth?.user.id === channel.userId } };
+    const page = rows.slice(0, take);
+    const videos = page.map((v) => v.membersOnly ? { ...videoCard(v, this.urls), playbackUrl: null, preview: null, thumbnailUrl: v.thumbnailKey ? `/api/videos/${v.id}/poster` : null, thumbnailSmallUrl: null, membersOnly: true } : videoCard(v, this.urls));
+    return {
+      channel: { ...publicChannel(channel), earning: { mode: channel.earningMode, priceUsdCents: channel.earningMode === 'PAID' ? channel.membershipUsdCents : null } },
+      videoCount, counts: { videos: longCount, moments: momentCount, members: membersCount },
+      tab, sort, videos, nextCursor: rows.length > take ? `o:${offset + take}` : null,
+      viewer: { following: !!following, isOwner: auth?.user.id === channel.userId },
+    };
   }
 
   @Post(':handle/follow')

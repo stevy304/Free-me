@@ -41,15 +41,17 @@ export async function pendingViews(redis: Redis | null, videoId: string, now = D
  * then written to PostgreSQL in one batch every few seconds (flush). Without Redis (development) they are written directly.
  */
 export class ViewCounter {
-  private readonly local = new Map<string, { at: number; total: number; expires: number }>();
+  private readonly local = new Map<string, { at: number; total: number; expires: number; viewUntil: number }>();
   constructor(private readonly prisma: PrismaClient, private readonly redis: Redis | null) {}
 
   /**
    * Returns true when this counted as a new view. `plus`: the viewer has Plus perks; their watch time also counts for
    * sharing subscription money with creators. `invalid`: why the view is not valid (view-quality.ts), or null: an
    * invalid view is recorded for the creator's statistics (once per viewer every 6 hours) and adds nothing else.
+   * `dedupeSeconds`: how long before the same viewer can count again (6 hours; for Moments one loop, see
+   * playback.controller.ts, so every replay counts as on TikTok).
    */
-  async record(videoId: string, viewerKey: string, watchedSeconds: number, plus = false, invalid: string | null = null): Promise<boolean> {
+  async record(videoId: string, viewerKey: string, watchedSeconds: number, plus = false, invalid: string | null = null, dedupeSeconds = DEDUPE_SECONDS): Promise<boolean> {
     const seconds = Math.max(0, Math.min(6 * 3600, (Number.isFinite(watchedSeconds) ? Math.round(watchedSeconds) : 0)));
     if (invalid) {
       if (!this.redis) { await addDaily(this.prisma, videoId, today(), 0, 0, 0, 1); return false; }
@@ -61,28 +63,29 @@ export class ViewCounter {
       const now = Date.now();
       for (const [key, value] of this.local) if (value.expires <= now) this.local.delete(key);
       const key = beatKey(videoId, viewerKey);
-      if (this.local.has(key)) return false;
-      this.local.set(key, { at: now, total: seconds, expires: now + DEDUPE_SECONDS * 1000 });
+      const previous = this.local.get(key);
+      if (previous && previous.viewUntil > now) return false;
+      this.local.set(key, { at: now, total: seconds, expires: now + DEDUPE_SECONDS * 1000, viewUntil: now + dedupeSeconds * 1000 });
       try {
         await this.prisma.$transaction(async (tx) => {
           const v = await tx.video.update({ where: { id: videoId }, data: { viewCount: { increment: 1 }, watchTimeSeconds: { increment: seconds } } });
           await tx.channel.update({ where: { id: v.channelId }, data: { totalViews: { increment: 1 } } });
           await addDaily(tx as unknown as PrismaClient, videoId, today(), 1, seconds, plus ? seconds : 0);
         });
-      } catch (error) { this.local.delete(key); throw error; }
+      } catch (error) { if (previous) this.local.set(key, previous); else this.local.delete(key); throw error; }
       return true;
     }
     // Dedupe, initial watch account and pending counters move together, including across workers.
     const fresh = await this.redis.eval(`
       if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end
-      redis.call('SET', KEYS[1], '1', 'EX', ARGV[1])
+      redis.call('SET', KEYS[1], '1', 'EX', ARGV[6])
       redis.call('HSET', KEYS[2], 'at', ARGV[2], 'total', ARGV[3])
       redis.call('EXPIRE', KEYS[2], ARGV[1])
       redis.call('HINCRBY', KEYS[3], ARGV[4], 1)
       redis.call('HINCRBY', KEYS[4], ARGV[4], ARGV[3])
       redis.call('HINCRBY', KEYS[5], ARGV[4], ARGV[5])
       return 1`, 5, `fm:view:${videoId}:${viewerKey}`, beatKey(videoId, viewerKey), PENDING_VIEWS, PENDING_WATCH, PENDING_PLUS,
-      DEDUPE_SECONDS, Date.now(), seconds, `${videoId}|${today()}`, plus ? seconds : 0);
+      DEDUPE_SECONDS, Date.now(), seconds, `${videoId}|${today()}`, plus ? seconds : 0, Math.max(1, Math.round(dedupeSeconds)));
     return fresh === 1;
   }
 

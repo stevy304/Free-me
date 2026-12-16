@@ -8,7 +8,7 @@ import { languageName } from '@getplay/shared';
 import { api } from '@/lib/client-api';
 import type { Category } from '@/lib/types';
 import type { HubVideo } from './types';
-import { useT } from '@/components/shell/ShellContext';
+import { useShell, useT } from '@/components/shell/ShellContext';
 
 const VISIBILITY: Array<{ v: HubVideo['visibility']; label: Key; help: Key; Icon: typeof Icon.Lock }> = [
   { v: 'PRIVATE', label: 'details.private', help: 'details.privateHelp', Icon: Icon.Lock },
@@ -54,6 +54,15 @@ export function VideoDetailsForm({ video, onSaved, saveLabel }: { video: HubVide
   const [language, setLanguage] = useState<string | null>(video.language);
   const [kids, setKids] = useState<boolean | null>(video.publishedAt || video.madeForKids ? video.madeForKids : null);
   const [comments, setComments] = useState(video.commentsEnabled);
+  // Paid Spaces: a video can be for members only (Moments always stay free).
+  const { viewer } = useShell();
+  const [paid, setPaid] = useState<{ priceUsdCents: number | null } | null>(null);
+  const [membersOnly, setMembersOnly] = useState(!!video.membersOnly);
+  useEffect(() => {
+    const handle = viewer?.channel?.handle;
+    if (!handle || video.isShort) return;
+    api<{ mode: 'FREE' | 'PAID'; priceUsdCents: number | null }>(`/spaces/${encodeURIComponent(handle)}/membership`).then((m) => { if (m.mode === 'PAID') setPaid({ priceUsdCents: m.priceUsdCents }); }).catch(() => undefined);
+  }, [viewer?.channel?.handle, video.isShort]);
   const [thumb, setThumb] = useState<number | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   // Moments (vertical videos; shown while the shape is not known yet): the sound used, and a series to be an episode of.
@@ -82,6 +91,7 @@ export function VideoDetailsForm({ video, onSaved, saveLabel }: { video: HubVide
       }
       const r = await api<{ video: HubVideo }>(`/hub/videos/${video.id}`, { method: 'PATCH', body: {
         title, description, visibility, category: category || null, language, madeForKids: kids, commentsEnabled: comments,
+        ...(paid || video.membersOnly ? { membersOnly } : {}),
         tags: tags.split(',').map((t) => t.trim()).filter(Boolean), ...(thumb !== null ? { thumbnail: thumb } : {}),
         ...(moment ? { soundTitle: sound.trim() || null, seriesId: sid || null, ...(sid && Number(episode) > 0 ? { episodeNumber: Number(episode) } : {}) } : {}),
       } });
@@ -188,6 +198,13 @@ export function VideoDetailsForm({ video, onSaved, saveLabel }: { video: HubVide
         <input type="checkbox" checked={comments && !kids} disabled={!!kids} onChange={(e) => setComments(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--brand)]" />
         <span><span className="flex items-center gap-1.5 text-[14px] font-medium"><Icon.Comment size={15} />{t('details.allowComments')}</span><span className="text-[12px] text-muted">{kids ? t('details.commentsKids') : t('details.commentsHelp')}</span></span>
       </label>
+      {(paid || video.membersOnly) && !video.isShort && (
+        <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${membersOnly ? 'border-accent bg-accent-soft' : 'border-line hover:bg-surface'}`}>
+          <input type="checkbox" checked={membersOnly} onChange={(e) => setMembersOnly(e.target.checked)} className="mt-1 h-4 w-4 accent-[var(--accent)]" />
+          <span><span className="flex items-center gap-1.5 text-[14px] font-medium"><Icon.Lock size={15} />Members only</span>
+            <span className="text-[12px] text-muted">Only people who pay for your Space&apos;s membership can watch it. Everyone else sees its picture, title and a Join button.</span></span>
+        </label>
+      )}
       <fieldset>
         <legend className={label}>{t('details.visibility')}</legend>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
