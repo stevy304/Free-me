@@ -10,6 +10,7 @@ export const en = {
   'nav.explore': 'Explore',
   'nav.main': 'Main',
   'nav.me': 'You',
+  'account.openYou': 'Open your page',
   'nav.trail': 'Trail',
   'home.prev': 'Previous',
   'home.next': 'Next',

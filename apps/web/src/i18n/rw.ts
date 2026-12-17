@@ -12,6 +12,7 @@ export const rw: Partial<Record<Key, string>> = {
   'nav.explore': 'Vumbura',
   'nav.main': 'Ahabanza',
   'nav.me': 'Njye',
+  'account.openYou': 'Fungura urupapuro rwawe',
   'nav.trail': 'Trail',
   'home.prev': 'Ibyabanje',
   'home.next': 'Ibikurikira',

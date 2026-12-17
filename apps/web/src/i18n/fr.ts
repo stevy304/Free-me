@@ -8,6 +8,7 @@ export const fr: Partial<Record<Key, string>> = {
   'nav.explore': 'Explorer',
   'nav.main': 'Principal',
   'nav.me': 'Moi',
+  'account.openYou': 'Ouvrir votre page',
   'nav.trail': 'Trail',
   'home.prev': 'Précédent',
   'home.next': 'Suivant',
