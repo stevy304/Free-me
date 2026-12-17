@@ -930,7 +930,7 @@ export const en = {
   'messages.title': 'Messages',
   'messages.empty': 'No messages yet. Open a Moment or a Space and press Message to start a conversation.',
   'home.startTitle': 'The first stories are arriving',
-  'home.startBody': 'Watch the newest Moments, or post your own: short vertical videos are free to share and the fastest way to be found.',
+  'home.startBody': 'Short videos, free to post. The fastest way to be found.',
 } as const;
 
 export type Key = keyof typeof en;

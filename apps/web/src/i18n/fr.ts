@@ -918,5 +918,5 @@ export const fr: Partial<Record<Key, string>> = {
   'messages.title': 'Messages',
   'messages.empty': 'Pas encore de messages. Ouvrez un Moment ou un Espace et appuyez sur Message pour commencer une conversation.',
   'home.startTitle': 'Les premières histoires arrivent',
-  'home.startBody': 'Regardez les derniers Moments, ou publiez les vôtres : les vidéos verticales courtes sont gratuites et le moyen le plus rapide d’être découvert.',
+  'home.startBody': 'Des vidéos courtes, gratuites à publier. Le moyen le plus rapide d’être découvert.',
 };

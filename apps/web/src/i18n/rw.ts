@@ -923,5 +923,5 @@ export const rw: Partial<Record<Key, string>> = {
   'messages.title': 'Ubutumwa',
   'messages.empty': 'Nta butumwa buraboneka. Fungura Moment cyangwa Umwanya ukande Ubutumwa kugira ngo utangire ikiganiro.',
   'home.startTitle': 'Inkuru za mbere ziraje',
-  'home.startBody': 'Reba Moments nshya, cyangwa ushyireho izawe: videwo ngufi zihagaze zishyirwaho ku buntu, kandi ni zo zihuta kukumenyekanisha.',
+  'home.startBody': 'Videwo ngufi, kuzishyiraho ni ubuntu. Ni zo zihuta kukumenyekanisha.',
 };
