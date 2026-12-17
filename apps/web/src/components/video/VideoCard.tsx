@@ -78,15 +78,3 @@ export function VideoRow({ v, locale, large = false, progress, actions }: { v: V
     </article>
   );
 }
-
-/** A Moment: a tall card with a slight alternating tilt. */
-export function MomentCard({ v, index = 0 }: { v: VideoCardData; index?: number }) {
-  return (
-    <Link href={`/moments#${v.id}`} data-vid={v.id} className={`group relative block aspect-[3/5] w-[150px] shrink-0 overflow-hidden bg-surface facet transition-transform duration-200 hover:rotate-0 hover:scale-[1.03] sm:w-[170px] ${index % 2 ? 'translate-y-2 rotate-[1.5deg]' : '-rotate-[1.5deg]'}`}>
-      {v.thumbnailUrl && <img src={v.thumbnailSmallUrl ?? v.thumbnailUrl} alt="" loading="lazy" decoding="async" fetchPriority="low" className="h-full w-full object-cover" />}
-      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[rgb(20_17_15/0.85)] to-transparent px-3 pb-3 pt-10">
-        <p className="line-clamp-2 text-[13px] font-semibold leading-tight text-white">{v.title}</p>
-      </div>
-    </Link>
-  );
-}

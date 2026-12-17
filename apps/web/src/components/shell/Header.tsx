@@ -20,6 +20,7 @@ export const TABS = [
   { href: '/following', label: 'nav.following' },
   { href: '/moments', label: 'nav.moments' },
   { href: '/explore', label: 'nav.explore' },
+  { href: '/trail', label: 'nav.trail' },
 ] as const;
 
 export const tabActive = (href: string, path: string) => (href === '/' ? path === '/' : path === href || path.startsWith(`${href}/`));
@@ -60,23 +61,23 @@ export function Header() {
             const on = tabActive(tab.href, path);
             return (
               <Link key={tab.href} href={tab.href} prefetch aria-current={on ? 'page' : undefined}
-                className={`rounded-xl px-4 py-2 text-[14px] font-semibold transition-colors lg:px-5 ${on ? 'bg-elevated text-ink shadow-[0_1px_4px_rgb(40_24_12/0.12)]' : 'text-muted hover:text-ink'}`}>{t(tab.label)}</Link>
+                className={`rounded-xl px-2.5 py-2 text-[14px] font-semibold transition-colors lg:px-4 xl:px-5 ${on ? 'bg-elevated text-ink shadow-[0_1px_4px_rgb(40_24_12/0.12)]' : 'text-muted hover:text-ink'}`}>{t(tab.label)}</Link>
             );
           })}
         </nav>
         <div className="ml-auto flex items-center gap-1 sm:gap-2 md:ml-0">
           <button type="button" onClick={() => setFind(true)} aria-label={t('header.findShortcut')}
-            className="flex h-10 w-10 items-center justify-center gap-2.5 rounded-full text-ink hover:bg-surface sm:facet-sm sm:w-auto sm:justify-start sm:bg-surface sm:px-3 sm:text-[14px] sm:text-muted sm:hover:bg-surface-hover lg:w-56">
-            <Icon.Search size={20} /><span className="hidden lg:inline">{t('header.find')}</span>
-            <kbd className="ml-auto hidden rounded-md border border-line bg-elevated px-1.5 font-sans text-[11px] font-semibold lg:inline">/</kbd>
+            className="flex h-10 w-10 items-center justify-center gap-2.5 rounded-full text-ink hover:bg-surface sm:facet-sm sm:w-auto sm:justify-start sm:bg-surface sm:px-3 sm:text-[14px] sm:text-muted sm:hover:bg-surface-hover xl:w-56">
+            <Icon.Search size={20} /><span className="hidden xl:inline">{t('header.find')}</span>
+            <kbd className="ml-auto hidden rounded-md border border-line bg-elevated px-1.5 font-sans text-[11px] font-semibold xl:inline">/</kbd>
           </button>
           {viewer ? (
             <>
               <span className="hidden sm:block">{viewer.channel && canUploadLong(viewer) ? <CreateMenu /> : (
-                <Link href={viewer.channel ? '/moments/new' : '/channel/create'} className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong"><Icon.Plus size={20} />{t('header.create')}</Link>
+                <Link href={viewer.channel ? '/moments/new' : '/channel/create'} className="facet-sm flex h-10 items-center gap-2 bg-brand px-4 text-[14px] font-semibold text-on-brand hover:bg-brand-strong md:max-lg:px-2.5" aria-label={t('header.create')}><Icon.Plus size={20} /><span className="md:max-lg:hidden">{t('header.create')}</span></Link>
               )}</span>
               {viewer.premium?.active ? (
-                <Link href="/plans" aria-label={t('header.plans')} title={t('header.plans')} className="hidden h-10 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold text-muted hover:bg-surface hover:text-ink sm:flex"><VerifiedBadge size={20} kind="premium" /><span className="hidden lg:inline">{t('header.plans')}</span></Link>
+                <Link href="/plans" aria-label={t('header.plans')} title={t('header.plans')} className="hidden h-10 items-center gap-1.5 rounded-xl px-2.5 text-[14px] font-semibold text-muted hover:bg-surface hover:text-ink sm:flex"><VerifiedBadge size={20} kind="premium" /><span className="hidden xl:inline">{t('header.plans')}</span></Link>
               ) : (
                 <Link href="/premium" className="facet-sm hidden h-10 items-center gap-1.5 bg-gradient-to-r from-[#e8b04a] to-[#d9962e] px-3 text-[14px] font-bold text-[#2a1a02] shadow-[0_2px_10px_rgb(227_154_42/0.35)] hover:brightness-105 sm:flex sm:px-4"><Icon.PremiumStar size={18} filled /><span>{t('header.upgrade')}</span></Link>
               )}

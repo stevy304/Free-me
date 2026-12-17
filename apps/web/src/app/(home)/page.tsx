@@ -6,7 +6,8 @@ import { EmptyState } from '@/components/EmptyState';
 import { InterestsPanel } from '@/components/home/InterestsPanel';
 import { ForYou, type ForYouPage } from '@/components/home/ForYou';
 import type { HomeFeed } from '@/components/home/types';
-import { MomentCard, VideoCard } from '@/components/video/VideoCard';
+import { Thumbnail, VideoCard } from '@/components/video/VideoCard';
+import { MomentsShelf } from '@/components/home/MomentsShelf';
 import { apiGet, getLocale, getT, getViewer } from '@/lib/server-api';
 import { topicName } from '@/i18n';
 import { duration, followersLabel } from '@/lib/format';
@@ -19,7 +20,7 @@ function regionName(code: string, locale: string) {
   try { return new Intl.DisplayNames([locale], { type: 'region' }).of(code) ?? code; } catch { return code; }
 }
 
-/** Current: a spotlight, the interests panel, one shelf per topic, a Moments ribbon and the newest uploads. */
+/** Current: Moments first, then live Spaces, the spotlight, For you, the Trail rail, one shelf per topic and the newest uploads. */
 export default async function Current() {
   const [feed, viewer, locale, live, t, forYou] = await Promise.all([apiGet<HomeFeed>('/feed/home'), getViewer(), getLocale(), apiGet<{ streams: LiveInfo[] }>('/live').catch(() => null), getT(), apiGet<ForYouPage>('/feed/for-you').catch(() => null)]);
   const liveNow = live?.streams ?? [];
@@ -39,26 +40,12 @@ export default async function Current() {
   const unfinished = feed.continueWatching ?? [];
   return (
     <div className="mx-auto max-w-[1600px] px-4 pt-3 sm:px-6">
-      <header className="mb-5 flex flex-wrap items-end justify-between gap-3 max-sm:hidden">
-        <div><h1 className="font-display text-[30px] font-extrabold sm:text-[34px]">{viewer ? t('home.welcome', { name: (viewer.profile?.displayName ?? viewer.channel?.name ?? '').split(' ')[0] || viewer.user.email.split('@')[0] }) : t('home.title')}</h1><p className="text-sm text-muted">{t('home.subtitle')}</p></div>
-      </header>
-      <LiveStrip streams={liveNow} label={t('home.liveNow')} />
-      {unfinished.length > 0 && (
-        <section aria-labelledby="continue-heading" data-src="history" className="mb-8 rounded-3xl border border-line bg-elevated p-4 sm:p-5">
-          <div className="mb-4 flex items-baseline justify-between gap-3">
-            <h2 id="continue-heading" className="text-xl font-bold">{t('home.continue')}</h2>
-            <Link href="/trail" className="text-sm font-semibold text-brand">{t('home.yourTrail')}</Link>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            {unfinished.map(({ video, progressSeconds }) => (
-              <div key={video.id}>
-                <VideoCard v={video} locale={locale} progress={progressSeconds / video.durationSeconds} />
-                <p className="mt-2 text-xs font-semibold text-brand">{t('home.left', { time: duration(Math.max(0, video.durationSeconds - progressSeconds)) })}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+      {/* Moments first, then what is live: the quickest things to start watching. */}
+      {feed.moments.length > 0 && (
+        <MomentsShelf moments={feed.moments} locale={locale} title={t('nav.moments')} note={t('home.momentsNote')} open={t('home.openMoments')}
+          post={viewer?.channel ? t('space.postMoment') : undefined} prev={t('home.prev')} next={t('home.next')} />
       )}
+      <LiveStrip streams={liveNow} label={t('home.liveNow')} />
       <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
         {s ? (
           <Link href={`/watch?v=${s.id}`} className="facet-lg group relative block min-h-[300px] overflow-hidden bg-surface max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 sm:min-h-[380px]">
@@ -96,6 +83,22 @@ export default async function Current() {
 
       {forYou && forYou.videos.length >= 4 && <ForYou initial={forYou} signedIn={!!viewer} />}
 
+      {/* Trail: a compact rail lower down, never the first thing on Home. */}
+      {unfinished.length > 0 && (
+        <section aria-labelledby="continue-heading" data-src="history" className="mt-9">
+          <SectionHead id="continue-heading" title={t('home.continue')} note={t('home.continueNote')} href="/trail" link={t('home.yourTrail')} />
+          <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-4 overflow-x-auto scroll-px-4 px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6">
+            {unfinished.map(({ video, progressSeconds }) => (
+              <Link key={video.id} href={`/watch?v=${video.id}`} className="group w-[240px] shrink-0 snap-start sm:w-[270px]" data-vid={video.id}>
+                <Thumbnail v={video} progress={progressSeconds / video.durationSeconds} rounded="facet-sm" sizes="270px" />
+                <p className="mt-2 line-clamp-1 text-[14px] font-semibold group-hover:text-brand">{video.title}</p>
+                <p className="text-xs font-semibold text-brand">{t('home.left', { time: duration(Math.max(0, video.durationSeconds - progressSeconds)) })}</p>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {feed.fromCreators.length > 0 && (
         <section aria-labelledby="following-heading" className="mt-9" data-src="subscriptions">
           <SectionHead id="following-heading" title={t('home.fromCreators')} note={t('home.fromCreatorsNote')} href="/following" link={t('home.seeAll')} />
@@ -114,15 +117,6 @@ export default async function Current() {
         </section>
       )}
       <div className="mt-9 lg:hidden"><InterestsPanel interests={feed.interests} /></div>
-
-      {feed.moments.length > 0 && (
-        <section className="mt-10">
-          <SectionHead title={t('nav.moments')} note={t('home.momentsNote')} href="/moments" link={t('home.openMoments')} />
-          <div className="no-scrollbar -mx-4 mt-3 flex gap-4 overflow-x-auto px-4 pb-4 pt-1 sm:-mx-6 sm:px-6">
-            {feed.moments.map((v, i) => <MomentCard key={v.id} v={v} index={i} />)}
-          </div>
-        </section>
-      )}
 
       {feed.shelves.map((shelf) => (
         <section key={shelf.category.slug} className="mt-9">
@@ -162,7 +156,7 @@ function SectionHead({ id, title, note, href, link }: { id?: string; title: stri
 function LiveStrip({ streams, label }: { streams: LiveInfo[]; label: string }) {
   if (!streams.length) return null;
   return (
-        <section aria-label={label} className="mb-4 flex items-center gap-3 overflow-x-auto [scrollbar-width:none]">
+        <section aria-label={label} className="mb-5 flex items-center gap-3 overflow-x-auto [scrollbar-width:none]">
           <Link href="/live" className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#e5484d] px-3 py-1.5 text-[13px] font-extrabold uppercase tracking-wide text-white"><span className="h-2 w-2 animate-pulse rounded-full bg-white" />{label}</Link>
           {streams.slice(0, 12).map((l) => (
             <Link key={l.id} href={`/live/${l.id}`} className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-elevated py-1 pl-1 pr-3 hover:border-[#e5484d]">

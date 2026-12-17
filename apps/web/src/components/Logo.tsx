@@ -28,7 +28,7 @@ export function Logo() {
   return (
     <Link href="/" aria-label="Getplay home" className="flex shrink-0 items-center gap-2 rounded-lg px-1 py-1 text-ink">
       <LogoMark size={30} />
-      <Wordmark className="text-[19px] max-[339px]:hidden sm:text-[20px]" />
+      <Wordmark className="text-[19px] max-[339px]:hidden sm:text-[20px] md:max-lg:hidden" />
     </Link>
   );
 }
