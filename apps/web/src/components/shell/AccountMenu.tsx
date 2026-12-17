@@ -52,6 +52,8 @@ export function AccountMenu({ viewer }: { viewer: Viewer }) {
                 <div className="min-w-0">
                   <p className="truncate font-display text-[16px] font-bold">{name}</p>
                   <p className="truncate text-[13px] text-muted">{viewer.channel ? `@${viewer.channel.handle}` : viewer.user.email}</p>
+                  {/* The You page: on phones the dock now holds Trail, so this is the way in on every screen. */}
+                  <Link role="menuitem" href="/you" onClick={close} className="mt-1 inline-block text-[13px] font-semibold text-brand hover:underline">{t('account.openYou')}</Link>
                 </div>
               </div>
               <div className="border-t border-line py-1.5">

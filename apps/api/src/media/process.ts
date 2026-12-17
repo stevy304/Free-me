@@ -19,7 +19,7 @@ import { aiModerator } from '../safety/ai';
 import { announceVideo } from '../notifications/notify';
 import type { Storage } from './storage';
 import { publish, room } from '../realtime/publish';
-import { hasPremiumAccess } from '../billing/billing';
+import { hasPremiumAccess, isPartner } from '../billing/billing';
 import { feedsChanged } from '../catalog/feed-cache';
 import { AV1_DIR, av1Args, av1Codecs, av1LevelFor, av1Rung } from './av1';
 import { BASE_CRF, measureRendition, perTitleCrf } from './per-title';
@@ -138,8 +138,10 @@ export class VideoProcessor {
       if (part === 'playable' && video.isShort && !video.isAd && !(isShort && !podcast) && !hasRole(video.channel.user, 'CREATOR')) {
         throw new MediaError(`This is not a Moment: it is ${Math.floor(info.durationSeconds / 60)} min ${Math.round(info.durationSeconds % 60)} s long. ${LONG_VIDEO_RULE}`);
       }
-      // Ads are paid for and play in front of everyone's videos: every quality at once, sharper (see AD_QUALITY).
-      const ladder = video.isAd ? planLadder(info.width, info.height, info.fps).map(adRung) : planLadder(info.width, info.height, info.fps);
+      // Ads are paid for and play in front of everyone's videos, and partner Spaces are official programmes: every
+      // quality at once, sharper (see AD_QUALITY).
+      const sharp = video.isAd || isPartner(video.channel.user);
+      const ladder = sharp ? planLadder(info.width, info.height, info.fps).map(adRung) : planLadder(info.width, info.height, info.fps);
       const first = ladder.filter((r) => r.short <= 480).at(-1) ?? ladder[0];
       const fast = [first];
       const remaining = ladder.filter((r) => r !== first);
@@ -182,7 +184,7 @@ export class VideoProcessor {
             info.hasAudio ? timed('loudnessMs', () => measureLoudness(this.config.media.ffmpegPath, source2, encoding)) : null,
           ]);
           encoding.throwIfAborted();
-          await timed('sdEncodeMs', () => this.encode(source2, work, fast, info, hdr, info.hasAudio ? { loudness: loud! } : null, (f) => { if (!refused.signal.aborted) void this.setProgress(videoId, 5 + f * fastWeight, 'Processing SD').catch(() => undefined); }, encoding, { videoId, sourceKey: podcast ? null : video.sourceFileS3Key!, background: false, ...(video.isAd ? { crf: AD_CRF } : {}) }));
+          await timed('sdEncodeMs', () => this.encode(source2, work, fast, info, hdr, info.hasAudio ? { loudness: loud! } : null, (f) => { if (!refused.signal.aborted) void this.setProgress(videoId, 5 + f * fastWeight, 'Processing SD').catch(() => undefined); }, encoding, { videoId, sourceKey: podcast ? null : video.sourceFileS3Key!, background: false, ...(sharp ? { crf: AD_CRF } : {}) }));
           encoding.throwIfAborted();
         } catch (e) {
           if (refused.signal.aborted && !signal?.aborted) return { speech: null, more: false };
@@ -223,7 +225,7 @@ export class VideoProcessor {
       // Higher qualities. The top rung is copied from the upload when it is already suitable H.264.
       const copyTop = await timed('copyCheckMs', () => this.copyPlan(ladder, info, hdr, source2, signal));
       // Per-title: how much compression this content takes (chosen once, kept for every later pass).
-      const crf = video.isAd ? AD_CRF : passes.length ? await timed('perTitleMs', () => this.titleCrf(videoId, source2, work, info, ladder, hdr, signal)) : BASE_CRF;
+      const crf = sharp ? AD_CRF : passes.length ? await timed('perTitleMs', () => this.titleCrf(videoId, source2, work, info, ladder, hdr, signal)) : BASE_CRF;
       const weight = (rungs: PlannedRung[]) => rungs.reduce((sum, rung) => sum + (rung === copyTop?.rung ? 0 : rung.width * rung.height), 400_000);
       const total = passes.reduce((sum, rungs) => sum + weight(rungs), 0);
       let progress = 5 + fastWeight;

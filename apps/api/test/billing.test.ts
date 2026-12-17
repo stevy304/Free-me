@@ -60,7 +60,7 @@ async function creator(email: string, handle: string) {
 
 test('Premium by MTN MoMo: $10 a month charged in RWF, verified badge while it lasts, paid once even if checked twice', async () => {
   const plans = (await request(ctx.http).get('/api/billing/plans').expect(200)).body;
-  expect(plans).toMatchObject({ premium: { usdCents: 1000, months: [1, 3, 6, 12] }, ads: { usdCentsPer1000Views: 100, minBudgetUsdCents: 200, maxAdsPerVideo: 2 } });
+  expect(plans).toMatchObject({ premium: { usdCents: 1000, months: [1, 3, 6, 12] }, ads: { usdCentsPer1000Views: 100, minBudgetUsdCents: 69, maxAdsPerVideo: 2 } });
   expect(plans.methods).toEqual([{ name: 'mtn_momo', currency: 'RWF', perUsd: 1450 }, { name: 'flutterwave', currency: 'USD', perUsd: 1 }]);
 
   const a = await creator('maker@example.com', 'maker');
@@ -122,12 +122,9 @@ test('Premium by card (Flutterwave): checkout link, verified with Flutterwave; t
   expect(new Date(me.premium.until).getTime()).toBeGreaterThan(Date.now() + 359 * 86_400_000);
 });
 
-test('ads: a business pays $3 a day, an administrator approves, monetised Premium creators show at most two per video and share the creator pool of the day', async () => {
-  // A creator joins the monetisation programme: Premium first.
+test('ads: a business pays $3 a day, an administrator approves, monetised creators show at most two per video and share the creator pool of the day', async () => {
+  // A creator joins the monetisation programme: no plan needed once the Space meets the audience rule.
   const maker = await creator('maker@example.com', 'maker');
-  await maker.post('/api/hub/monetisation/join').set('Origin', WEB).expect(403);
-  const makerUser = await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'maker@example.com' } });
-  await new Billing(ctx.prisma as never, ctx.config).grantPremium(makerUser.id, 1);
   expect((await maker.post('/api/hub/monetisation/join').set('Origin', WEB).expect(200)).body).toMatchObject({ joined: true, earning: true });
   const makerCh = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'maker' } });
   const video = (mins: number, extra: object = {}) => ctx.prisma.video.create({ data: { channelId: makerCh.id, title: `v${mins}`, durationSeconds: mins * 60, status: 'READY', visibility: 'PUBLIC', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', publishedAt: new Date(), ...extra } });
@@ -148,7 +145,7 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
   const camp = (await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...form, videoId: adVideo.id, targetVideoIds: [short.id] }).expect(201)).body.campaign;
   // $3 a day at $1 per 1,000 views: up to 3,000 views a day, 21,000 in all.
   expect(camp).toMatchObject({ status: 'DRAFT', days: 7, dailyRateCents: 300, totalCents: 2100, cpmCents: 100, viewsBought: 21000, viewsPerDay: 3000, spentCents: 0 });
-  expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.ads).toMatchObject({ usdCentsPer1000Views: 100, minBudgetUsdCents: 200 });
+  expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.ads).toMatchObject({ usdCentsPer1000Views: 100, minBudgetUsdCents: 69 });
 
   // Paid by MoMo (21 USD → RWF 30,450, rounded to the nearest 100: 30,500), then waits for review.
   const pay = (await biz.post(`/api/ads/campaigns/${camp.id}/pay`).set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000111' }).expect(201)).body.payment;
@@ -159,7 +156,8 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
   expect((await request(ctx.http).get(`/api/videos/${short.id}/ads`).expect(200)).body.slots).toEqual([]);
 
   const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
-  expect((await admin.get('/api/admin/billing').expect(200)).body).toMatchObject({ premiumMembers: 2, waiting: { adReviews: 1 }, last30Days: { adsUsdCents: 2100 } });
+  // Only the business holds Premium now (the creator earns without it).
+  expect((await admin.get('/api/admin/billing').expect(200)).body).toMatchObject({ premiumMembers: 1, waiting: { adReviews: 1 }, last30Days: { adsUsdCents: 2100 } });
   await maker.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(403);
   await admin.post(`/api/admin/billing/campaigns/${camp.id}/review`).set('Origin', WEB).send({ approve: true }).expect(200);
 
@@ -171,7 +169,7 @@ test('ads: a business pays $3 a day, an administrator approves, monetised Premiu
   expect((await request(ctx.http).get(`/api/videos/${long.id}/ads`).expect(200)).body.slots).toEqual([]);
   expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id }).expect(201)).body.impressionId).toBeNull();
 
-  // Impressions count once per viewer, campaign and video; a click is counted once.
+  // Views count once per viewer, campaign and video; a tap counts the view (the viewer saw the ad) and is counted once.
   const viewer = request.agent(ctx.http);
   const imp = (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: short.id }).expect(201)).body.impressionId;
   expect(imp).toBeTruthy();
@@ -239,7 +237,12 @@ test('ads priced per 1,000 views: a daily view cap, a budget that is never excee
   expect(approved.deliverUntil!.getTime() - approved.startDate.getTime()).toBe(30 * DAY);
 
   const viewer = request.agent(ctx.http);
-  const show = async (v: { id: string }) => (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: v.id }).expect(201)).body.impressionId as string | null;
+  // Shown, then watched for 5 seconds: only then the view counts (and is charged).
+  const show = async (v: { id: string }) => {
+    const id = (await viewer.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: v.id }).expect(201)).body.impressionId as string | null;
+    if (!id) return null;
+    return (await viewer.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'VIEW', ms: 5000 }).expect(200)).body.counted ? id : null;
+  };
   const shown: string[] = [];
   for (const v of videos.slice(0, 3)) shown.push((await show(v))!);
   expect(shown.every(Boolean)).toBe(true);
@@ -307,7 +310,7 @@ test('payment settings in the app: manual payments confirmed by an administrator
 
   // The buyer pays by hand: a reference code, then the transaction id; an administrator confirms.
   const pay = (await buyer.post('/api/billing/premium').set('Origin', WEB).send({ method: 'manual', months: 1 }).expect(201)).body.payment;
-  expect(pay).toMatchObject({ method: 'manual', status: 'PENDING', amount: '11600', currency: 'RWF', usdCents: 800, reference: expect.stringMatching(/^FM-[A-Z2-9]{6}$/) });
+  expect(pay).toMatchObject({ method: 'manual', status: 'PENDING', amount: '11500', currency: 'RWF', usdCents: 800, reference: expect.stringMatching(/^FM-[A-Z2-9]{6}$/) });
   await buyer.post(`/api/billing/payments/${pay.id}/proof`).set('Origin', WEB).send({ reference: '1' }).expect(400);
   expect((await buyer.post(`/api/billing/payments/${pay.id}/proof`).set('Origin', WEB).send({ reference: 'MP231106.1234.A56789' }).expect(200)).body.payment.payerReference).toBe('MP231106.1234.A56789');
   // The worker does not decide manual payments.
@@ -408,8 +411,8 @@ test('Premium priced per country: the viewer\'s profile country sets the price s
   await ctx.prisma.profile.update({ where: { userId: (await ctx.prisma.user.findUniqueOrThrow({ where: { email: 'price-rw@example.com' } })).id }, data: { country: 'RW' } });
   const admin = (await signIn(ctx.http, ctx.mail, 'admin@example.com')).agent;
   ctx.app.get(BillingService).invalidate(); // prices saved by an earlier test are cached for 15 s
-  // By default Rwanda pays about RWF 6,000 (414 US cents); elsewhere the standard $10.
-  expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 414, standardUsdCents: 1000, country: 'RW' });
+  // By default Rwanda pays about RWF 3,000 (207 US cents); elsewhere the standard $10.
+  expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 207, standardUsdCents: 1000, country: 'RW' });
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ prices: { premiumByCountry: 'RW=bad' } }).expect(400);
   await admin.put('/api/admin/billing/settings').set('Origin', WEB).send({ prices: { premiumByCountry: 'rw=300, KE=500' } }).expect(200);
   expect((await admin.get('/api/admin/billing/settings').expect(200)).body.prices.premiumByCountry).toEqual({ RW: 300, KE: 500 });
@@ -417,7 +420,7 @@ test('Premium priced per country: the viewer\'s profile country sets the price s
   expect((await rw.get('/api/billing/plans').expect(200)).body.premium).toMatchObject({ usdCents: 300, standardUsdCents: 1000, country: 'RW' });
   expect((await request(ctx.http).get('/api/billing/plans').expect(200)).body.premium.usdCents).toBe(1000); // visitors
   const pay = (await rw.post('/api/billing/premium').set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000222', months: 3 }).expect(201)).body.payment;
-  expect(pay).toMatchObject({ usdCents: 900, amount: '13100' }); // RWF 13,050 rounded to the nearest 100
+  expect(pay).toMatchObject({ usdCents: 900, amount: '13000' }); // RWF 13,050 rounded to the nearest 500 (from 10,000)
 });
 
 test('Creator pass: free uploads, then the pass (paid, given or with Premium); videos stay; badges tell Premium from verified', async () => {
@@ -438,6 +441,11 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   const refused = (await start().expect(402)).body;
   expect(refused).toMatchObject({ code: 'CREATOR_PASS_REQUIRED', message: expect.stringContaining('Creator pass ($2 a year)') });
   expect((await maker.get('/api/billing/creator-pass').expect(200)).body).toMatchObject({ canUpload: false, freeLeft: 0, uploads: 2 });
+  // The free uploads are per 30 days: a place frees up 30 days after each upload.
+  const ch = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'passmaker' } });
+  await ctx.prisma.channel.update({ where: { id: ch.id }, data: { recentUploads: [new Date(Date.now() - 31 * 86_400_000), ch.recentUploads[1]] } });
+  expect((await maker.get('/api/billing/creator-pass').expect(200)).body).toMatchObject({ canUpload: true, freeLeft: 1, freePer: 'month', uploadsLastMonth: 1 });
+  await ctx.prisma.channel.update({ where: { id: ch.id }, data: { recentUploads: ch.recentUploads } });
 
   // Paid by MoMo, a year at a time: $2 (RWF 2,900).
   await maker.post('/api/billing/creator-pass').set('Origin', WEB).send({ method: 'mtn_momo', phone: '0788000333', months: 3 }).expect(400);
@@ -466,13 +474,13 @@ test('Creator pass: free uploads, then the pass (paid, given or with Premium); v
   expect((await request(ctx.http).get('/api/channels/passmaker').expect(200)).body.channel.badge).toBe('verified');
 });
 
-test('ad funds start at $2; a business is checked, then pays for the Verified badge, which protects its name for a year', async () => {
+test('ad funds start at about RWF 1,000 ($0.69); a business is checked, then pays for the Verified badge, which protects its name for a year', async () => {
   const biz = await creator('bank@example.com', 'bankrw');
   const ch = await ctx.prisma.channel.findUniqueOrThrow({ where: { handle: 'bankrw' } });
   const adVideo = await ctx.prisma.video.create({ data: { channelId: ch.id, title: 'Ad', durationSeconds: 15, status: 'READY', visibility: 'UNLISTED', mediaLocation: 'PUBLIC', hlsMasterKey: 'hls/master.m3u8', isAd: true } });
   const ad = { businessName: 'Bank RW', country: 'RW', headline: 'Open an account', destinationUrl: 'https://bank.example.com', videoId: adVideo.id };
   ctx.app.get(BillingService).invalidate();
-  expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 199 }).expect(400)).body.message).toBe('Add at least $2 of funds.');
+  expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 68 }).expect(400)).body.message).toBe('Add at least $0.69 of funds.');
   expect((await biz.post('/api/ads/campaigns').set('Origin', WEB).send({ ...ad, budgetUsdCents: 700 }).expect(201)).body.campaign).toMatchObject({ totalCents: 700, viewsBought: 7000, days: 7, viewsPerDay: 1000 });
 
   // Creators see the current revenue policy before joining.
@@ -528,7 +536,7 @@ test('Add funds to a paid ad: more views at the same pace, over more days; a fin
   await admin.post(`/api/admin/billing/campaigns/${created.id}/review`).set("Origin", WEB).send({ approve: true }).expect(200);
   const before = await ctx.prisma.campaign.findUniqueOrThrow({ where: { id: created.id } });
 
-  expect((await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 199 }).expect(400)).body.message).toBe('Add at least $2.');
+  expect((await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 68 }).expect(400)).body.message).toBe('Add at least $0.69.');
   const more = (await biz.post(`/api/ads/campaigns/${created.id}/funds`).set('Origin', WEB).send({ ...pay, usdCents: 1400 }).expect(200)).body.payment;
   expect(more).toMatchObject({ purpose: 'AD_CAMPAIGN', usdCents: 1400 });
   // Nothing changes until the payment succeeds.

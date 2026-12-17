@@ -40,7 +40,6 @@ export function InterestsPanel({ interests }: { interests: HomeFeed['interests']
         <div>
           <h2 className="text-[18px] font-bold">{t('interests.title')}</h2>
           <div aria-hidden="true" className="zigzag mt-1 w-14" />
-          <p className="mt-1 text-[13px] leading-5 text-muted">{t('interests.text')}</p>
         </div>
         {viewer && !editing && <button type="button" onClick={() => setEditing(true)} className="shrink-0 rounded-lg px-2 py-1 text-[13px] font-semibold text-brand hover:bg-brand-soft">{t('interests.edit')}</button>}
       </div>

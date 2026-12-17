@@ -4,8 +4,6 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import * as Icon from '@/components/icons';
-import { Avatar } from '../Avatar';
-import { me } from '@/lib/me';
 import { useShell } from './ShellContext';
 import { tabActive } from './Header';
 import { useUploads } from '../hub/UploadsContext';
@@ -40,7 +38,6 @@ export function MobileDock() {
       </Link>
     );
   };
-  const meOn = path === '/you';
   return (
     <>
     <nav aria-label={t('nav.main')} className="facet fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center bg-[rgb(20_17_15/0.95)] px-1 shadow-[0_12px_32px_rgb(0_0_0/0.3)] backdrop-blur md:hidden">
@@ -51,9 +48,8 @@ export function MobileDock() {
         ? <button type="button" onClick={() => setSheet(true)} aria-label={t('header.create')} aria-haspopup="menu" aria-expanded={sheet} className="diamond mx-1 grid h-[52px] w-[52px] shrink-0 place-items-center bg-[#d65f36] text-[#fffaf3]"><Icon.Plus size={24} strokeWidth={2.4} /></button>
         : <Link href={create} aria-label={t('header.create')} className="diamond mx-1 grid h-[52px] w-[52px] shrink-0 place-items-center bg-[#d65f36] text-[#fffaf3]"><Icon.Plus size={24} strokeWidth={2.4} /></Link>}
       {item('/following', t('nav.following'), Icon.Following)}
-      <Link href="/you" prefetch aria-current={meOn ? 'page' : undefined} className={`flex flex-1 flex-col items-center gap-1 text-[10.5px] font-semibold ${meOn ? 'text-[#f4ede3]' : 'text-[#b0a397]'}`}>
-        {viewer ? <span className={`rounded-full ${meOn ? 'ring-2 ring-[#d65f36] ring-offset-1 ring-offset-[#14110f]' : ''}`}><Avatar {...me(viewer)} size={23} /></span> : <Icon.PersonCircle size={23} className={meOn ? 'text-[#d65f36]' : undefined} />}{t('nav.me')}
-      </Link>
+      {/* Trail, not the profile: the avatar is already in the header. */}
+      {item('/trail', t('nav.trail'), Icon.Trail)}
     </nav>
     {/* Outside the dock: its blur would hold a fixed sheet inside it. */}
     {sheet && (

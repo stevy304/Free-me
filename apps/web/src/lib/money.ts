@@ -16,5 +16,6 @@ export const charge = (usdCents: number, m: { currency: string; perUsd: number }
   if (m.currency === 'USD') return usdCents;
   const d = digits(m.currency);
   const exact = (usdCents / 100) * m.perUsd;
-  return (d === 0 && exact >= 1000 ? Math.round(exact / 100) * 100 : Math.ceil(exact)) * 10 ** d;
+  const step = exact >= 10_000 ? 500 : exact >= 1000 ? 100 : 50; // same as the API's localCharge
+  return (d === 0 && exact >= 25 ? Math.round(exact / step) * step : Math.ceil(exact)) * 10 ** d;
 };

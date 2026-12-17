@@ -354,7 +354,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   if (payoutTestKey && !payoutTestKey.startsWith('FLWSECK_TEST-')) problems.push('FLW_PAYOUT_TEST_KEY must be a Flutterwave TEST key.');
   // Rwanda prices by default (US cents at about RWF 1,450 a dollar): Premium RWF 6,000, Plus RWF 2,500, Family RWF 9,000.
   const countryPrices = (k: string, d: string) => { const v = parseCountryPrices(env[k] ?? d); if (v === null) problems.push(`${k} must look like RW=300,KE=500 (country code = US cents).`); return v ?? {}; };
-  const premiumByCountry = countryPrices('PREMIUM_PRICE_BY_COUNTRY', 'RW=414');
+  const premiumByCountry = countryPrices('PREMIUM_PRICE_BY_COUNTRY', 'RW=207');
   const airtelKeys = ['AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET'];
   const airtelSet = airtelKeys.filter((k) => env[k]?.trim());
   if (airtelSet.length === 1) problems.push('Set both AIRTEL_CLIENT_ID and AIRTEL_CLIENT_SECRET for Airtel Money, or neither.');
@@ -371,17 +371,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const billing: BillingConfig = {
     adEconomics: { costPer1000UsdCents: adCost, paymentFeeBps: adFeeBps, targetMarginBps: adMarginBps },
     premiumByCountry,
-    creatorPassUsdCents: cents('CREATOR_PASS_PRICE_USD_CENTS', 200), creatorFreeVideos: count('CREATOR_FREE_VIDEOS', 3),
+    creatorPassUsdCents: cents('CREATOR_PASS_PRICE_USD_CENTS', 200), creatorFreeVideos: count('CREATOR_FREE_VIDEOS', 10),
     creatorPassVideosPerYear: count('CREATOR_PASS_VIDEOS_PER_YEAR', 50),
     plusUsdCents: cents('PLUS_PRICE_USD_CENTS', 300), plusByCountry: countryPrices('PLUS_PRICE_BY_COUNTRY', 'RW=172'),
-    familyUsdCents: cents('FAMILY_PRICE_USD_CENTS', 1200), familyByCountry: countryPrices('FAMILY_PRICE_BY_COUNTRY', 'RW=621'),
+    familyUsdCents: cents('FAMILY_PRICE_USD_CENTS', 1200), familyByCountry: countryPrices('FAMILY_PRICE_BY_COUNTRY', 'RW=345'),
     familySeats: Math.max(2, Math.min(10, count('FAMILY_SEATS', 4))),
     subscriptionCreatorShareBps: shareBps,
     airtel: airtelSet.length === 2 ? {
       baseUrl: (env.AIRTEL_BASE_URL?.trim() || 'https://openapiuat.airtel.africa').replace(/\/+$/, ''), clientId: env.AIRTEL_CLIENT_ID!.trim(), clientSecret: env.AIRTEL_CLIENT_SECRET!.trim(),
       country: (env.AIRTEL_COUNTRY?.trim() || 'RW').toUpperCase(), currency: airtelCurrency, perUsd: airtelCurrency === 'USD' ? 1 : airtelPerUsd,
     } : null,
-    premiumUsdCents: cents('PREMIUM_PRICE_USD_CENTS', 1000), adDayUsdCents: cents('AD_PRICE_PER_DAY_USD_CENTS', 300), adCpmUsdCents: cents('AD_CPM_USD_CENTS', 100), adMinBudgetUsdCents: cents('AD_MIN_BUDGET_USD_CENTS', 200), verificationUsdCents: cents('VERIFICATION_PRICE_USD_CENTS', 1000), payoutMinUsdCents: cents('PAYOUT_MINIMUM_USD_CENTS', 1000),
+    premiumUsdCents: cents('PREMIUM_PRICE_USD_CENTS', 1000), adDayUsdCents: cents('AD_PRICE_PER_DAY_USD_CENTS', 300), adCpmUsdCents: cents('AD_CPM_USD_CENTS', 100), adMinBudgetUsdCents: cents('AD_MIN_BUDGET_USD_CENTS', 69), verificationUsdCents: cents('VERIFICATION_PRICE_USD_CENTS', 1000), payoutMinUsdCents: cents('PAYOUT_MINIMUM_USD_CENTS', 1000),
     payouts: payoutRate > 0 ? { rwfPerUsd: payoutRate, feeRwf: payoutFee } : null,
     payoutSandbox: payoutTestKey ? { secretKey: payoutTestKey } : null,
     momo: momoSet.length === momoKeys.length ? {
@@ -430,7 +430,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       maxPerNetworkPerVideo: Math.max(1, count('VIEW_MAX_PER_NETWORK_PER_VIDEO', 100)), maxPerAccountPerDay: Math.max(1, count('VIEW_MAX_PER_ACCOUNT_PER_DAY', 300)), momentLoopsPerDay: Math.max(1, count('VIEW_MOMENT_LOOPS_PER_DAY', 20)),
       allowAutomated: env.VIEWS_ALLOW_AUTOMATED === 'true' && nodeEnv !== 'production',
     },
-    monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 4000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 1000), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 10_000_000) },
+    monetisation: { minWatchHours: count('MONETISE_MIN_WATCH_HOURS', 1000), minFollowers: count('MONETISE_MIN_FOLLOWERS', 500), minMomentViews: count('MONETISE_MIN_MOMENT_VIEWS', 1_000_000) },
     googleAds: { vastTagUrl },
     sparks,
     creatorApprovalRequired: env.CREATOR_APPROVAL?.trim().toLowerCase() !== 'off',

@@ -172,12 +172,12 @@ export class LiveService implements OnModuleInit, OnModuleDestroy {
       if (!stream) throw new LiveError('Stream not found.');
       await mkdir(dir, { recursive: true });
       const s = await this.goLive(user, streamId, 'browser');
-      const ff = spawn(this.config.media.ffmpegPath, browserLiveArgs(dir, s.latencyMode === 'low' ? 1 : 2), { stdio: ['pipe', 'ignore', 'pipe'] });
+      const ff = spawn(this.config.media.ffmpegPath, browserLiveArgs(dir, s.latencyMode === 'low' ? 1 : 2, s.format === 'podcast' ? 'podcast' : 'video', s.quality), { stdio: ['pipe', 'ignore', 'pipe'] });
       let err = '';
       ff.on('error', (error) => { err = error.message; });
       ff.stderr?.on('data', (d: Buffer) => { err = (err + d.toString()).slice(-2000); });
       ff.stdin?.on('error', () => undefined);
-      const sync = new LiveSync(this.storage, s.id, dir, 'browser');
+      const sync = new LiveSync(this.storage, s.id, dir, 'browser', { format: s.format === 'podcast' ? 'podcast' : 'video', quality: s.quality });
       const timer = setInterval(() => { void sync.tick().catch((e) => this.log.warn(`live ${s.id}: ${(e as Error).message}`)); }, 1000);
       const resumeKey = randomBytes(24).toString('base64url');
       const ended = new Promise<void>((resolve) => ff.on('close', async (code) => {

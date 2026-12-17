@@ -124,6 +124,8 @@ To give an account ad credit (US dollars of Getplay's own money it spends on its
 
 To make someone an administrator (everything, including every Premium feature such as Live Studio): `npm run make-admin -- someone@example.com`, or list the address in `ADMIN_EMAILS`. To make that account the platform's official Space too (verified badge): `npm run make-admin -- someone@example.com --space "Getplay" --handle freeme` (the person must have signed in once).
 
+To open an official partner Space such as **@agasobanuyekacu** (no upload limits: no monthly number, no file-size, storage or daily cap; every quality at once and sharper encoding; Live Studio with 1080p and audio podcast live): `npm run make-partner -- owner@example.com` (defaults to the Space "Agasobanuye Kacu", @agasobanuyekacu; change with `--space` and `--handle`). The handle is kept so nobody else can take it. Administrators can also switch the *Partner* role on or off in Administration → Users.
+
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `PREMIUM_PRICE_USD_CENTS` | | `1000` ($10) | Premium, per month |
@@ -140,7 +142,7 @@ To make someone an administrator (everything, including every Premium feature su
 | `AIRTEL_COUNTRY`, `AIRTEL_CURRENCY` | | `RW`, `RWF` | Where the Airtel Money account is |
 | `AIRTEL_RATE_PER_USD` | | `MOMO_RATE_PER_USD` | RWF for one US dollar for Airtel charges |
 | `AD_PRICE_PER_DAY_USD_CENTS` | | `300` ($3) | One day of an ad campaign |
-| `AD_MIN_BUDGET_USD_CENTS` | | `700` ($7) | Smallest funds an ad can start with, and the smallest amount of **Add funds** for a running ad |
+| `AD_MIN_BUDGET_USD_CENTS` | | `69` (about RWF 1,000) | Smallest funds a business ad can start with (packs have their own prices), and the smallest amount of **Add funds** for a running ad |
 | `VERIFICATION_PRICE_USD_CENTS` | | `1000` ($10) | Verified business badge, per year, paid after an administrator approved the business |
 | `AD_CPM_USD_CENTS` | | `100` ($1) | Price of 1,000 ad views. A paid day buys `AD_PRICE_PER_DAY_USD_CENTS × 1000 / AD_CPM_USD_CENTS` views at most (3,000 by default); views not delivered in the days bought keep running for as many days again. Administrators can change it in the app |
 | `PAYOUT_MINIMUM_USD_CENTS` | | `1000` ($10) | Smallest withdrawal a creator can ask for |

@@ -6,6 +6,9 @@ import { buttonClass } from '@/components/Dialog';
 import { EmptyState } from '@/components/EmptyState';
 import { useShell } from '@/components/shell/ShellContext';
 import { VideoRow } from '@/components/video/VideoCard';
+import { SaveOffline } from '@/components/offline/SaveOffline';
+import Link from 'next/link';
+import { markChecked, savedVideos } from '@/lib/offline';
 import { api } from '@/lib/client-api';
 import type { VideoCardData } from '@/lib/types';
 
@@ -26,6 +29,13 @@ export function HistoryList() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Plus, Family and Premium can save Trail videos for offline (checked here; it also renews saved videos for 30 days).
+  const [paid, setPaid] = useState<boolean | null>(null);
+  const [savedCount, setSavedCount] = useState(0);
+  useEffect(() => {
+    setSavedCount(savedVideos().length);
+    api<{ plans: { plus: { active: boolean } } }>('/billing/me').then((r) => { setPaid(r.plans.plus.active); if (r.plans.plus.active) markChecked(); }).catch(() => setPaid(null));
+  }, []);
 
   useEffect(() => { api<{ items: Item[]; nextCursor: string | null }>('/me/history').then((r) => { setItems(r.items); setCursor(r.nextCursor); }).catch((e) => setError((e as Error).message)); }, []);
   const more = async () => { if (!cursor) return; setBusy(true); try { const r = await api<{ items: Item[]; nextCursor: string | null }>(`/me/history?cursor=${encodeURIComponent(cursor)}`); setItems((l) => [...(l ?? []), ...r.items]); setCursor(r.nextCursor); } finally { setBusy(false); } };
@@ -42,7 +52,10 @@ export function HistoryList() {
     <div className="mx-auto max-w-[1100px] px-4 py-6 sm:px-6">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div><h1 className="text-[30px] font-extrabold">Trail</h1><p className="text-[14px] text-muted">Everything you watched while signed in, and where you stopped.</p></div>
-        <button type="button" onClick={clear} className={buttonClass.soft}><Icon.Trash size={18} />Clear your Trail</button>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/offline" className={buttonClass.soft}><Icon.Download size={18} />Saved for offline{savedCount ? ` (${savedCount})` : ''}</Link>
+          <button type="button" onClick={clear} className={buttonClass.soft}><Icon.Trash size={18} />Clear your Trail</button>
+        </div>
       </div>
       {groups.map(([day, list]) => (
         <section key={day} className="mb-8">
@@ -50,7 +63,7 @@ export function HistoryList() {
           <div className="space-y-4">
             {list.map((i) => (
               <VideoRow key={i.video.id} v={i.video} locale={locale} large progress={i.completed ? 1 : i.video.durationSeconds ? i.progressSeconds / i.video.durationSeconds : 0}
-                actions={<button type="button" onClick={() => forget(i.video.id)} aria-label={`Remove ${i.video.title} from your Trail`} className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface"><Icon.Close size={20} /></button>} />
+                actions={<div className="flex items-center gap-1"><SaveOffline v={i.video} paid={paid} /><button type="button" onClick={() => forget(i.video.id)} aria-label={`Remove ${i.video.title} from your Trail`} className="grid h-10 w-10 place-items-center rounded-full hover:bg-surface"><Icon.Close size={20} /></button></div>} />
             ))}
           </div>
         </section>

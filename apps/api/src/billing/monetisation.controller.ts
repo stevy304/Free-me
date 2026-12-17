@@ -94,14 +94,15 @@ export class MonetisationController {
     const [ledger, payouts, impressions, reserved, paid] = await Promise.all([
       this.prisma.revenueLedger.findMany({ where: { channelId: ch.id }, orderBy: { createdAt: 'desc' }, take: 60 }),
       this.prisma.payout.findMany({ where: { channelId: ch.id }, orderBy: { requestedAt: 'desc' }, take: 30 }),
-      this.prisma.adImpression.count({ where: { video: { channelId: ch.id }, createdAt: { gte: since } } }),
+      this.prisma.adImpression.count({ where: { counted: true, video: { channelId: ch.id }, createdAt: { gte: since } } }),
       this.prisma.payout.aggregate({ where: { channelId: ch.id, status: { in: ['REQUESTED', 'UNDER_REVIEW', 'APPROVED'] } }, _sum: { amountCents: true } }),
       this.prisma.payout.aggregate({ where: { channelId: ch.id, status: 'PAID' }, _sum: { amountCents: true } }),
     ]);
     const b = await this.billing.settings();
     return {
       premium: premiumView(u), joined: !!ch.eligibility?.isEligible, joinedAt: ch.eligibility?.approvedAt ?? null,
-      earning: !!ch.eligibility?.isEligible && hasPremiumAccess(u),
+      // Earning is free once the Space meets the audience rule; Pro sells tools, not the right to earn.
+      earning: !!ch.eligibility?.isEligible,
       balance: { currency: ch.balance?.currency ?? EARNINGS_CURRENCY, availableCents: Number(ch.balance?.confirmedBalanceCents ?? 0n), lifetimeCents: Number(ch.balance?.lifetimeEarningsCents ?? 0n), withdrawnCents: Number(ch.balance?.withdrawnCents ?? 0n), reservedCents: Number(reserved._sum.amountCents ?? 0n), paidCents: Number(paid._sum.amountCents ?? 0n), pendingCents: Number(ch.balance?.pendingBalanceCents ?? 0n) },
       adsShownLast28Days: impressions,
       audience: await this.audience(ch),
@@ -120,7 +121,7 @@ export class MonetisationController {
       this.prisma.$queryRaw<Array<{ campaignId: string; campaign: string; videoId: string; video: string; impressions: bigint }>>`
         SELECT c.id AS "campaignId", c.headline AS campaign, v.id AS "videoId", v.title AS video, count(*)::bigint AS impressions
         FROM "AdImpression" i JOIN "Campaign" c ON c.id = i."campaignId" JOIN "Video" v ON v.id = i."videoId"
-        WHERE i."placement" = 'PRE_ROLL' AND v."channelId" = ${ch.id} AND i."createdAt" >= ${day.toISOString()}::timestamp
+        WHERE i."counted" AND i."placement" = 'PRE_ROLL' AND v."channelId" = ${ch.id} AND i."createdAt" >= ${day.toISOString()}::timestamp
         GROUP BY c.id, v.id ORDER BY impressions DESC, c.id, v.id LIMIT 20`,
     ]);
     return {
@@ -135,12 +136,10 @@ export class MonetisationController {
 
   @Post('join')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Join the monetisation programme (Premium members with no recent removals)' })
+  @ApiOperation({ summary: 'Join the monetisation programme (any Space that meets the audience rule, with no recent removals; Pro is not needed)' })
   async join(@CurrentAuth() auth: AuthContext, @Req() req: AppRequest) {
     const ch = await this.channel(auth);
     if (ch.earningMode === 'PAID') throw new ForbiddenException('Your Space is paid (members pay you directly). Switch it to free in Creator Hub → Money to share the community pool and ads instead.');
-    const u = await this.prisma.user.findUniqueOrThrow({ where: { id: auth.user.id } });
-    if (!hasPremiumAccess(u)) throw new ForbiddenException('Monetisation is part of Premium. Upgrade to start earning from ads on your videos.');
     const strikes = await this.prisma.video.count({ where: { channelId: ch.id, takenDownAt: { gt: new Date(Date.now() - 90 * 86_400_000) } } });
     if (strikes) throw new ForbiddenException('A video of yours was removed in the last 90 days. You can join once 90 days have passed since the last removal.');
     const a = await this.audience(ch);

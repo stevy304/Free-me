@@ -2,15 +2,17 @@
 
 import * as Icon from '@/components/icons';
 
-export type AdAction = 'WEBSITE' | 'MESSAGE' | 'NONE';
+export type AdAction = 'WEBSITE' | 'MESSAGE' | 'CALL' | 'WHATSAPP' | 'NONE';
 export interface AdAdvertiser { name: string; avatarUrl: string | null; handle: string; verified: boolean }
-export interface AdCardData { headline: string; businessName: string; advertiser?: AdAdvertiser; action?: AdAction; destinationUrl: string | null }
+export interface AdCardData { headline: string; businessName: string; advertiser?: AdAdvertiser; action?: AdAction; destinationUrl: string | null; phone?: string | null }
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
 
-/** Where the ad's button leads: the website, or a conversation with the advertiser's Space. */
-export function adTarget(ad: AdCardData): { href: string; label: string; external: boolean } | null {
+/** Where the ad's button leads: the website, a conversation with the advertiser's Space, a phone call or WhatsApp. */
+export function adTarget(ad: AdCardData): { href: string; label: string; external: boolean; sub?: string; phone?: boolean } | null {
   const action = ad.action ?? (ad.destinationUrl ? 'WEBSITE' : 'NONE');
+  if (action === 'CALL' && ad.phone) return { href: `tel:${ad.phone}`, label: 'Call', external: false, sub: ad.phone, phone: true };
+  if (action === 'WHATSAPP' && ad.phone) return { href: `https://wa.me/${ad.phone.replace(/\D/g, '')}`, label: 'WhatsApp', external: true, sub: ad.phone };
   if (action === 'WEBSITE' && ad.destinationUrl) return { href: ad.destinationUrl, label: 'Visit website', external: true };
   if (action === 'MESSAGE' && ad.advertiser?.handle) return { href: `/messages?to=${encodeURIComponent(ad.advertiser.handle)}`, label: 'Send message', external: false };
   return null;
@@ -31,7 +33,7 @@ export function AdAvatar({ ad, size = 36 }: { ad: AdCardData; size?: number }) {
 export function AdActionBar({ ad, onAction, overlay = false }: { ad: AdCardData; onAction: () => void; overlay?: boolean }) {
   const target = adTarget(ad);
   const name = ad.advertiser?.name ?? ad.businessName;
-  const sub = target?.external ? host(target.href) : ad.advertiser?.handle ? `@${ad.advertiser.handle}` : null;
+  const sub = target?.sub ?? (target?.external ? host(target.href) : ad.advertiser?.handle ? `@${ad.advertiser.handle}` : null);
   const identity = (
     <span className="flex min-w-0 flex-1 items-center gap-3">
       <AdAvatar ad={ad} size={overlay ? 32 : 38} />
@@ -48,7 +50,7 @@ export function AdActionBar({ ad, onAction, overlay = false }: { ad: AdCardData;
       className={`${shell} group ${overlay ? '' : 'bg-gradient-to-r from-[#1f6fe5] to-[#3ea6ff]'} transition hover:brightness-110`}>
       {identity}
       <span className={`flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-[13.5px] font-bold ${overlay ? 'bg-[#3ea6ff] text-[#04121f]' : 'bg-white text-[#0b3c8c]'}`}>
-        {target.external ? <Icon.ExternalLink size={15} /> : <Icon.Message size={15} />}{target.label}<Icon.ChevronRight size={16} className="-mr-1 transition-transform group-hover:translate-x-0.5" />
+        {target.phone ? <Icon.Phone size={15} /> : target.external ? <Icon.ExternalLink size={15} /> : <Icon.Message size={15} />}{target.label}<Icon.ChevronRight size={16} className="-mr-1 transition-transform group-hover:translate-x-0.5" />
       </span>
     </a>
   );

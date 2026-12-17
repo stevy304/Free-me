@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { ApiOperation, ApiProperty, ApiPropertyOptional, ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
-import { hasPremiumAccess, uploadAccess, uploadsLastYear } from '../billing/billing';
+import { hasPremiumAccess, isPartner, PARTNER_MAX_UPLOAD_BYTES, recentUploads, uploadAccess, uploadsLastYear } from '../billing/billing';
 import { gb, spaceStorageBytes, storageQuota } from './storage-quota';
 import { effective, loadStored } from '../billing/settings';
 
@@ -73,20 +73,25 @@ export class UploadsController {
     const ext = extname(body.fileName).toLowerCase();
     const type = VIDEO_TYPES[ext];
     if (!type) throw new BadRequestException(`This file type is not supported. Upload ${Object.keys(VIDEO_TYPES).map((e) => e.slice(1).toUpperCase()).join(', ')}.`);
-    if (body.sizeBytes > this.config.media.maxUploadBytes) throw new BadRequestException(`Videos can be up to ${Math.floor(this.config.media.maxUploadBytes / 1024 ** 3)} GB.`);
+    // Partner Spaces upload any size the storage accepts (S3 objects go up to 5 TB).
+    const partner = isPartner(auth.user);
+    const maxBytes = partner ? PARTNER_MAX_UPLOAD_BYTES : this.config.media.maxUploadBytes;
+    if (body.sizeBytes > maxBytes) throw new BadRequestException(`Videos can be up to ${Math.floor(maxBytes / 1024 ** 3)} GB.`);
     const open = await this.prisma.video.count({ where: { channelId: channel.id, status: 'UPLOADING' } });
     if (open >= 20) throw new ConflictException('Finish or cancel your unfinished uploads first.');
     const title = body.fileName.slice(0, body.fileName.length - ext.length).replace(/[_]+/g, ' ').trim().slice(0, 100) || 'Untitled video';
-    const partSize = this.config.media.driver === 's3' && body.sizeBytes >= 4 * 1024 ** 3
+    const partSize = Math.max(this.config.media.driver === 's3' && body.sizeBytes >= 4 * 1024 ** 3
       ? Math.max(this.config.media.partBytes, 64 * 1024 ** 2)
-      : this.config.media.partBytes;
+      : this.config.media.partBytes,
+    // Multipart uploads have at most 10,000 parts: very large (partner) files use bigger parts.
+    Math.ceil(body.sizeBytes / 9_000 / 1024 ** 2) * 1024 ** 2);
     // Every channel can try Getplay with a few free uploads; after that, uploading needs the Creator pass (or Premium).
     if (!free) {
       // The prices in force: the environment, overridden by what administrators saved (as BillingService reads them).
       const prices = effective(this.config, await loadStored(this.prisma, this.config));
-      const access = uploadAccess(auth.user, channel.uploadCount, await uploadsLastYear(this.prisma, channel.id), prices);
+      const access = uploadAccess(auth.user, recentUploads(channel.recentUploads).length, await uploadsLastYear(this.prisma, channel.id), prices);
       if (access.reason === 'PASS_REQUIRED') {
-        throw new HttpException({ statusCode: 402, code: 'CREATOR_PASS_REQUIRED', message: `Your ${prices.creatorFreeVideos} free ${prices.creatorFreeVideos === 1 ? 'video is' : 'videos are'} used. Get the Creator pass (${usdText(prices.creatorPassUsdCents)} a year) to keep uploading. Your videos stay online either way.` }, 402);
+        throw new HttpException({ statusCode: 402, code: 'CREATOR_PASS_REQUIRED', message: `Your ${prices.creatorFreeVideos} free ${prices.creatorFreeVideos === 1 ? 'upload' : 'uploads'} of the last 30 days ${prices.creatorFreeVideos === 1 ? 'is' : 'are'} used: a place frees up 30 days after each upload. Moments are always free. Or get the Creator pass (${usdText(prices.creatorPassUsdCents)} a year) to keep uploading. Your videos stay online either way.` }, 402);
       }
       if (access.reason === 'PASS_LIMIT') {
         throw new HttpException({ statusCode: 402, code: 'CREATOR_PASS_LIMIT', message: `The Creator pass includes ${prices.creatorPassVideosPerYear} uploads a year, and you have used them. Premium has no limit; or delete old videos you no longer need. Your videos stay online either way.` }, 402);
@@ -102,14 +107,15 @@ export class UploadsController {
       }
     }
     // Daily limits count only uploads that can actually start (not refused ones).
-    await this.limits.consume(`upload:start:${auth.user.id}`, 100, 24 * 3600, 'You reached the daily upload limit. Try again tomorrow.');
+    // Partner Spaces have no daily caps.
+    if (!partner) await this.limits.consume(`upload:start:${auth.user.id}`, 100, 24 * 3600, 'You reached the daily upload limit. Try again tomorrow.');
     // New accounts start small: fewer uploads a day during their first week (abuse usually comes from fresh accounts).
-    if (auth.user.createdAt.getTime() > Date.now() - 7 * 24 * 3600_000) {
+    if (!partner && auth.user.createdAt.getTime() > Date.now() - 7 * 24 * 3600_000) {
       const n = this.config.safety.newAccountDailyUploads;
       await this.limits.consume(`upload:new:${auth.user.id}`, n, 24 * 3600, `New accounts can upload up to ${n} videos a day during their first week.`);
     }
     // Moments and ads use none of the free uploads or the Creator pass's yearly number.
-    if (!free) await this.prisma.channel.update({ where: { id: channel.id }, data: { uploadCount: { increment: 1 } } });
+    if (!free) await this.prisma.channel.update({ where: { id: channel.id }, data: { uploadCount: { increment: 1 }, recentUploads: [...recentUploads(channel.recentUploads), new Date()] } });
     const video = await this.prisma.video.create({ data: { channelId: channel.id, title, safetyCheckedAt: null, status: 'UPLOADING', visibility: body.ad ? 'UNLISTED' : 'PRIVATE', isAd: !!body.ad,
       // Declared a Moment: kept as one only if processing finds it is (vertical, up to 3 minutes).
       isShort: !body.ad && !!body.moment, sourceSizeBytes: BigInt(body.sizeBytes), uploadPartBytes: BigInt(partSize), processingStage: 'Uploading' } });

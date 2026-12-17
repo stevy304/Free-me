@@ -1,6 +1,6 @@
 import type { PrismaClient, User } from '@prisma/client';
 import type { AppConfig } from '../config/config';
-import { hasPremiumAccess } from '../billing/billing';
+import { hasPremiumAccess, isPartner } from '../billing/billing';
 
 /**
  * What a Space keeps in storage: every rendition, plus originals not yet removed by SOURCE_RETENTION_DAYS (and
@@ -18,6 +18,7 @@ export async function spaceStorageBytes(prisma: PrismaClient, channelId: string)
 
 /** The Space's limit in bytes, or null for no limit. */
 export function storageQuota(config: AppConfig, owner: Pick<User, 'premiumUntil' | 'roles'>): number | null {
+  if (isPartner(owner)) return null;
   const q = hasPremiumAccess(owner) ? config.media.storageQuotaPremiumBytes : config.media.storageQuotaBytes;
   return q > 0 ? q : null;
 }

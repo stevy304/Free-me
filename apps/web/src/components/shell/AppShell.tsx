@@ -31,11 +31,12 @@ export function AppShell({ viewer, locale, lang, texts, children }: { viewer: Vi
     let hiddenAt = 0;
     const onVisible = () => {
       if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
-      if (hiddenAt && Date.now() - hiddenAt > 60_000) router.refresh();
+      if (hiddenAt && Date.now() - hiddenAt > 60_000 && navigator.onLine) router.refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     // Opened from the kept copy (public/sw.js): shown at once, then brought up to date the same way.
-    const opened = window.setTimeout(() => { if (navigator.serviceWorker?.controller) router.refresh(); }, 300);
+    // Never with no connection: the refresh would fail, and Next.js then reloads the whole page, again and again.
+    const opened = window.setTimeout(() => { if (navigator.serviceWorker?.controller && navigator.onLine) router.refresh(); }, 300);
     return () => { window.clearTimeout(opened); document.removeEventListener('visibilitychange', onVisible); };
   }, [router]);
   // Impressions and traffic sources for Creator Hub (lib/reach.ts).

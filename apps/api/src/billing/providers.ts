@@ -40,13 +40,15 @@ const major = (minor: bigint, currency: string) => {
   return `${minor / unit}.${(minor % unit).toString().padStart(d, '0')}`;
 };
 /**
- * A dollar price in a local currency, as people expect to pay it: whole units, and amounts of 1,000 or more rounded
- * to the nearest 100 (RWF 2,494 → 2,500, 6,003 → 6,000). Returned in minor units. The web app rounds the same way.
+ * A dollar price in a local currency, as people expect to pay it, in a currency without cents: under 1,000 to the
+ * nearest 50 (RWF 145 → 150, 595 → 600), from 1,000 to the nearest 100 (2,494 → 2,500), from 10,000 to the nearest
+ * 500 (24,940 → 25,000). Returned in minor units. The web app rounds the same way (lib/money.ts).
  */
 export function localCharge(usdCents: number, perUsd: number, currency: string): bigint {
   const d = currencyDigits(currency);
   const exact = (usdCents / 100) * perUsd;
-  const units = d === 0 && exact >= 1000 ? Math.round(exact / 100) * 100 : Math.ceil(exact);
+  const step = exact >= 10_000 ? 500 : exact >= 1000 ? 100 : 50;
+  const units = d === 0 && exact >= 25 ? Math.round(exact / step) * step : Math.ceil(exact);
   return BigInt(units) * 10n ** BigInt(d);
 }
 const toMinor = (amount: number | string, currency: string) => BigInt(Math.round(Number(amount) * 10 ** currencyDigits(currency)));

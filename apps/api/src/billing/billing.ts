@@ -32,8 +32,12 @@ export function msisdn(raw: string, currency: string): string | null {
 }
 
 export const isPremium = (u: Pick<User, 'premiumUntil'>, now = new Date()) => !!u.premiumUntil && u.premiumUntil > now;
-/** Premium features (Live Studio, monetisation): members, and administrators, who can use everything. */
-export const hasPremiumAccess = (u: Pick<User, 'premiumUntil' | 'roles'>, now = new Date()) => isPremium(u, now) || u.roles.includes('ADMIN');
+/** Largest single upload for a partner Space: the most one stored object can hold (S3: 5 TiB). */
+export const PARTNER_MAX_UPLOAD_BYTES = 5 * 1024 ** 4;
+/** An official partner Space (the PARTNER role): no upload, size or storage limits, every quality at once. */
+export const isPartner = (u: Pick<User, 'roles'>) => u.roles.includes('PARTNER');
+/** Premium features (Live Studio, monetisation): members, partners, and administrators, who can use everything. */
+export const hasPremiumAccess = (u: Pick<User, 'premiumUntil' | 'roles'>, now = new Date()) => isPremium(u, now) || u.roles.includes('ADMIN') || isPartner(u);
 /**
  * Ad views a campaign priced per 1,000 views can get: in total (its budget) and per UTC day (spread evenly over the
  * days bought, so one campaign cannot take every slot). Null for older campaigns priced per day (no limit).
@@ -74,21 +78,27 @@ export const hasCreatorPass = (u: Pick<User, 'premiumUntil' | 'roles' | 'creator
   hasPremiumAccess(u, now) || (!!u.creatorPassUntil && u.creatorPassUntil > now);
 
 /**
- * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads to try Getplay; then
+ * Whether this account may start another upload. Every channel gets `creatorFreeVideos` uploads in any 30 days (Starter); then
  * the Creator pass (a year at a time) allows `creatorPassVideosPerYear` uploads in any 365 days; Premium (Pro) has no
  * limit. Videos already published stay online whether or not a plan is kept up. `uploadsLastYear` counts the
  * channel's videos uploaded in the last 365 days (deleting one frees its storage, so it frees its place too).
  */
-export function uploadAccess(u: Pick<User, 'premiumUntil' | 'roles' | 'creatorPassUntil'>, uploadCount: number, uploadsLastYear: number,
+export function uploadAccess(u: Pick<User, 'premiumUntil' | 'roles' | 'creatorPassUntil'>, uploadsLastMonth: number, uploadsLastYear: number,
   b: Pick<BillingConfig, 'creatorFreeVideos' | 'creatorPassVideosPerYear'>, now = new Date()) {
   const pro = hasPremiumAccess(u, now);
   const pass = pro || (!!u.creatorPassUntil && u.creatorPassUntil > now);
-  const freeLeft = Math.max(0, b.creatorFreeVideos - uploadCount);
+  const freeLeft = Math.max(0, b.creatorFreeVideos - uploadsLastMonth);
   const passLeft = pro ? null : pass ? Math.max(0, b.creatorPassVideosPerYear - uploadsLastYear) : 0;
   const allowed = pro || freeLeft > 0 || (pass && (passLeft ?? 0) > 0);
   const reason = allowed ? null : pass ? 'PASS_LIMIT' as const : 'PASS_REQUIRED' as const;
   return { allowed, pro, pass, freeLeft, passLeft, reason };
 }
+
+/** A channel's longer uploads (not ads, not Moments) of the last 30 days: Starter's free uploads are per month. */
+export const uploadsLastMonth = async (prisma: Pick<PrismaClient, 'channel'>, channelId: string, now = new Date()) =>
+  recentUploads((await prisma.channel.findUnique({ where: { id: channelId }, select: { recentUploads: true } }))?.recentUploads ?? [], now).length;
+/** Upload start times of the last 30 days (kept on the Space, so deleting a draft does not give a free upload back). */
+export const recentUploads = (times: Date[] | null | undefined, now = new Date()) => (times ?? []).filter((t) => t.getTime() > now.getTime() - 30 * DAY);
 
 /** A channel's longer uploads (not ads, not Moments) of the last 365 days, for the Creator pass's yearly number. */
 export const uploadsLastYear = (prisma: Pick<PrismaClient, 'video'>, channelId: string, now = new Date()) =>
@@ -108,8 +118,17 @@ export function planPrice(b: Pick<BillingConfig, 'premiumUsdCents' | 'premiumByC
   if (plan === 'family') return (c && b.familyByCountry?.[c]) || b.familyUsdCents;
   return b.creatorPassUsdCents;
 }
-/** What `months` of a plan costs: the Creator pass is priced per year. */
-export const planTotal = (unit: number, plan: PlanKey, months: number) => (plan === 'creator_pass' ? unit * (months / 12) : unit * months);
+/** Plus also by the day and the week (bought ahead, no renewal): the price of one month, scaled. */
+export const PLAN_DAYS: Record<PlanKey, readonly number[]> = { premium: [], plus: [1, 7], family: [], creator_pass: [] };
+const DAY_SHARE: Record<number, number> = { 1: 0.06, 7: 0.24 }; // Day 150 and Week 600 for a 2,500 RWF month
+/** A year of Plus or Family & TV costs ten months (two months free). */
+export const YEAR_MONTHS_PAID = 10;
+/** What `months` (or `days`) of a plan costs: the Creator pass is priced per year. */
+export const planTotal = (unit: number, plan: PlanKey, months: number, days?: number) =>
+  days ? Math.max(1, Math.round(unit * (DAY_SHARE[days] ?? days / 30)))
+    : plan === 'creator_pass' ? unit * (months / 12)
+    : (plan === 'plus' || plan === 'family') && months === 12 ? unit * YEAR_MONTHS_PAID
+    : unit * months;
 
 type PlusFields = Pick<User, 'premiumUntil' | 'roles' | 'plusUntil' | 'familyUntil' | 'familyOwnerId'>;
 /**
@@ -158,7 +177,7 @@ export class Billing {
   }
 
   /** Creates a payment and asks the provider to collect it. */
-  async start(user: User, p: { purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'SPACE_MEMBERSHIP' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string; creatorCents?: number; requestKey?: string; method: ProviderName; usdCents: number; months?: number; campaignId?: string; phone?: string; description: string; returnPath: string }): Promise<Payment> {
+  async start(user: User, p: { purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'SPACE_MEMBERSHIP' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string; creatorCents?: number; requestKey?: string; method: ProviderName; usdCents: number; months?: number; days?: number; campaignId?: string; phone?: string; description: string; returnPath: string }): Promise<Payment> {
     const provider = (await this.providers())[p.method];
     if (!provider) throw new BillingError(p.method === 'airtel_money' ? 'Airtel Money payments are not set up on this server yet.' : p.method === 'mtn_momo' ? 'MTN MoMo payments are not set up on this server yet.' : p.method === 'flutterwave' ? 'Card payments are not set up on this server yet.' : 'This way of paying is not available.');
     let phone: string | undefined;
@@ -178,7 +197,7 @@ export class Billing {
       : `pending-${randomUUID()}`;
     let payment: Payment;
     try { payment = await this.prisma.payment.create({
-      data: { id: paymentId, userId: user.id, purpose: p.purpose, provider: p.method, providerRef: preparedRef, amountMinor, currency: provider.currency, usdCents: p.usdCents, months: p.months ?? null, campaignId: p.campaignId ?? null, phone: phone ?? null, supportChannelId: p.supportChannelId, creatorCents: p.creatorCents ?? null, requestKey: p.requestKey },
+      data: { id: paymentId, userId: user.id, purpose: p.purpose, provider: p.method, providerRef: preparedRef, amountMinor, currency: provider.currency, usdCents: p.usdCents, months: p.days ? null : p.months ?? null, days: p.days ?? null, campaignId: p.campaignId ?? null, phone: phone ?? null, supportChannelId: p.supportChannelId, creatorCents: p.creatorCents ?? null, requestKey: p.requestKey },
     }); } catch (e) {
       // A competing request may have created this payment while we checked.
       if (p.requestKey && (e as { code?: string }).code === 'P2002') return this.start(user, p);
@@ -264,7 +283,7 @@ export class Billing {
     } else if (p.purpose === 'VERIFICATION') {
       await this.extendVerification(tx, p.userId, p.months ?? 12);
     } else if (p.purpose === 'PLUS' || p.purpose === 'FAMILY') {
-      await this.extendPlan(tx, p.userId, p.purpose === 'PLUS' ? 'plusUntil' : 'familyUntil', p.months ?? 1);
+      await this.extendPlan(tx, p.userId, p.purpose === 'PLUS' ? 'plusUntil' : 'familyUntil', p.months ?? 1, p.days ?? undefined);
     } else if (p.campaignId) {
       // The first payment for an ad sends it to review. Any later payment (Add funds, or a second payment for the same
       // ad) adds to its budget: more views at the same price, over proportionally more days, so the daily pace stays.
@@ -378,12 +397,12 @@ export class Billing {
   }
 
   /** Adds months to a plan, from its end when it is still running (paying early never loses days). */
-  private async extendPlan(tx: Prisma.TransactionClient, userId: string, field: 'creatorPassUntil' | 'plusUntil' | 'familyUntil', months: number) {
+  private async extendPlan(tx: Prisma.TransactionClient, userId: string, field: 'creatorPassUntil' | 'plusUntil' | 'familyUntil', months: number, days?: number) {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     const user = await tx.user.findUniqueOrThrow({ where: { id: userId } });
     const until = user[field];
     const from = until && until > new Date() ? until.getTime() : Date.now();
-    await tx.user.update({ where: { id: userId }, data: { [field]: new Date(from + months * MONTH) } });
+    await tx.user.update({ where: { id: userId }, data: { [field]: new Date(from + (days ? days * DAY : months * MONTH)) } });
     authChanged(userId); // announced again two seconds later, after the transaction commits
   }
 
@@ -413,7 +432,7 @@ export class Billing {
         const raw = payment.amountMinor.toString().padStart(digits + 1, '0');
         const amount = digits ? `${raw.slice(0, -digits)}.${raw.slice(-digits)}` : raw;
         const item = payment.purpose === 'PREMIUM' ? `Premium (${payment.months ?? 1} month(s))` : payment.purpose === 'CREATOR_PASS' ? `Creator pass (${Math.round((payment.months ?? 12) / 12)} year(s))`
-          : payment.purpose === 'PLUS' ? `Plus (${payment.months ?? 1} month(s))` : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
+          : payment.purpose === 'PLUS' ? (payment.days ? `Plus (${payment.days === 1 ? '1 day' : payment.days === 7 ? '1 week' : `${payment.days} days`})` : `Plus (${payment.months ?? 1} month(s))`) : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
             : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support'
               : payment.purpose === 'SPACE_MEMBERSHIP' ? `Space membership (${payment.months ?? 1} month(s))` : 'Ad funds';
         await mail.send(noticeMail(payment.user.email, 'Your Getplay payment receipt', [
@@ -527,7 +546,7 @@ export class Billing {
     const counts = new Map((perView.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; before: bigint; today: bigint }>>`
       SELECT "campaignId", count(*) FILTER (WHERE "createdAt" < ${day.toISOString()}::timestamp)::bigint AS before,
         count(*) FILTER (WHERE "createdAt" >= ${day.toISOString()}::timestamp)::bigint AS today
-      FROM "AdImpression" WHERE "campaignId" IN (${Prisma.join(perView.map((c) => c.id))}) AND "createdAt" < ${end.toISOString()}::timestamp
+      FROM "AdImpression" WHERE "counted" AND "campaignId" IN (${Prisma.join(perView.map((c) => c.id))}) AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : []).map((r) => [r.campaignId, r]));
     let gross = 0n;
     const campaignGross = new Map<string, bigint>();
@@ -557,7 +576,7 @@ export class Billing {
     const paidIds = [...campaignGross.keys()];
     const placements = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; all: bigint; moments: bigint }>>`
       SELECT "campaignId", count(*)::bigint AS all, count(*) FILTER (WHERE "placement" = 'MOMENTS')::bigint AS moments FROM "AdImpression"
-      WHERE "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
+      WHERE "counted" AND "campaignId" IN (${Prisma.join(paidIds)}) AND "createdAt" >= ${day.toISOString()}::timestamp AND "createdAt" < ${end.toISOString()}::timestamp
       GROUP BY "campaignId"` : [];
     // A monetized rights claim pays the owner rather than the uploader.
     const deliveries = paidIds.length ? await this.prisma.$queryRaw<Array<{ campaignId: string; channelId: string; n: bigint; paid: boolean }>>`
@@ -565,7 +584,7 @@ export class Billing {
         bool_or(cl."ownerChannelId" IS NOT NULL OR e."channelId" IS NOT NULL) AS paid FROM "AdImpression" i JOIN "Video" v ON v.id = i."videoId"
       LEFT JOIN LATERAL (SELECT c."ownerChannelId" FROM "ContentClaim" c WHERE c."videoId" = v.id AND c."policy" = 'MONETIZE' AND c."status" = 'ACTIVE' ORDER BY c."createdAt" LIMIT 1) cl ON true
       LEFT JOIN "CreatorEligibility" e ON e."channelId" = v."channelId" AND e."isEligible"
-      WHERE i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
+      WHERE i."counted" AND i."campaignId" IN (${Prisma.join(paidIds)}) AND i."placement" = 'PRE_ROLL'
         AND i."createdAt" >= ${day.toISOString()}::timestamp AND i."createdAt" < ${end.toISOString()}::timestamp GROUP BY 1, 2` : [];
     const placementByCampaign = new Map(placements.map((p) => [p.campaignId, p]));
     const hostsByCampaign = new Map<string, typeof deliveries>();
@@ -598,9 +617,7 @@ export class Billing {
     const momentRows = momentsGross > 0n ? await this.prisma.$queryRaw<Array<{ channelId: string; views: bigint }>>`
       SELECT v."channelId", sum(s."views")::bigint AS views FROM "VideoDailyStat" s JOIN "Video" v ON v.id = s."videoId"
       JOIN "CreatorEligibility" e ON e."channelId" = v."channelId" AND e."isEligible"
-      JOIN "Channel" ch ON ch.id = v."channelId" JOIN "User" u ON u.id = ch."userId"
       WHERE s."day" = ${day.toISOString().slice(0, 10)}::date AND v."isShort" AND s."views" > 0
-        AND (u."premiumUntil" > ${day.toISOString()}::timestamp OR 'ADMIN' = ANY(u."roles"))
       GROUP BY v."channelId"` : [];
     const momentShares = allocatePool(momentRows.length ? momentsPool : 0n, Object.fromEntries(momentRows.map((r) => [r.channelId, r.views])));
     return { gross, split, rows, shares, moments: { gross: momentsGross, pool: momentsPool, rows: momentRows, shares: momentShares } };
@@ -617,11 +634,11 @@ export class Billing {
     const b = await this.settings();
     const paid = await this.prisma.payment.findMany({
       where: { status: 'SUCCEEDED', purpose: { in: ['PLUS', 'FAMILY'] }, paidAt: { lt: end, gt: new Date(day.getTime() - 13 * MONTH) } },
-      select: { usdCents: true, months: true, paidAt: true },
+      select: { usdCents: true, months: true, days: true, paidAt: true },
     });
     let gross = 0n;
     for (const p of paid) {
-      const span = (p.months ?? 1) * MONTH;
+      const span = p.days ? p.days * DAY : (p.months ?? 1) * MONTH;
       const from = p.paidAt!.getTime();
       const covered = Math.min(end.getTime(), from + span) - Math.max(day.getTime(), from);
       if (covered > 0) gross += (BigInt(p.usdCents) * BigInt(covered)) / BigInt(span);

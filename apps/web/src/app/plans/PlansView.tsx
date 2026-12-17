@@ -31,7 +31,7 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
   const [me, setMe] = useState<Me | null>(null);
   const [family, setFamily] = useState<Family | null>(null);
   const [choice, setChoice] = useState<Buyable | null>(null);
-  const [months, setMonths] = useState(1);
+  const [length, setLength] = useState('m1'); // d1, d7 (Plus by the day or the week) or m1, m3, m6, m12
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,19 +55,29 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
   }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const familyCall = async (fn: () => Promise<Family>) => { setError(null); try { setFamily(await fn()); setEmail(''); } catch (e) { setError((e as Error).message); } };
-  const choose = (k: Buyable) => { if (!signedIn) { router.push('/login?returnTo=/plans'); return; } setChoice(k); setMonths(1); setError(null); };
+  const choose = (k: Buyable) => { if (!signedIn) { router.push('/login?returnTo=/plans'); return; } setChoice(k); setLength('m1'); setError(null); };
 
   if (!plans) return error ? <p role="alert" className="mx-auto mt-10 max-w-xl rounded-xl bg-danger/10 px-4 py-3 text-danger">{error}</p> : <Icon.Spinner className="mx-auto mt-16 animate-spin text-muted" />;
   const until = (d: string | null) => (d ? new Date(d).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : '');
   // Mobile money charges in francs (or another local currency): show that amount, the one people will pay.
-  const local = plans.methods.find((m) => m.currency !== 'USD' && (m.name === 'mtn_momo' || m.name === 'airtel_money'));
+  const local = plans.methods.find((m) => m.currency !== 'USD' && (m.name === 'mtn_momo' || m.name === 'airtel_money')) ?? plans.methods.find((m) => m.currency !== 'USD');
   const price = (p: PlanPrice | undefined, per: string) => p && (
     <p className="mt-2"><b className="font-display text-[26px] font-extrabold">{local && p.country ? money(charge(p.usdCents, local), local.currency, locale) : usd(p.usdCents, locale)}</b> <span className="text-[14px] text-muted">{per}</span>
       {local && !p.country && <span className="block text-[12px] text-muted">{t('plans.byMobileMoney', { amount: money(charge(p.usdCents, local), local.currency, locale) })}</span>}
       {p.country && p.standardUsdCents && <span className="block text-[12px] text-muted">{t('plans.yourPrice', { country: region(p.country, locale), price: usd(p.standardUsdCents, locale) })}</span>}</p>
   );
+  const amount = (cents: number, p: PlanPrice) => (local && p.country ? money(charge(cents, local), local.currency, locale) : usd(cents, locale));
   const status = (active: boolean, text: string) => active && <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-0.5 text-[12px] font-semibold text-brand"><Icon.CheckCircle size={14} filled />{text}</p>;
   const buying = choice && plans[choice];
+  // Day and week (Plus only), then months; the API gives each length's total (a year costs ten months).
+  const lengths = buying ? [...(buying.days ?? []).map((d) => `d${d}`), ...buying.months.map((m) => `m${m}`)] : [];
+  const totalOf = (k: string) => buying?.prices?.[k] ?? (buying ? buying.usdCents * (k.startsWith('m') ? Number(k.slice(1)) : 1) : 0);
+  const lengthName = (k: string) => {
+    const n = Number(k.slice(1));
+    if (k === 'd1') return t('plans.day');
+    if (k === 'd7') return t('plans.week');
+    return n === 12 ? t('plans.year') : t(n === 1 ? 'plans.month.one' : 'plans.month.other', { count: n });
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
@@ -87,14 +97,15 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
         <Card title="Plus" tag={t('plans.plusTag')} highlight>
           {price(plans.plus, t('plans.perMonth'))}
           {status(!!me?.plans.plus.active, me?.plans.plus.via === 'plus' ? t('plans.activeUntil', { date: until(me.plans.plus.until) }) : t('plans.included'))}
-          <Perks items={[t('plans.plus1'), t('plans.plus2'), t('plans.plus3')]} />
+          {plans.plus?.prices?.d1 && plans.plus.prices.d7 && <p className="mt-1 text-[13px] font-semibold text-brand">{t('plans.byDay', { day: amount(plans.plus.prices.d1, plans.plus), week: amount(plans.plus.prices.d7, plans.plus) })}</p>}
+          <Perks items={[t('plans.plus1'), t('plans.plus2'), t('plans.offline'), t('plans.plus3')]} />
           <Choose onClick={() => choose('plus')} label={me?.plans.plus.via === 'plus' ? t('plans.addTime') : t('plans.getPlus')} />
         </Card>
 
         <Card title="Family & TV" tag={t('plans.familyTag')}>
           {plans.family && price(plans.family, t('plans.perMonth'))}
           {status(!!me?.plans.family.active, t('plans.activeUntil', { date: until(me?.plans.family.until ?? null) }))}
-          <Perks items={[t('plans.family1', { seats: plans.family?.seats ?? 4 }), t('plans.family2'), t('plans.family3')]} />
+          <Perks items={[t('plans.family1', { seats: plans.family?.seats ?? 4 }), t('plans.family2'), t('plans.offline'), t('plans.family3')]} />
           <Choose onClick={() => choose('family')} label={me?.plans.family.active ? t('plans.addTime') : t('plans.getFamily')} />
         </Card>
       </div>
@@ -103,7 +114,7 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
       <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Card title={t('plans.starter')} tag={t('plans.starterTag')}>
           <p className="mt-2"><b className="font-display text-[26px] font-extrabold">{usd(0, locale)}</b></p>
-          <Perks items={[t('plans.uploads', { count: plans.creatorPass?.freeVideos ?? 3 }), t('plans.sizeEach', { gb: Math.round((plans.uploadMaxBytes ?? 20 * 1024 ** 3) / 1024 ** 3) }), t('plans.hdLater'), t('plans.hubStats')]} />
+          <Perks items={[t('plans.uploads', { count: plans.creatorPass?.freeVideos ?? 10 }), t('plans.earnFree'), t('plans.sizeEach', { gb: Math.round((plans.uploadMaxBytes ?? 20 * 1024 ** 3) / 1024 ** 3) }), t('plans.hdLater'), t('plans.hubStats')]} />
         </Card>
 
         <Card title={t('plans.pass')} tag={t('plans.passTag')}>
@@ -116,7 +127,7 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
         <Card title="Pro" tag={t('plans.proTag')} badge highlight>
           {price(plans.premium, t('plans.perMonth'))}
           {status(!!me?.premium.active, t('plans.active'))}
-          <Perks items={[t('plans.pro1'), t('plans.pro2'), t('plans.pro3'), t('plans.pro4'), t('plans.pro5'), t('plans.pro6')]} />
+          <Perks items={[t('plans.pro1'), t('plans.pro2'), t('plans.pro3'), t('plans.pro4'), t('plans.pro5'), t('plans.pro6'), t('plans.offline')]} />
           <Link href="/premium" className="mt-4 flex h-11 items-center justify-center rounded-2xl bg-brand text-[14px] font-bold text-on-brand hover:bg-brand-strong">{t('plans.getPro')}</Link>
         </Card>
       </div>
@@ -129,17 +140,18 @@ export function PlansView({ signedIn }: { signedIn: boolean }) {
             <button type="button" onClick={() => setChoice(null)} aria-label={t('plans.close')} className="rounded-full p-2 hover:bg-surface"><Icon.Close size={20} /></button>
           </div>
           <div role="radiogroup" aria-label={t('plans.length')} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {buying.months.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={months === m} onClick={() => setMonths(m)}
-                className={`rounded-2xl border-2 px-3 py-2.5 text-left ${months === m ? 'border-brand bg-brand-soft' : 'border-line hover:border-faint'}`}>
-                <span className="block text-[15px] font-bold">{t(m === 1 ? 'plans.month.one' : 'plans.month.other', { count: m })}</span>
-                <span className="block text-[13px] text-muted">{usd(buying.usdCents * m, locale)}</span>
+            {lengths.map((k) => (
+              <button key={k} type="button" role="radio" aria-checked={length === k} onClick={() => setLength(k)}
+                className={`rounded-2xl border-2 px-3 py-2.5 text-left ${length === k ? 'border-brand bg-brand-soft' : 'border-line hover:border-faint'}`}>
+                <span className="block text-[15px] font-bold">{lengthName(k)}</span>
+                <span className="block text-[13px] text-muted">{local && buying.country ? money(charge(totalOf(k), local), local.currency, locale) : usd(totalOf(k), locale)}</span>
+                {k === 'm12' && <span className="block text-[12px] font-semibold text-brand">{t('plans.twoFree')}</span>}
               </button>
             ))}
           </div>
           <div className="mt-4 max-w-lg">
-            <PayPanel usdCents={buying.usdCents * months} plans={plans} label={choice === 'plus' ? t('plans.getPlus') : t('plans.getFamily')} onPaid={paid}
-              start={async (method, phone) => (await api<{ payment: Payment }>(`/billing/plans/${choice}`, { body: { method, phone, months } })).payment} />
+            <PayPanel usdCents={totalOf(length)} plans={plans} label={choice === 'plus' ? t('plans.getPlus') : t('plans.getFamily')} onPaid={paid}
+              start={async (method, phone) => (await api<{ payment: Payment }>(`/billing/plans/${choice}`, { body: { method, phone, ...(length.startsWith('d') ? { days: Number(length.slice(1)) } : { months: Number(length.slice(1)) }) } })).payment} />
           </div>
         </section>
       )}

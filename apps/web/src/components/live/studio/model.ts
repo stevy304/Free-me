@@ -4,8 +4,9 @@
  */
 
 /** solo: one source full frame · pip: main + small corner · side: two side by side · grid: guests tiled
- *  · card: a full-screen title or countdown (Starting soon, Break, Thanks for watching). */
-export type Layout = 'solo' | 'pip' | 'side' | 'grid' | 'card';
+ *  · card: a full-screen title or countdown (Starting soon, Break, Thanks for watching)
+ *  · podcast: an audio show (cover art, the show's name and live sound bars; the camera in a circle if chosen). */
+export type Layout = 'solo' | 'pip' | 'side' | 'grid' | 'card' | 'podcast';
 /** camera: the host's main input · screen: the shared screen · media: an image or video file · guests: on-air guests. */
 export type SourceId = 'camera' | 'screen' | 'media' | 'guests';
 /** Where a logo or corner picture sits: top/bottom × left/centre/right. */
@@ -60,6 +61,7 @@ export const defaultScenes = (): SceneDef[] => [
   scene('host', 'Host', { layout: 'solo', main: 'camera' }),
   scene('guests', 'Host + Guest', { layout: 'side', main: 'camera', second: 'guests' }),
   scene('screen', 'Screen + Host', { layout: 'pip', main: 'screen', second: 'camera', pipCorner: 'br' }),
+  scene('podcast', 'Podcast', { layout: 'podcast', main: 'media', card: { title: 'Our podcast', subtitle: 'Live now', countdownMin: 0 } }),
   scene('break', 'Break', { layout: 'card', card: { title: 'We’ll be right back', subtitle: '', countdownMin: 0 }, hostMic: false }),
 ];
 
@@ -69,7 +71,7 @@ export const ANIMS: Array<{ id: Anim; label: string }> = [
 export const LOOPS: Array<{ id: Loop; label: string }> = [{ id: 'none', label: 'Still' }, { id: 'pulse', label: 'Pulse' }, { id: 'float', label: 'Float' }, { id: 'shine', label: 'Shine' }];
 
 export const LAYOUTS: Array<{ id: Layout; label: string }> = [
-  { id: 'solo', label: 'Solo' }, { id: 'pip', label: 'Picture in picture' }, { id: 'side', label: 'Side by side' }, { id: 'grid', label: 'Grid' }, { id: 'card', label: 'Title card' },
+  { id: 'solo', label: 'Solo' }, { id: 'pip', label: 'Picture in picture' }, { id: 'side', label: 'Side by side' }, { id: 'grid', label: 'Grid' }, { id: 'card', label: 'Title card' }, { id: 'podcast', label: 'Podcast' },
 ];
 export const SOURCES: Array<{ id: SourceId; label: string }> = [
   { id: 'camera', label: 'Camera' }, { id: 'screen', label: 'Screen share' }, { id: 'media', label: 'Image or video' }, { id: 'guests', label: 'Guests' },
@@ -121,3 +123,6 @@ export function readImage(file: File, maxSide: number): Promise<string> {
     img.src = url;
   });
 }
+
+/** A podcast scene, added to a show saved before podcasts existed. */
+export const podcastScene = (): SceneDef => defaultScenes().find((s) => s.layout === 'podcast')!;

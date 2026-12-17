@@ -46,9 +46,9 @@ test('joining needs the followers and either the watch hours (12 months) or the 
   await other.agent.post('/api/hub/monetisation/join').set('Origin', WEB).send({}).expect(403);
 });
 
-test('ads between Moments: served and counted on any public Moment; the day\'s Moments pool goes to monetised Premium creators by Moments views', async () => {
+test('ads between Moments: served and counted on any public Moment; the day\'s Moments pool goes to monetised creators by Moments views', async () => {
   const rich = await space('rich@example.com', 'rich');          // monetised, Premium: paid
-  const lapsed = await space('lapsed@example.com', 'lapsed', false); // monetised, no Premium: not paid
+  const lapsed = await space('lapsed@example.com', 'lapsed', false); // monetised, no Premium: paid too (earning needs no plan)
   const fresh = await space('fresh@example.com', 'fresh');       // Premium, not monetised: not paid
   for (const s of [rich, lapsed]) await ctx.prisma.creatorEligibility.create({ data: { channelId: s.channelId, isEligible: true, appliedForMonetization: true, approvedAt: new Date() } });
   const [rm, lm, fm] = await Promise.all([rich, lapsed, fresh].map((s) => video(s.channelId, { isShort: true })));
@@ -75,13 +75,22 @@ test('ads between Moments: served and counted on any public Moment; the day\'s M
   for (const [i, v] of viewers.entries()) {
     const id = (await v.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: [fm, lm, rm][i].id, placement: 'MOMENTS' }).expect(201)).body.impressionId;
     expect(id).toBeTruthy(); imps.push(id);
+    // Not counted until watched for 5 seconds (or to the end).
+    expect((await v.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'SKIP', ms: 4000 }).expect(200)).body.counted).toBe(false);
+    expect((await v.post(`/api/ads/impressions/${id}/events`).set('Origin', WEB).send({ type: 'VIEW', ms: 5000 }).expect(200)).body.counted).toBe(true);
   }
+  // A viewer who skips after 3 seconds is not counted: the business does not pay for it and no creator is paid for it.
+  const skipper = (await signIn(ctx.http, ctx.mail, 'skipper@example.com')).agent;
+  const skipped = (await skipper.post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: rm.id, placement: 'MOMENTS' }).expect(201)).body.impressionId;
+  expect((await skipper.post(`/api/ads/impressions/${skipped}/events`).set('Origin', WEB).send({ type: 'SKIP', ms: 3000 }).expect(200)).body.counted).toBe(false);
   expect((await viewers[0].post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: rm.id, placement: 'MOMENTS' }).expect(201)).body.impressionId).toBeNull();
   // "Between Moments" must be next to a Moment; a long video's ads go through its creator's share.
   expect((await request(ctx.http).post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id, placement: 'MOMENTS' }).expect(201)).body.impressionId).toBeNull();
   const pre = (await viewers[0].post('/api/ads/impressions').set('Origin', WEB).send({ campaignId: camp.id, videoId: long.id }).expect(201)).body.impressionId;
   expect(pre).toBeTruthy();
-  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS' } })).toBe(3);
+  await viewers[0].post(`/api/ads/impressions/${pre}/events`).set('Origin', WEB).send({ type: 'COMPLETE', ms: 15000 }).expect(200);
+  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS', counted: true } })).toBe(3);
+  expect(await ctx.prisma.adImpression.count({ where: { placement: 'MOMENTS' } })).toBe(4);
 
   // Both legacy campaigns earn $3 for their day, but only the first delivered ads: 3 Moments, 1 long.
   // Its 300 cents splits 225 Moments / 75 long. The other campaign's creator pool remains unallocated;
@@ -91,7 +100,7 @@ test('ads between Moments: served and counted on any public Moment; the day\'s M
   const yesterday = new Date(today().getTime() - DAY);
   await ctx.prisma.videoDailyStat.createMany({ data: [
     { videoId: rm.id, day: yesterday, views: 300, watchSeconds: 3000 },
-    { videoId: lm.id, day: yesterday, views: 100, watchSeconds: 1000 }, // monetised but not Premium: no share
+    { videoId: lm.id, day: yesterday, views: 100, watchSeconds: 1000 }, // monetised without Premium: a quarter of the pool
     { videoId: fm.id, day: yesterday, views: 900, watchSeconds: 9000 }, // not monetised: no share
   ] });
   const billing = new Billing(ctx.prisma as never, ctx.config);
@@ -103,7 +112,10 @@ test('ads between Moments: served and counted on any public Moment; the day\'s M
   const longUnallocated = 300n * BigInt(policy.split.creatorPoolBps) / 10000n;
   expect(day).toMatchObject({ grossCents: 600n, momentsGrossCents: 225n, momentsPoolCents: momentsPool, momentsAllocatedCents: momentsPool, creatorPoolCents: longPaid + longUnallocated, allocatedCents: longPaid });
   const ledger = await ctx.prisma.revenueLedger.findMany({ where: { channelId: rich.channelId }, orderBy: { sourceType: 'asc' } });
-  expect(ledger.map((l) => [l.sourceType, Number(l.creatorShareCents)])).toEqual([['AD_SHARE_MOMENTS', Number(momentsPool)], ['AD_SHARE_PRE_ROLL', Number(longPaid)]]);
+  // 300 and 100 Moments views: three quarters and a quarter of the pool (the leftover cent goes to the larger remainder).
+  const richMoments = momentsPool * 3n / 4n;
+  expect(ledger.map((l) => [l.sourceType, Number(l.creatorShareCents)])).toEqual([['AD_SHARE_MOMENTS', Number(richMoments)], ['AD_SHARE_PRE_ROLL', Number(longPaid)]]);
   expect(ledger[0].description).toBe(`Moments ad earnings for ${yesterday.toISOString().slice(0, 10)} (300 Moments views)`);
-  expect(await ctx.prisma.revenueLedger.count({ where: { channelId: { in: [lapsed.channelId, fresh.channelId] } } })).toBe(0);
+  expect((await ctx.prisma.revenueLedger.findMany({ where: { channelId: lapsed.channelId } })).map((l) => Number(l.creatorShareCents))).toEqual([Number(momentsPool - richMoments)]);
+  expect(await ctx.prisma.revenueLedger.count({ where: { channelId: fresh.channelId } })).toBe(0);
 });

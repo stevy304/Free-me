@@ -26,8 +26,10 @@ export function MomentAd({ ad, after, active, muted, setMuted, onLock, onSkip }:
   const imp = useRef<Promise<string | null> | null>(null);
   const ended = useRef(false);
   const [progress, setProgress] = useState(0);
+  // The view counts once the ad played 5 seconds (or to the end of a shorter ad).
+  const viewed = useRef(false);
 
-  const report = (type: 'COMPLETE' | 'SKIP' | 'CLICK') => void imp.current?.then((id) => {
+  const report = (type: 'VIEW' | 'COMPLETE' | 'SKIP' | 'CLICK') => void imp.current?.then((id) => {
     if (id) void post(`/ads/impressions/${id}/events`, { type, ms: Math.round((el.current?.currentTime ?? 0) * 1000) }).catch(() => undefined);
   });
 
@@ -65,6 +67,7 @@ export function MomentAd({ ad, after, active, muted, setMuted, onLock, onSkip }:
         onTimeUpdate={(e) => {
           const t = e.currentTarget.currentTime; const d = e.currentTarget.duration || ad.durationSeconds;
           setProgress(d ? t / d : 0);
+          if (!viewed.current && t >= Math.min(5, Math.max(1, d - 0.5))) { viewed.current = true; report('VIEW'); }
           if (left > 0) { const l = Math.max(0, Math.ceil(skipAfter - t)); if (l === 0) free(); else if (l !== left) setLeft(l); }
         }}
         onEnded={() => { if (!ended.current) { ended.current = true; report('COMPLETE'); } free(); }}
@@ -89,7 +92,7 @@ export function MomentAd({ ad, after, active, muted, setMuted, onLock, onSkip }:
         {target && (
           <a href={target.href} {...(target.external ? { target: '_blank', rel: 'noopener noreferrer nofollow sponsored' } : {})} onClick={() => { el.current?.pause(); report('CLICK'); }}
             className="flex h-12 w-full items-center justify-between rounded-xl bg-gradient-to-r from-[#1f6fe5] to-[#3ea6ff] px-4 text-[15px] font-bold text-white shadow-lg hover:brightness-110">
-            <span className="flex items-center gap-2">{target.external ? <Icon.ExternalLink size={17} /> : <Icon.Message size={17} />}{target.label}</span><Icon.ChevronRight size={20} />
+            <span className="flex items-center gap-2">{target.phone ? <Icon.Phone size={17} /> : target.external ? <Icon.ExternalLink size={17} /> : <Icon.Message size={17} />}{target.label}</span><Icon.ChevronRight size={20} />
           </a>
         )}
       </div>

@@ -1,5 +1,5 @@
 /** Shapes the API returns (see apps/api). */
-export type Role = 'VIEWER' | 'CREATOR' | 'ADVERTISER' | 'MODERATOR' | 'ADMIN';
+export type Role = 'VIEWER' | 'CREATOR' | 'ADVERTISER' | 'MODERATOR' | 'ADMIN' | 'PARTNER';
 
 export interface ChannelInfo {
   id: string; handle: string; name: string; description: string | null; avatarUrl: string | null; /** The Space shows its owner's profile picture (it has none of its own). */ avatarFromProfile?: boolean; bannerUrl: string | null;
@@ -18,11 +18,11 @@ export interface Viewer {
 export interface PayAccount { label: string; number: string; name: string }
 export interface PayMethod { name: 'mtn_momo' | 'airtel_money' | 'flutterwave' | 'manual'; currency: string; perUsd: number; accounts?: PayAccount[]; instructions?: string | null }
 /** One plan's price for this viewer (per month; the Creator pass per year) and the lengths on sale. */
-export interface PlanPrice { usdCents: number; months: number[]; standardUsdCents?: number; country?: string | null }
+export interface PlanPrice { usdCents: number; months: number[]; days?: number[]; prices?: Record<string, number>; standardUsdCents?: number; country?: string | null }
 export interface Plans { premium: PlanPrice; plus?: PlanPrice; family?: PlanPrice & { seats: number }; creatorPass?: PlanPrice & { freeVideos: number; videosPerYear?: number }; uploadMaxBytes?: number; ads: { usdCentsPer1000Views?: number; minBudgetUsdCents?: number; maxAdsPerVideo: number; billingUnit?: 'IMPRESSION'; creatorShareBps?: number; momentsCreatorShareBps?: number }; payoutMinimumUsdCents: number; methods: PayMethod[] }
 export interface Payment {
   id: string; purpose: 'PREMIUM' | 'AD_CAMPAIGN' | 'CREATOR_SUPPORT' | 'SPACE_MEMBERSHIP' | 'CREATOR_PASS' | 'PLUS' | 'FAMILY' | 'VERIFICATION'; supportChannelId?: string | null; supportClearedAt?: string | null; method: PayMethod['name'] | 'credit'; status: 'PENDING' | 'SUCCEEDED' | 'FAILED'; amount: string; currency: string; usdCents: number;
-  months: number | null; campaignId: string | null; checkoutUrl: string | null; failureReason: string | null; createdAt: string; paidAt: string | null;
+  months: number | null; days?: number | null; campaignId: string | null; checkoutUrl: string | null; failureReason: string | null; createdAt: string; paidAt: string | null;
   /** Manual payments: the code to write in the transfer, and the transaction id the payer gave. */
   reference?: string | null; payerReference?: string | null;
 }

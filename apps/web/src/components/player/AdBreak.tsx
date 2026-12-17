@@ -32,6 +32,13 @@ export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; vid
   const [blocked, setBlocked] = useState(false);
   const [sound, setSound] = useState(!muted);
   const done = useRef(false);
+  // The view counts (and the business pays) once the ad played 5 seconds, or to the end of a shorter ad.
+  const viewed = useRef(false);
+  const seen = (time: number) => {
+    if (viewed.current || time < Math.min(5, Math.max(1, length - 0.5))) return;
+    viewed.current = true;
+    void imp.current?.then((id) => { if (id) void post(`/ads/impressions/${id}/events`, { type: 'VIEW', ms: Math.round(time * 1000) }); });
+  };
   const finish = (type: 'COMPLETE' | 'SKIP') => {
     if (done.current) return;
     done.current = true;
@@ -83,7 +90,7 @@ export function AdBreak({ slot, videoId, muted, onDone }: { slot: HouseSlot; vid
       <video ref={el} playsInline className="h-full w-full" poster={slot.ad.thumbnailUrl ?? undefined}
         onPlaying={() => { if (!imp.current) imp.current = post('/ads/impressions', { campaignId: slot.ad.campaignId, videoId }).then((r) => r.json()).then((j) => j.impressionId ?? null).catch(() => null); }}
         onLoadedMetadata={(e) => { if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration); }}
-        onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} onEnded={() => finish('COMPLETE')}
+        onTimeUpdate={(e) => { setT(e.currentTarget.currentTime); seen(e.currentTarget.currentTime); }} onEnded={() => finish('COMPLETE')}
         onClick={() => { const v = el.current; if (v) { if (v.paused) void v.play().catch(() => undefined); else v.pause(); } }} />
       {blocked && <button type="button" onClick={() => { el.current?.play().then(() => setBlocked(false)).catch(() => undefined); }} className="absolute inset-0 grid place-items-center bg-black/40 text-[16px] font-bold">Tap to play</button>}
 
