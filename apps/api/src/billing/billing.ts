@@ -276,8 +276,8 @@ export class Billing {
       const bps = p.usdCents ? Math.round(Number(creator) * 10_000 / p.usdCents) : 10_000;
       await tx.revenueLedger.create({ data: { channelId: p.supportChannelId, sourceType: 'MEMBERSHIP_PENDING', referenceId: p.id,
         currency: EARNINGS_CURRENCY, grossAmountCents: BigInt(p.usdCents), creatorShareCents: creator, platformShareCents: platform, reinvestShareCents: 0n,
-        splitBps: `${bps}/${10_000 - bps}/0`, balanceAfterCents: bal.confirmedBalanceCents, description: `Space membership (${p.months ?? 1} month(s)); awaiting settlement review` } });
-      await extendMembership(tx, p.userId, p.supportChannelId, p.months ?? 1);
+        splitBps: `${bps}/${10_000 - bps}/0`, balanceAfterCents: bal.confirmedBalanceCents, description: `Space membership (${p.days ? `${p.days} days` : `${p.months ?? 1} month(s)`}); awaiting settlement review` } });
+      await extendMembership(tx, p.userId, p.supportChannelId, p.days ? 0 : p.months ?? 1, p.days ?? 0);
     } else if (p.purpose === 'CREATOR_PASS') {
       await this.extendCreatorPass(tx, p.userId, p.months ?? 12);
     } else if (p.purpose === 'VERIFICATION') {
@@ -434,7 +434,7 @@ export class Billing {
         const item = payment.purpose === 'PREMIUM' ? `Premium (${payment.months ?? 1} month(s))` : payment.purpose === 'CREATOR_PASS' ? `Creator pass (${Math.round((payment.months ?? 12) / 12)} year(s))`
           : payment.purpose === 'PLUS' ? (payment.days ? `Plus (${payment.days === 1 ? '1 day' : payment.days === 7 ? '1 week' : `${payment.days} days`})` : `Plus (${payment.months ?? 1} month(s))`) : payment.purpose === 'FAMILY' ? `Family & TV (${payment.months ?? 1} month(s))`
             : payment.purpose === 'VERIFICATION' ? 'Verified business badge (1 year)' : payment.purpose === 'CREATOR_SUPPORT' ? 'One-time creator support'
-              : payment.purpose === 'SPACE_MEMBERSHIP' ? `Space membership (${payment.months ?? 1} month(s))` : 'Ad funds';
+              : payment.purpose === 'SPACE_MEMBERSHIP' ? (payment.days ? `Space weekly pass (${payment.days} days)` : `Space membership (${payment.months ?? 1} month(s))`) : 'Ad funds';
         await mail.send(noticeMail(payment.user.email, 'Your Getplay payment receipt', [
           item, `Amount paid: ${payment.currency} ${amount}`, `Payment date (UTC): ${payment.paidAt!.toISOString().slice(0, 10)}`,
           `Receipt reference: ${payment.id}`,
@@ -708,11 +708,11 @@ export class Billing {
 }
 
 /** Adds months to a viewer's membership of a paid Space: from its end when it still runs, else from now. */
-export async function extendMembership(tx: Prisma.TransactionClient, userId: string, channelId: string, months: number) {
+export async function extendMembership(tx: Prisma.TransactionClient, userId: string, channelId: string, months: number, days = 0) {
   const now = new Date();
   const current = await tx.spaceMembership.findUnique({ where: { userId_channelId: { userId, channelId } } });
   const from = current && current.until > now ? current.until : now;
-  const until = new Date(from); until.setUTCMonth(until.getUTCMonth() + months);
+  const until = new Date(from); until.setUTCMonth(until.getUTCMonth() + months); until.setUTCDate(until.getUTCDate() + days);
   await tx.spaceMembership.upsert({ where: { userId_channelId: { userId, channelId } }, create: { userId, channelId, until }, update: { until } });
 }
 

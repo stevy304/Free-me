@@ -6,6 +6,7 @@ import { api } from '@/lib/client-api';
 import { compactNumber, timeAgo } from '@/lib/format';
 import { useShell } from '@/components/shell/ShellContext';
 import { AreaChart, Delta, Sparkline } from '@/components/charts/Mini';
+import { CostMeter, type Costs } from './CostMeter';
 
 interface Overview {
   at: string;
@@ -15,6 +16,7 @@ interface Overview {
   watching: { views7d: number; viewsPrev7d: number; watchSeconds7d: number; watchSecondsPrev7d: number };
   sparks: { thisMonth: number; givers: number };
   money: { income30dCents: number; owedToCreatorsCents: number; payoutsWaiting: number; payoutsWaitingCents: number };
+  costs: Costs;
   attention: { reports: number; applications: number; businesses: number; campaigns: number; failedVideos24h: number; stuckVideos: number; payouts: number };
   series: Array<{ day: string; signups: number; uploads: number; views: number; watchSeconds: number; sparks: number }>;
   topSpaces: Array<{ id: string; handle: string; name: string; followers: number; views: number; watchSeconds: number; sparks: number }>;
@@ -96,6 +98,8 @@ export function AdminOverview({ go }: { go: (tab: AdminTab) => void }) {
           </button>
         )) : Array.from({ length: 8 }, (_, i) => <div key={i} className="h-[124px] animate-pulse rounded-2xl bg-surface" />)}
       </div>
+
+      {d?.costs && <CostMeter costs={d.costs} onChange={(costs) => setData({ ...d, costs })} />}
 
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
         <section className="rounded-2xl border border-line bg-elevated p-4 sm:p-5">

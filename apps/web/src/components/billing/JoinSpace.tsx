@@ -5,11 +5,10 @@ import { useEffect, useState } from 'react';
 import * as Icon from '@/components/icons';
 import { api } from '@/lib/client-api';
 import type { Payment, Plans, SpaceMembershipInfo } from '@/lib/types';
-import { usd } from '@/lib/money';
+import { charge, money, usd } from '@/lib/money';
 import { useShell } from '@/components/shell/ShellContext';
 import { PayPanel, usePaymentWatch } from './PayPanel';
 
-const monthsLabel = (m: number) => m === 1 ? '1 month' : m === 12 ? '1 year' : `${m} months`;
 
 /**
  * Join a paid Space: a button that opens a sheet (bottom sheet on phones, dialog on computers) with the plan length
@@ -21,6 +20,7 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
   const [info, setInfo] = useState<SpaceMembershipInfo | null>(null);
   const [plans, setPlans] = useState<Plans | null>(null);
   const [open, setOpen] = useState(false);
+  /** How long: 0 is the weekly pass, otherwise months. */
   const [months, setMonths] = useState(1);
   const [pending, setPending] = useState<Payment | null>(null);
   const [done, setDone] = useState(false);
@@ -42,6 +42,7 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
       if (!active) return;
       setInfo(a);
       if (a.mode !== 'PAID' || a.owner) return;
+      if (a.weekUsdCents) setMonths(0); // the small weekly pass first
       setPlans(await api<Plans>('/billing/plans'));
       const q = new URLSearchParams(window.location.search);
       if (q.get('join')) setOpen(true);
@@ -66,12 +67,19 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
 
   if (!info || info.mode !== 'PAID' || info.owner || !info.priceUsdCents) return null;
   const price = info.priceUsdCents;
+  const week = info.weekUsdCents ?? 0;
+  // Prices in the money people pay with (RWF by MoMo), dollars until the payment methods load.
+  const momo = plans?.methods.find((m) => m.name === 'mtn_momo') ?? plans?.methods.find((m) => m.currency !== 'USD');
+  const local = (cents: number) => momo ? money(charge(cents, momo), momo.currency, locale) : usd(cents, locale);
+  const lengths = [...(week ? [0] : []), ...info.months];
+  const cost = (m: number) => m ? price * m : week;
+  const lengthLabel = (m: number) => m === 0 ? t('join.week') : m === 1 ? t('join.month') : m === 12 ? t('join.year') : t('join.months', { count: m });
   const until = info.member ? new Date(info.member.until).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
 
   const button = info.member
     ? <button onClick={() => setOpen(true)} className={`facet-sm inline-flex ${compact ? 'h-11 px-5' : 'h-10 px-4'} items-center gap-2 border border-accent bg-accent-soft text-[14px] font-semibold text-ink`}><Icon.Check size={17} />{t('join.member')}</button>
     : <button onClick={() => setOpen(true)} disabled={!info.open} className={`facet-sm inline-flex ${compact ? 'h-11 px-5 text-[15px]' : 'h-10 px-4 text-[14px]'} items-center gap-2 bg-accent font-bold text-[#1b1410] shadow-[0_6px_18px_-8px_var(--accent)] transition hover:brightness-105 disabled:opacity-50`}>
-        <Icon.Lock size={17} strokeWidth={2.2} />{t('join.button', { price: usd(price, locale) })}
+        <Icon.Lock size={17} strokeWidth={2.2} />{week ? t('join.buttonWeek', { price: local(week) }) : t('join.button', { price: local(price) })}
       </button>;
 
   return <>
@@ -99,21 +107,21 @@ export function JoinSpace({ handle, name, onJoined, compact = false }: { handle:
           : !plans.methods.length ? <p className="mt-4 text-[14px] text-muted">{t('join.unavailable')}</p>
           : !viewer ? <Link href={`/login?returnTo=${encodeURIComponent(`/@${handle}?join=1`)}`} className="facet-sm mt-5 flex h-11 items-center justify-center bg-brand font-semibold text-on-brand">{t('join.signIn')}</Link>
           : <>
-            <div role="radiogroup" aria-label="How long" className="mt-5 grid grid-cols-3 gap-2">
-              {info.months.map((m) => {
+            <div role="radiogroup" aria-label="How long" className={`mt-5 grid gap-2 ${lengths.length > 3 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+              {lengths.map((m) => {
                 const on = months === m;
                 return <button key={m} role="radio" aria-checked={on} disabled={!!pending} onClick={() => { setMonths(m); setError(''); }}
                   className={`rounded-2xl border-2 p-3 text-left transition ${on ? 'border-accent bg-accent-soft' : 'border-line hover:border-muted'}`}>
-                  <span className="block text-[13px] text-muted">{monthsLabel(m)}</span>
-                  <span className="mt-0.5 block text-[17px] font-bold text-ink">{usd(price * m, locale)}</span>
+                  <span className="block text-[13px] text-muted">{lengthLabel(m)}</span>
+                  <span className="mt-0.5 block text-[16px] font-bold text-ink tabular-nums">{local(cost(m))}</span>
                 </button>;
               })}
             </div>
             <div className="mt-4">
-              <PayPanel key={pending?.id ?? months} usdCents={price * months} plans={plans} pending={pending} label={info.member ? t('join.addTime') : t('join.pay')} onPaid={(p) => { void settled(p); }} start={async (method, phone) => {
+              <PayPanel key={pending?.id ?? months} usdCents={cost(months)} plans={plans} pending={pending} label={info.member ? t('join.addTime') : t('join.pay')} onPaid={(p) => { void settled(p); }} start={async (method, phone) => {
                 let requestId = sessionStorage.getItem(storageKey);
                 if (!requestId) { requestId = crypto.randomUUID(); sessionStorage.setItem(storageKey, requestId); }
-                const r = await api<{ payment: Payment }>(`/spaces/${encodeURIComponent(handle)}/membership`, { body: { method, phone, months, requestId } });
+                const r = await api<{ payment: Payment }>(`/spaces/${encodeURIComponent(handle)}/membership`, { body: { method, phone, requestId, ...(months ? { months } : { days: 7 }) } });
                 if (r.payment.status === 'PENDING') setPending(r.payment); else void settled(r.payment);
                 return r.payment;
               }} />

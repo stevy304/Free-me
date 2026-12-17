@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../database/prisma.service';
 import { RequireAuth } from '../common/auth.guard';
 import { monthOf } from '../engagement/sparks';
+import { costMeter } from './costs.controller';
 
 const DAY = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -29,7 +30,7 @@ export class OverviewController {
     const p = this.prisma;
     const [
       users, new1, new7, newPrev7, active1, active7, active30, premium, spaces, monetised,
-      ready, uploads1, uploads7, uploadsPrev7, watch, sparks, givers, income, owed, payouts, attention, series, top,
+      ready, uploads1, uploads7, uploadsPrev7, watch, sparks, givers, income, owed, payouts, attention, series, top, costs,
     ] = await Promise.all([
       p.user.count(),
       p.user.count({ where: { createdAt: { gte: ago(1) } } }),
@@ -77,6 +78,7 @@ export class OverviewController {
         LEFT JOIN (SELECT "channelId", SUM("amount") AS n FROM "SparkGift" WHERE "month" = ${iso(month)}::date GROUP BY 1) g ON g."channelId" = c.id
         WHERE COALESCE(w.views, 0) > 0 OR COALESCE(g.n, 0) > 0
         ORDER BY COALESCE(w.watch, 0) DESC, COALESCE(g.n, 0) DESC LIMIT 8`,
+      costMeter(p, now),
     ]);
     const [reports, applications, businesses, campaigns, failed, stuck] = attention;
     const w = watch[0];
@@ -88,6 +90,7 @@ export class OverviewController {
       watching: { views7d: n(w?.views), viewsPrev7d: n(w?.pviews), watchSeconds7d: n(w?.watch), watchSecondsPrev7d: n(w?.pwatch) },
       sparks: { thisMonth: sparks._sum.amount ?? 0, givers },
       money: { income30dCents: income._sum.usdCents ?? 0, owedToCreatorsCents: n(owed._sum.confirmedBalanceCents), payoutsWaiting: payouts._count, payoutsWaitingCents: n(payouts._sum.amountCents) },
+      costs,
       attention: { reports, applications, businesses, campaigns, failedVideos24h: failed, stuckVideos: stuck, payouts: payouts._count },
       series: series.map((r) => ({ day: iso(r.day), signups: n(r.signups), uploads: n(r.uploads), views: n(r.views), watchSeconds: n(r.watch), sparks: n(r.sparks) })),
       topSpaces: top.map((r) => ({ id: r.id, handle: r.handle, name: r.name, followers: n(r.followers), views: n(r.views), watchSeconds: n(r.watch), sparks: n(r.sparks) })),

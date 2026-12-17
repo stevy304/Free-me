@@ -41,7 +41,7 @@ export function DeviceSettings() {
       </div>
       <div>
         <p className="text-[15px] font-medium">Data saver</p>
-        <p className="mt-1 text-[13px] text-muted">Plays videos at 360p at most (you can still choose a higher quality in the player). Use “Sound only” in the player for music and podcasts.</p>
+        <p className="mt-1 text-[13px] text-muted">360p at most. Automatic: on mobile data and slow networks. You can still pick a higher quality in the player. Use “Sound only” in the player for music and podcasts.</p>
         <div className="mt-3 inline-flex rounded-xl bg-surface p-1" role="radiogroup" aria-label="Data saver">
           {([['auto', 'Automatic'], ['on', 'Always'], ['off', 'Off']] as const).map(([v, l]) => (
             <button key={v} type="button" role="radio" aria-checked={saver === v} onClick={() => { setDataSaver(v); setSaver(v); }}

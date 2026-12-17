@@ -40,7 +40,7 @@ export interface VideoCardData {
 /** How a Space earns (MONETISATION.md): free (community pool, ads, Sparks) or paid (monthly membership). */
 export interface SpaceEarning { mode: 'FREE' | 'PAID'; priceUsdCents: number | null }
 export interface SpaceMembershipInfo {
-  mode: 'FREE' | 'PAID'; priceUsdCents: number | null; open: boolean; membersOnlyVideos: number; months: number[]; feeBps: number;
+  mode: 'FREE' | 'PAID'; priceUsdCents: number | null; weekUsdCents: number | null; open: boolean; membersOnlyVideos: number; months: number[]; feeBps: number;
   member: { until: string } | null;
   owner?: { members: number | null; payoutReviewed: boolean; creatorCentsPerMonth: number | null };
 }

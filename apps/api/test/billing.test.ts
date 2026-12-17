@@ -610,6 +610,21 @@ test('paid Space: the creator chooses paid, members pay, the money reaches the c
   await admin.agent.post(`/api/admin/billing/support/${pay.id}/clear`).set('Origin', WEB).send({}).expect(201);
   balance = await ctx.prisma.creatorBalance.findUniqueOrThrow({ where: { channelId: ch.id } });
   expect(balance).toMatchObject({ pendingBalanceCents: 0n, confirmedBalanceCents: 600n });
+
+  // The weekly pass: a small MoMo payment for 7 days (a week must cost less than a month).
+  await owner.put('/api/channels/mine/earning').set('Origin', WEB).send({ mode: 'PAID', priceUsdCents: 200, weekUsdCents: 200 }).expect(400);
+  expect((await owner.put('/api/channels/mine/earning').set('Origin', WEB).send({ mode: 'PAID', priceUsdCents: 200, weekUsdCents: 30 }).expect(200)).body).toMatchObject({ priceUsdCents: 200, weekUsdCents: 30 });
+  const weekly = await creator('week-viewer@example.com', 'week-viewer');
+  const weekBody = { method: 'mtn_momo', phone: '0788123457', days: 7, requestId: '6b1c7f0e-2f4d-4c1b-8a35-0c9d9e3a7b21' };
+  await weekly.post('/api/spaces/paid-maker/membership').set('Origin', WEB).send({ ...weekBody, months: 1 }).expect(400);
+  const weekPay = (await weekly.post('/api/spaces/paid-maker/membership').set('Origin', WEB).send(weekBody).expect(201)).body.payment;
+  expect(weekPay.usdCents).toBe(30);
+  [...momo.values()].at(-1)!.status = 'SUCCESSFUL';
+  await weekly.get(`/api/billing/payments/${weekPay.id}`).expect(200);
+  const until = new Date((await weekly.get('/api/spaces/paid-maker/membership').expect(200)).body.member.until).getTime();
+  expect(until).toBeGreaterThan(Date.now() + 6.9 * 86_400_000);
+  expect(until).toBeLessThan(Date.now() + 7.1 * 86_400_000);
+  expect((await ctx.prisma.creatorBalance.findUniqueOrThrow({ where: { channelId: ch.id } })).pendingBalanceCents).toBe(30n);
   await owner.post('/api/hub/monetisation/join').set('Origin', WEB).expect(403);
 
   // Free again: every video is for everyone.

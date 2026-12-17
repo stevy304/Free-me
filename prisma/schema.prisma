@@ -225,40 +225,42 @@ model Profile {
 }
 
 model Channel {
-  id                   String                @id @default(uuid())
-  userId               String                @unique
-  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  handle               String                @unique
-  name                 String
-  description          String?
-  avatarUrl            String?
+  id                     String                @id @default(uuid())
+  userId                 String                @unique
+  user                   User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  handle                 String                @unique
+  name                   String
+  description            String?
+  avatarUrl              String?
   /// The Space has no picture of its own and shows its owner's profile picture (kept in step: users/pictures.ts)
-  avatarFromProfile    Boolean               @default(false)
-  bannerUrl            String?
-  country              String? // ISO 3166-1 alpha-2
-  defaultLanguage      String? // BCP 47
-  isVerified           Boolean               @default(false)
+  avatarFromProfile      Boolean               @default(false)
+  bannerUrl              String?
+  country                String? // ISO 3166-1 alpha-2
+  defaultLanguage        String? // BCP 47
+  isVerified             Boolean               @default(false)
   /// A rights holder an administrator checked (Content ID): may choose "earn" or "track" for its works, not only "block"
-  rightsVerifiedAt     DateTime?
+  rightsVerifiedAt       DateTime?
   /// Why the badge shows: "PREMIUM" (removed when membership ends) or "ADMIN" (kept).
-  verificationSource   String?
-  supportEnabled       Boolean               @default(false)
-  supportPayments      Payment[]             @relation("SupportRecipient")
+  verificationSource     String?
+  supportEnabled         Boolean               @default(false)
+  supportPayments        Payment[]             @relation("SupportRecipient")
   /// How the Space earns (MONETISATION.md, "Free or paid Space"): FREE shares the community pool, ads and the Plus
   /// share; PAID sells a monthly membership whose money goes to the creator's balance, and leaves the pool.
-  earningMode          SpaceEarning          @default(FREE)
+  earningMode            SpaceEarning          @default(FREE)
   /// The monthly membership price of a PAID Space, in US cents.
-  membershipUsdCents   Int?
-  memberships          SpaceMembership[]
+  membershipUsdCents     Int?
+  /// Optional weekly pass of a PAID Space, in US cents (charged in RWF by MoMo): 7 days, for viewers who pay a little at a time.
+  membershipWeekUsdCents Int?
+  memberships            SpaceMembership[]
   /// Uploads ever started (deleting a video does not give a free upload back)
-  uploadCount          Int                   @default(0)
+  uploadCount            Int                   @default(0)
   /// When the Space's last uploads started (longer videos only, kept 30 days): Starter's free uploads a month.
-  recentUploads        DateTime[]            @default([])
-  businessVerification BusinessVerification?
-  subscriberCount      Int                   @default(0)
-  totalViews           BigInt                @default(0)
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
+  recentUploads          DateTime[]            @default([])
+  businessVerification   BusinessVerification?
+  subscriberCount        Int                   @default(0)
+  totalViews             BigInt                @default(0)
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
 
   videos         Video[]
   subscriptions  Subscription[]
